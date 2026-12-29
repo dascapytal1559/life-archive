@@ -1,0 +1,346 @@
+/* A person's hangouts (CatchUps.tsx), the folds' toggles, and the Add event form (EventForm.tsx, EventPeople.tsx) with
+   its time box (TimeBox.tsx). More of the form, set later, is in calls.css (its kinds, a call's when, the call chips)
+   and touch.css. */
+
+/* A person's hangouts (catch-ups, CatchUps.tsx): the latest first, each on a light card, then "Add event" or its form. */
+.catch-ups {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--c-size-md);
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+/* "▸ Hangouts · 2", "▸ Accounts · 4", "▸ Group chats · 3", "▸ Messages · 120": a field's label, as a button that opens and closes it (each closed whenever a person's panel opens; PersonView). */
+.field__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.field__toggle:hover,
+.field__toggle:focus-visible {
+  color: var(--c-text);
+}
+
+/* "▸ Messages · 120" over the person's chat, in a field label's type. */
+.field__toggle.timeline__toggle {
+  display: block;
+  margin: 0 0 8px;
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.field__toggle.timeline__toggle:hover,
+.field__toggle.timeline__toggle:focus-visible {
+  color: var(--c-text);
+}
+
+.catch-ups__add {
+  font-size: var(--c-size-sm);
+  font-weight: 400;
+}
+
+.catch-ups ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.catch-ups__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface-2);
+}
+
+.catch-ups__note {
+  overflow-wrap: anywhere;
+}
+
+.catch-ups__actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 2px;
+}
+
+.catch-ups__delete {
+  color: var(--c-out);
+}
+
+.catch-up-form {
+  box-sizing: border-box;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+}
+
+.catch-up-form label,
+.catch-up-form__time,
+.catch-up-form__note,
+.catch-up-form__people {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+/* Date, time and hours side by side. */
+.catch-up-form__when {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 0.6fr);
+  gap: 8px;
+}
+
+/* Several days (a trip): a tick box on its own line, the label beside it. */
+.catch-up-form label.catch-up-form__several {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+}
+
+.catch-up-form__several input {
+  margin: 0;
+}
+
+.catch-up-form__several span {
+  white-space: nowrap;
+}
+
+/* A trip's start and end: a date and a time each, no hours box (the time together is worked out). */
+.catch-up-form__when.catch-up-form__when--trip {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr);
+}
+
+/* Each day's private hours: from one time box to another on one line. */
+.catch-up-form__private {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.catch-up-form__private-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+/* What the trip comes to: its days and time together. */
+.catch-up-form__trip {
+  margin: 0;
+  font-size: var(--c-size-sm);
+}
+
+/* "No time" after Time's label, once one is set: back to the start of its day. */
+.catch-up-form__no-time {
+  margin-left: 6px;
+  font-size: 0.85em;
+}
+
+/* The time box (TimeBox.tsx): one box as the date's beside it, holding the hour, the minutes and am or pm,
+   each without a box of its own; a plain field as the browser draws one, and in the panel as its fields are. */
+.time-box {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 1px 2px;
+  border: 1px solid #767676;
+  border-radius: var(--c-radius-2xs);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 400 13.333px var(--c-sans);
+}
+
+.side-panel .time-box {
+  padding: 7px 9px;
+  border-color: var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 400 var(--c-size-base)/1.4 var(--c-sans);
+}
+
+/* The box is the field: the page's ring round all of it while a part of it has the keyboard (its own parts draw none). */
+.time-box:has(:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.catch-up-form .time-box input.time-box__part {
+  box-sizing: content-box;
+  width: 2ch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+/* The minutes close up to the ":" as the hour does. */
+.catch-up-form .time-box input.time-box__part[aria-label="Minutes"] {
+  text-align: left;
+}
+
+.catch-up-form .time-box input.time-box__part:user-invalid {
+  color: var(--c-out);
+}
+
+.time-box__half {
+  margin-left: 6px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--c-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.time-box__half:focus-visible {
+  background: var(--c-accent);
+  color: var(--c-surface);
+  outline: none;
+}
+
+/* The note's label on one line, "(if you like)" after it. */
+.catch-up-form .catch-up-form__note > label {
+  display: block;
+}
+
+/* With: the people chosen as chips on the label's line, right after it, wrapping under it when there are many; the
+   field to add someone below. */
+.catch-up-form__with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.catch-up-form__with > span:first-child {
+  margin-right: 2px;
+}
+
+.catch-up-form__people .tag-chip {
+  font-size: var(--c-size-md);
+}
+
+/* The field to add someone, and beside it on the same line the unnamed others: "+ [0] others". */
+.catch-up-form__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.catch-up-form__add [data-part="people-add-input"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.catch-up-form .catch-up-form__others {
+  flex-direction: row;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.catch-up-form__others input {
+  width: 4.5em;
+}
+
+/* Hours and the unnamed others (the seam's NumberField under the page's part name, EventForm.tsx): the panel's own field
+   (panel.css's .side-panel input), its border kept as it is while focused, in an inline group. */
+[data-part="event-number"] {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Who matches what is typed in the box to add someone (the seam's Finder, EventPeople.tsx): its list in the top layer,
+   under the box and as wide as it, in the look the list had in place under it; the option the keyboard is on ringed,
+   as a tint alone is too faint to tell it by. */
+[data-part="people-add-list"] {
+  box-sizing: border-box;
+  width: var(--anchor-width);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="people-add-list"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+[data-part="people-add-option"] {
+  box-sizing: border-box;
+  padding: 6px 9px;
+  color: var(--c-text);
+  font: var(--c-size-md) var(--c-sans);
+  cursor: pointer;
+}
+
+[data-part="people-add-option"][data-highlighted] {
+  background: var(--c-surface-2);
+}
+
+[data-part="people-add-list"][data-modality="keyboard"] [data-part="people-add-option"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+/* "Loading everyone…", in the list while there is no answer yet. */
+[data-part="people-add-note"] {
+  padding: 6px 9px;
+  color: var(--c-muted);
+  font: var(--c-size-sm) var(--c-sans);
+}
+
+.catch-up-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Save while it cannot be pressed: not yet whole (disabled), or saving (aria-disabled, so it keeps the focus). */
+.catch-up-form__actions .button:disabled,
+.catch-up-form__actions .button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+

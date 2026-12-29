@@ -1,0 +1,5 @@
+{
+  "extends": "./sdk/module.tsconfig.json",
+  "include": ["src", "server", "viewer", "sdk", "modules", "templates", "tools", "vitest.config.ts", "vite.config.ts"],
+  "exclude": ["**/node_modules"]
+}

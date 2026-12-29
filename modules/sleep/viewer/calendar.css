@@ -1,0 +1,9 @@
+/* The Sleep kind on the Events calendar (../calendarKind.ts): its icons in the night's indigo (sleep.tokens.css's
+   --sleep-night). A night's In bed, sleep and Out of bed are routine moments (its kind's `line`), which the calendar
+   draws each as one short line with no card behind it on the day and in the week (day.css and week.css, `is-line`). It loads with the module's page half
+   (viewer.tsx), before the calendar's own sheets, and meets no rule of the calendar's of its weight setting what it
+   sets. */
+
+[aria-pressed="true"] > .cal-kind__face.cal-card--sleep .icon { color: var(--sleep-night); }
+.cal-card--sleep .icon { color: var(--sleep-night); }
+.cal-mdot.cal-mdot--sleep { background: var(--sleep-night); }

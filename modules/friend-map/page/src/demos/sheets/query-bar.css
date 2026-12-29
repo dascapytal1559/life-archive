@@ -1,0 +1,249 @@
+/* The Query bar: its box, its × and go buttons, its status and the demo's examples. */
+
+/* The Query bar (QueryBar.tsx): a row of its own under the header's first, on
+   Orbits and the Table, its one box and Hide at the right. The box is edged in your
+   colour while a query is on. It grows down over the page, not the
+   header, while typed in, and the line under it floats over the page
+   too, as wide as it needs, moving down as the box grows. */
+
+.query-bar {
+  position: relative;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+/* The box is at least 200 px wide, its buttons included, and holds one line in the bar; it grows wider with its
+   longest line (--box-chars, set by QueryBar.tsx), into the bar's free width and no further, so a narrow window
+   wraps the bar, and grows down over what is under it, to show all it holds, while typed in. */
+.query-bar__box {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: max(200px, calc(var(--box-chars, 0) * 1ch + 1ch + 76px));
+  height: var(--control-h, 32px);
+  font: var(--c-size-md)/1.4 var(--c-sans);
+}
+
+/* The box, with the line under it, over the page, so the line moves down as the box grows. */
+.query-bar__stack {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* The box being typed in grows over what is under it. */
+.query-bar__stack:focus-within {
+  z-index: 7;
+}
+
+.query-bar__transcript {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-h, 32px);
+  padding: 6px 64px 6px 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--c-page) 86%, transparent);
+  color: var(--c-text);
+  resize: none;
+  /* Clipped at the padding's inner edge, so a box of several lines shows only its first. */
+  overflow: clip;
+  overflow-clip-margin: content-box;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(6px);
+}
+
+.query-bar__transcript {
+  font: var(--c-size-md)/1.4 var(--c-sans);
+}
+
+/* An empty box holds only its go button, so its placeholder has room up to it. */
+.query-bar__transcript:placeholder-shown {
+  padding-right: 32px;
+}
+
+.query-bar__transcript::placeholder {
+  color: var(--c-muted);
+  opacity: 0.7;
+}
+
+.query-bar__transcript--on {
+  border-color: color-mix(in srgb, var(--c-accent) 60%, transparent);
+}
+
+.query-bar__transcript:focus {
+  height: auto;
+  min-height: var(--control-h, 32px);
+  max-height: 15.5em;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  field-sizing: content;
+}
+
+/* A query that did not run, or that the map refused as too many (query-bar--failed): the box, its go
+   button and Hide turn red until the words or Hide change. */
+.query-bar--failed .query-bar__transcript,
+.query-bar--failed .query-bar__transcript:focus {
+  border-color: var(--fm-query-failed-edge);
+}
+
+.query-bar--failed .query-bar__go:not(:disabled, [aria-disabled="true"]) {
+  background: var(--fm-query-failed);
+}
+
+.query-bar--failed .tag-filter > .demos__method {
+  border-color: var(--fm-query-failed-edge);
+  color: var(--fm-query-failed-text);
+}
+
+/* A demo's example transcripts (ExamplePicker in QueryBar.tsx): listed under the Query bar's box (the seam's
+   Popover, in the top layer, so over the line under the box), each with the query it becomes. */
+.query-bar__examples-panel {
+  width: min(340px, calc(100vw - 32px));
+}
+
+.query-bar__examples-note {
+  margin: 2px 6px 8px;
+  color: var(--c-muted);
+}
+
+.query-bar__examples-panel li button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px;
+  border: none;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-text);
+  font: var(--c-size-md)/1.35 var(--c-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.query-bar__examples-panel li button:hover,
+.query-bar__examples-panel li button:focus-visible {
+  background: color-mix(in srgb, var(--c-muted) 12%, transparent);
+  outline: none;
+}
+
+.query-bar__examples-panel code {
+  color: var(--c-muted);
+  font: var(--c-size-sm)/1.3 var(--c-mono);
+  white-space: pre-wrap;
+}
+
+/* A box's × and go buttons, inside it at its right edge, at the foot of the box as it grows. */
+.query-bar__field {
+  position: relative;
+  display: flex;
+}
+
+.query-bar__buttons {
+  position: absolute;
+  right: 1px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* A one-line box's text runs on past its padding; it fades out under the buttons rather than showing through. */
+  padding: 0 3px 0 10px;
+  border-radius: 0 var(--c-radius-sm) var(--c-radius-sm) 0;
+  background: linear-gradient(to right, transparent, var(--c-page) 10px);
+}
+
+.query-bar__clear,
+.query-bar__go {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+/* On a touch screen each holds the seam's touch area (viewer/ui/touch.css: data-touch, or the seam's Popover for the
+   examples' button), which stops in the middle of the 2 px gap between the two, goes no further left than the
+   buttons' own padding (10 px), and on the right no further than the middle of the bar's 8 px gap to Hide (4 px of
+   the box past go, and 4 px). */
+.query-bar__clear {
+  --touch-inline-start: 10px;
+  --touch-inline-end: 1px;
+}
+
+.query-bar__go {
+  --touch-inline-start: 10px;
+  --touch-inline-end: 8px;
+}
+
+.query-bar__clear + .query-bar__go {
+  --touch-inline-start: 1px;
+}
+
+.query-bar__clear:hover {
+  color: var(--c-text);
+  background: color-mix(in srgb, var(--c-muted) 14%, transparent);
+}
+
+.query-bar__go {
+  color: var(--c-page);
+  background: var(--c-accent);
+}
+
+.query-bar__go:hover:not(:disabled, [aria-disabled="true"]) {
+  filter: brightness(1.12);
+}
+
+/* Nothing typed (disabled), or the model writing (aria-disabled, so the focus a press left on it stays). */
+.query-bar__go:is(:disabled, [aria-disabled="true"]) {
+  color: var(--c-muted);
+  background: color-mix(in srgb, var(--c-muted) 14%, transparent);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Generate waiting on the model. */
+.query-bar__go--busy[aria-disabled="true"] {
+  opacity: 1;
+  animation: query-bar-busy var(--fm-dur-busy) var(--fm-ease-pulse) infinite alternate;
+}
+
+@keyframes query-bar-busy {
+  to {
+    background: color-mix(in srgb, var(--c-accent) 50%, transparent);
+  }
+}
+
+.query-bar__status {
+  /* Under the box, ending at its right edge, as wide as it needs (it wraps only past this). */
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 44px));
+  margin: 0;
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  line-height: 1.45;
+  white-space: normal;
+  text-shadow: var(--fm-shadow-status);
+}
+
+.query-bar__status--error {
+  color: var(--fm-query-error-text);
+}
+

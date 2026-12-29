@@ -1,0 +1,22 @@
+{
+  "name": "life-archive-folder-history",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's folder history: a private git history, kept in the archive's folder, of folders it does not own (a shared Google Drive folder, say), recorded by the server as each folder changes.",
+  "lifeArchive": {
+    "sdk": ">=5.7.0",
+    "mark": "unfinished",
+    "name": "Folder history",
+    "tracks": "A private git history of folders the archive does not own, such as a shared Google Drive folder, recorded as each one changes.",
+    "suggestWhen": [
+      "keep every version of a shared folder",
+      "see what changed in a Google Drive folder, and when"
+    ],
+    "needs": [
+      "a folder on this computer to follow (a synced Drive folder, say), named in its settings"
+    ],
+    "pages": []
+  }
+}

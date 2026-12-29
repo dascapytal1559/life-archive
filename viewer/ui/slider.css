@@ -1,0 +1,59 @@
+/* The seam's slider (slider.tsx), by its parts' own names: the whole (`slider`), a row of its control and its value;
+   the control (`slider-control`) is where a press lands, taller than the thin track (`slider-track`) it holds, which
+   the filled part (`slider-indicator`) and the thumb (`slider-thumb`) are placed along by the library, in percentages.
+   Over the skin's tokens (docs/skins.md). The thumb holds the range input that takes the focus, so its ring is drawn on
+   the thumb (`:has(:focus-visible)`). */
+
+[data-part="slider"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+[data-part="slider-control"] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+[data-part="slider-track"] {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: var(--c-radius-round);
+  background: var(--c-line-2);
+}
+
+[data-part="slider-indicator"] {
+  height: 100%;
+  border-radius: var(--c-radius-round);
+  background: var(--c-accent);
+}
+
+[data-part="slider-thumb"] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--c-radius-round);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line-2);
+  box-shadow: var(--c-shadow);
+}
+
+[data-part="slider-thumb"]:has(:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+[data-part="slider-value"] {
+  flex: none;
+  min-width: 3.2em;
+  text-align: right;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}

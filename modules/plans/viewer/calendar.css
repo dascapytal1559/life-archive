@@ -1,0 +1,38 @@
+/* The Plans kind on the Events calendar (../calendarKind.ts), by where each plan stands (server/standing.ts), its card's
+   look (is-<standing>). A confirmed plan is an event like any other: its kind's card, nothing more. One nothing has
+   confirmed yet, from the day the archive began showing them, is unproven: its edge dotted, its words muted. One only
+   planned or missed, shown only when his whole Google calendar is ticked in, is a plan and not a thing that happened
+   (the captain: "just because something's on the calendar, it doesn't mean I actually go"): hollow, on the day's own
+   ground rather than a card's, its edge a dashed hairline, its title and icon muted, the same look as the location
+   history's Walked? cards (modules/location-history/viewer/calendar.css). A month's dot and count of plans take that look
+   when every plan of the day has it (calendar.ts's DayCount look). Each rule by its own weight: it loads with the
+   module's page half, before the calendar's own sheets, whose hover, opened and lit rules come after and win. */
+
+.cal-card--plans:is(.is-unproven, .is-planned, .is-missed) .icon {
+  color: var(--c-muted);
+}
+
+.cal-mdot.cal-mdot--plans {
+  background: var(--c-text);
+}
+
+.cal-mdot.cal-mdot--plans:is(.is-unproven, .is-planned, .is-missed) {
+  background: var(--c-muted);
+}
+
+.cal-moment.cal-card--plans.is-unproven,
+.cal-wev.cal-card--plans.is-unproven {
+  border-style: dotted;
+  border-color: var(--c-line-2);
+}
+
+.cal-moment.cal-card--plans:is(.is-planned, .is-missed),
+.cal-wev.cal-card--plans:is(.is-planned, .is-missed) {
+  --wev-bg: var(--c-surface);
+  border-style: dashed;
+  border-color: var(--c-line-2);
+}
+
+.cal-card--plans:is(.is-unproven, .is-planned, .is-missed) :is(.cal-moment__title, .cal-wev__title) {
+  color: var(--c-muted);
+}

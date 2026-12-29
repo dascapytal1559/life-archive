@@ -1,0 +1,17 @@
+{
+  "modules/ai-usage/server/transcriptVersions.test.ts": "Stored transcripts leaving the Mac for the NAS (a database's earlier versions, a recording whole), restic commands against real repositories",
+  "modules/folder-history/server/folderHistory.test.ts": "Folder history over git repositories made per test",
+  "modules/friend-map/jobs/macImports/round.test.ts": "The Mac imports round, with its jobs' processes",
+  "modules/friend-map/server/exportsLeave.test.ts": "An export leaving the Mac for the NAS, hundreds of restic commands against real repositories",
+  "modules/rituals/server/edits.test.ts": "Editing and undoing a habit's day, two edits at once through its real processes",
+  "server/archive/nasBackup.test.ts": "The nightly NAS backup (snapshots, what is kept, restore, locks), hundreds of restic commands against real repositories",
+  "server/archive/nasBackupUnloadable.test.ts": "The NAS backup when a module does not load, hundreds of restic commands against real repositories",
+  "shipped/tools/demo/check.test.ts": "The demo as npm run build:demo builds it with Vite, and its own check, for the shipped modules",
+  "shipped/tools/demo/deploy.test.ts": "The public demo as npm run deploy:demo builds it, with Vite, from the shipped modules on made-up data",
+  "shipped/tools/demo/everyModule.test.ts": "Every shipped module's made-up data and its pages in the public demo: the demo built with Vite and walked in headless Chrome",
+  "shipped/tools/demo/moduleSite.test.ts": "Friend Map's own demo site, built with Vite, checked and deployed to a stand-in",
+  "shipped/tools/demo/realBuild.test.ts": "A demo built with Vite with every page and a rituals snapshot in place of the made-up store",
+  "shipped/viewer/demo/backend.test.ts": "The demo's live routes for every shipped module, over a demo built from the testing data's crowd",
+  "tools/demo/check.test.ts": "The demo as npm run build:demo builds it with Vite, and the check that stops what must never be published",
+  "tools/demo/realBuild.test.ts": "A demo built with Vite with a module's snapshot and a made-up owner's workspace"
+}

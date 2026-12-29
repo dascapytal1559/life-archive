@@ -1,0 +1,34 @@
+{
+  "name": "life-archive-gift-cards",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's gift cards: a shared vault you serve on your own network, its cards, the used and expired ones and its activity in the console. The archive keeps none of it.",
+  "dependencies": {
+    "bwip-js": "4.11.4",
+    "pdfjs-dist": "6.5.438",
+    "sharp": "^0.35.5",
+    "zxing-wasm": "3.1.9"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.54.0",
+    "mark": "unfinished",
+    "name": "Gift Cards",
+    "tracks": "Gift cards and vouchers kept in a vault you serve on your own network, shown in the console: the active ones, the used and expired ones and every spend. The archive keeps none of them.",
+    "suggestWhen": [
+      "see their household's gift cards and balances inside the life archive"
+    ],
+    "needs": [
+      "the included vault running on your network, its address in GIFT_CARDS_URL (.env.local)"
+    ],
+    "pages": [
+      { "key": "gift-cards" }
+    ]
+  },
+  "scripts": {
+    "build:vault": "cd vault/web && tsc --noEmit -p tsconfig.json && vite build",
+    "test:vault": "cd vault && python3 -B -m unittest test_server test_store test_agents test_backup test_logos",
+    "demo": "life-archive-module demo --open gift-cards"
+  }
+}

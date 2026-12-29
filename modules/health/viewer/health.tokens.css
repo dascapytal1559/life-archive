@@ -1,0 +1,42 @@
+/* Health's own palette, beside the console's tokens (viewer/skin/console.tokens.css): the bands behind a chart (in
+   range, mildly out, out), a colour for each body system, and the immunisations' bars (Protection.tsx): a lifelong
+   protection's softer blue, and the paler stripe of a course short of its doses (the day's blue at night too). */
+
+[data-skin="console"] {
+  --band-in: rgba(21, 128, 61, 0.1);
+  --band-mild: rgba(217, 119, 6, 0.22);
+  --band-out: rgba(220, 38, 38, 0.12);
+  --health-lasting: rgba(37, 99, 235, 0.45);
+  --health-course-hatch: rgba(37, 99, 235, 0.3);
+  --cat-heart: #db2777;
+  --cat-sugar: #ea580c;
+  --cat-blood: #9333ea;
+  --cat-iron: #92400e;
+  --cat-kidney: #2563eb;
+  --cat-liver: #0d9488;
+  --cat-hormones: #4f46e5;
+  --cat-metals: #475569;
+  --cat-body: #0891b2;
+  --cat-allergy: #a16207;
+  --cat-infection: #4d7c0f;
+  --cat-sample: #6b7280;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --band-in: rgba(74, 222, 128, 0.14);
+  --band-mild: rgba(251, 191, 36, 0.3);
+  --band-out: rgba(248, 113, 113, 0.2);
+  --health-lasting: rgba(96, 165, 250, 0.5);
+  --cat-heart: #ff6fae;
+  --cat-sugar: #ff9d4d;
+  --cat-blood: #d77bff;
+  --cat-iron: #c8a07a;
+  --cat-kidney: #4aa8ff;
+  --cat-liver: #2fd3bd;
+  --cat-hormones: #929dff;
+  --cat-metals: #9fb3c8;
+  --cat-body: #3fe0f5;
+  --cat-allergy: #e6d3a3;
+  --cat-infection: #c3f07f;
+  --cat-sample: #ececec;
+}

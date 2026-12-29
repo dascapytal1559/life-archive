@@ -1,0 +1,27 @@
+{
+  "name": "life-archive-inventory",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's inventory: the things the owner owns, wants or once had (with brand, model and domain) and his taste, each in his own words with when he told it, filed by his agents and read by them before recommending him anything; and each thing's picture, a maker's product photo or a photo from his email, which its page shows as a tile.",
+  "lifeArchive": {
+    "sdk": ">=5.54.0",
+    "mark": "unfinished",
+    "name": "Inventory",
+    "tracks": "The things they own, want or once had (their car, their pans, their rice cooker), with brand, model and their own words about each, and their taste in how they buy, for their agents to read before recommending anything; on its page, each thing a tile with its picture.",
+    "suggestWhen": [
+      "keep a shopping profile, or what they already own, so recommendations fit",
+      "tell their agent what they own or how they like to buy things",
+      "see the things they own, their car first, each with its picture"
+    ],
+    "needs": [
+      "an agent with a key that may write to it (write:inventory)"
+    ],
+    "pages": [
+      {
+        "key": "inventory"
+      }
+    ]
+  }
+}

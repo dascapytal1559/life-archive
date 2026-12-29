@@ -1,0 +1,37 @@
+/* The seam's segmented control (segmented.tsx), by its parts' own names: the group (`segmented`) and each `segment`,
+   the chosen one `data-checked`. The look is the chart's Count of before (viewer.css's `.segmented`), over the skin's
+   tokens (docs/skins.md). A group under a name of the page's (the calendar's modes) takes none of it but the place its
+   hidden inputs sit in, and is drawn by the page. The focus ring is the console's (`.console :focus-visible`). */
+
+/* The library's hidden radio inputs are placed absolutely: inside the group, whatever its name. */
+:where([data-part][data-slot="segmented-control"]) {
+  position: relative;
+}
+
+[data-part="segmented"] {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+}
+
+[data-part="segmented"] > [data-part="segment"] {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+[data-part="segmented"] > [data-part="segment"][data-checked] {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+/* Cannot be chosen now: fainter, no hand. */
+[data-part="segmented"] > [data-part="segment"][data-disabled] {
+  color: var(--c-disabled);
+  cursor: default;
+}

@@ -1,0 +1,29 @@
+/* Methodology's button in the header (also Hide's and Changes' look); the panel it opens is in method.css. */
+
+/* Methodology: the header button, and the panel it opens over the
+   main view's map, under the header on the right. */
+
+.demos__method {
+  box-sizing: border-box;
+  height: var(--control-h, 32px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: transparent;
+  color: var(--c-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Pressed in: Methodology while its panel is open (aria-expanded), Hide and Changes while theirs is (the seam's
+   Popover marks its button data-open). */
+.demos__method:hover,
+.demos__method[aria-expanded="true"],
+.demos__method[data-open] {
+  color: var(--c-text);
+  background: var(--c-surface-2);
+}
+

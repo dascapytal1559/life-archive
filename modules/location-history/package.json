@@ -1,0 +1,27 @@
+{
+  "name": "life-archive-location-history",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's location history: Google Maps' Timeline from the iPhone's export, every export kept whole, the iPhone recorder's points and visits beside it with the trips between its visits, and a Location page that steps through the days on the map kept on this Mac.",
+  "lifeArchive": {
+    "sdk": ">=5.46.0",
+    "mark": "unfinished",
+    "name": "Location",
+    "tracks": "Where they were, as Google Maps' Timeline inferred it from their iPhone: the places they visited and the trips between, with Google's path points, a day at a time on a map; and, as a layer of its own, what their own iPhone recorder sends all day.",
+    "suggestWhen": [
+      "see where they were on a given day",
+      "keep their Google Maps Timeline",
+      "check their trips and visits on a map"
+    ],
+    "needs": [
+      "Google Maps' Timeline on their iPhone, exported from the app now and then",
+      "for the recorder's layer, the recorder app on their iPhone, reaching the archive over their tailnet (docs/recorder-contract.md)",
+      "the Fitness module, for the map under the days (without it they are drawn on a plain ground) and for the modes of the recorder's trips its workouts cover"
+    ],
+    "pages": [
+      { "key": "location", "order": 6 }
+    ]
+  }
+}

@@ -1,0 +1,1002 @@
+[
+ {
+  "id": "coles",
+  "names": [
+   "Coles"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "coles.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "barcode": {
+   "draw": "code128",
+   "digits": 17,
+   "starts": "627340",
+   "front": "9801935396600",
+   "wholeStarts": "6273",
+   "till": "a Coles till",
+   "reason": "A Coles till refuses the 17-digit card number alone. 14 real Coles Supermarkets cards print one barcode of 30 digits: 9801935396600, then a 17-digit number starting 627340. No front part is known for numbers starting otherwise, so those are drawn only when all 30 digits are saved."
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "coles-group-myer",
+  "names": [
+   "Coles Group & Myer",
+   "Coles Group and Myer",
+   "Coles Myer"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "coles.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "barcode": {
+   "draw": "code128",
+   "digits": 17,
+   "starts": "627340",
+   "front": "9801935396600",
+   "wholeStarts": "6273",
+   "till": "a Coles till",
+   "reason": "A Coles till refuses the 17-digit card number alone. 14 real Coles Supermarkets cards print one barcode of 30 digits: 9801935396600, then a 17-digit number starting 627340. No front part is known for numbers starting otherwise, so those are drawn only when all 30 digits are saved."
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "kmart",
+  "names": [
+   "Kmart"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "kmart.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "target",
+  "names": [
+   "Target"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "target.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "liquorland",
+  "names": [
+   "Liquorland"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "liquorland.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "first-choice",
+  "names": [
+   "First Choice",
+   "First Choice Liquor"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "firstchoiceliquor.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "vintage-cellars",
+  "names": [
+   "Vintage Cellars"
+  ],
+  "check": "auto",
+  "reason": "Checked automatically on giftcards.com.au, which takes the number and PIN behind a robot box.",
+  "page": "https://www.giftcards.com.au/CheckBalance",
+  "site": "vintagecellars.com.au",
+  "number": {
+   "digits": [
+    17,
+    17
+   ],
+   "take": "last"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai bot check on a new visit, reCAPTCHA \"I'm not a robot\" box on every check"
+  ],
+  "terms": {
+   "address": "giftcards.com.au",
+   "clause": "(f) bans any robot or any other automatic tool"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "myer",
+  "names": [
+   "Myer"
+  ],
+  "check": "possible",
+  "reason": "Myer's own page checks it with the number and a 4-digit code, behind a robot box.",
+  "page": "https://retail.myergiftcards.com.au",
+  "site": "myer.com.au",
+  "number": null,
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai-style bot check",
+   "reCAPTCHA box"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "jb-hi-fi",
+  "names": [
+   "JB Hi-Fi",
+   "JB HiFi"
+  ],
+  "check": "possible",
+  "reason": "JB Hi-Fi's page runs on Coles' platform; it refused plain fetches, so it has not been seen.",
+  "page": "https://www.jbhifi.com.au",
+  "site": "jbhifi.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Akamai"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "the-good-guys",
+  "names": [
+   "The Good Guys",
+   "Good Guys"
+  ],
+  "check": "possible",
+  "reason": "The Good Guys' page runs on Coles' platform; it refused plain fetches, so it has not been seen.",
+  "page": "https://www.thegoodguys.com.au",
+  "site": "thegoodguys.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Akamai"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "bunnings",
+  "names": [
+   "Bunnings",
+   "Bunnings Warehouse"
+  ],
+  "check": "possible",
+  "reason": "Bunnings' page takes 25 digits and a 4-digit PIN, behind a hidden score check.",
+  "page": "https://www.bunnings.com.au",
+  "site": "bunnings.com.au",
+  "number": {
+   "digits": [
+    25,
+    25
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "reCAPTCHA v3",
+   "Cloudflare"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "hoyts",
+  "names": [
+   "Hoyts"
+  ],
+  "check": "possible",
+  "reason": "Hoyts' page takes up to 20 digits and a 4-digit PIN, behind a hidden score check.",
+  "page": "https://www.hoyts.com.au",
+  "site": "hoyts.com.au",
+  "number": {
+   "digits": [
+    1,
+    20
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "reCAPTCHA v3"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "mecca",
+  "names": [
+   "Mecca"
+  ],
+  "check": "possible",
+  "reason": "Mecca's page takes the number, and a PIN when the card has one; a puzzle shows only sometimes.",
+  "page": "https://www.mecca.com",
+  "site": "mecca.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "invisible reCAPTCHA"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "david-jones",
+  "names": [
+   "David Jones",
+   "DJs"
+  ],
+  "check": "possible",
+  "reason": "David Jones' page takes 16 to 20 digits and a 4-digit PIN; a puzzle shows only sometimes.",
+  "page": "https://www.davidjones.com",
+  "site": "davidjones.com",
+  "number": {
+   "digits": [
+    16,
+    20
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "invisible hCaptcha",
+   "Imperva"
+  ],
+  "terms": {
+   "address": "davidjones.com/robots.txt",
+   "clause": "robots.txt disallows its balance request"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "supercheap-auto",
+  "names": [
+   "Supercheap Auto"
+  ],
+  "check": "possible",
+  "reason": "Supercheap Auto's page takes up to 20 digits and a 4-digit PIN, and shows a robot box after a few tries.",
+  "page": "https://www.supercheapauto.com.au",
+  "site": "supercheapauto.com.au",
+  "number": {
+   "digits": [
+    1,
+    20
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "reCAPTCHA v2 after a few tries"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "rebel",
+  "names": [
+   "rebel",
+   "rebel sport"
+  ],
+  "check": "possible",
+  "reason": "rebel's page takes up to 20 digits and a 4-digit PIN, and shows a robot box after a few tries.",
+  "page": "https://www.rebelsport.com.au",
+  "site": "rebelsport.com.au",
+  "number": {
+   "digits": [
+    1,
+    20
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "reCAPTCHA v2 after a few tries"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "bcf",
+  "names": [
+   "BCF"
+  ],
+  "check": "possible",
+  "reason": "BCF's page takes up to 20 digits and a 4-digit PIN, and shows a robot box after a few tries.",
+  "page": "https://www.bcf.com.au",
+  "site": "bcf.com.au",
+  "number": {
+   "digits": [
+    1,
+    20
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "reCAPTCHA v2 after a few tries"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "macpac",
+  "names": [
+   "Macpac"
+  ],
+  "check": "possible",
+  "reason": "Macpac's page takes the number and PIN, behind a robot box on every check.",
+  "page": "https://www.macpac.com.au",
+  "site": "macpac.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "reCAPTCHA v2 box"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "chemist-warehouse",
+  "names": [
+   "Chemist Warehouse"
+  ],
+  "check": "possible",
+  "reason": "Chemist Warehouse's page reads a Givex card through Adyen; a puzzle shows only sometimes.",
+  "page": "https://www.chemistwarehouse.com.au",
+  "site": "chemistwarehouse.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "reCAPTCHA v2 when the server asks",
+   "Cloudflare Turnstile"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "westfield",
+  "names": [
+   "Westfield"
+  ],
+  "check": "possible",
+  "reason": "Westfield's page takes 18 digits and a 4-digit reference; a puzzle shows only sometimes.",
+  "page": "https://www.westfield.com.au",
+  "site": "westfield.com.au",
+  "number": {
+   "digits": [
+    18,
+    18
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Cloudflare Turnstile"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "country-road",
+  "names": [
+   "Country Road"
+  ],
+  "check": "possible",
+  "reason": "Country Road's page takes 20 digits and a PIN, and showed no guard.",
+  "page": "https://www.countryroad.com.au",
+  "site": "countryroad.com.au",
+  "number": {
+   "digits": [
+    20,
+    20
+   ],
+   "take": "first"
+  },
+  "pin": null,
+  "guards": [],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "coles-gift-mastercard",
+  "names": [
+   "Coles Gift Mastercard",
+   "Coles Mastercard"
+  ],
+  "check": "possible",
+  "reason": "The Coles Gift Mastercard is read on its issuer portal with a 6-digit access code; the card is no longer sold.",
+  "page": "https://www.colesgiftcards.com.au",
+  "site": "coles.com.au",
+  "number": null,
+  "pin": {
+   "digits": [
+    6,
+    6
+   ]
+  },
+  "guards": [
+   "Imperva"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "apple",
+  "names": [
+   "Apple"
+  ],
+  "check": "by-hand",
+  "reason": "Apple shows a balance only once the card is redeemed to an account.",
+  "page": "https://support.apple.com/billing",
+  "site": "apple.com",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "sign-in"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "amazon",
+  "names": [
+   "Amazon"
+  ],
+  "check": "by-hand",
+  "reason": "Amazon shows a balance only once the card is redeemed to an account.",
+  "page": "https://www.amazon.com.au/gc/balance",
+  "site": "amazon.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "sign-in"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "google-play",
+  "names": [
+   "Google Play"
+  ],
+  "check": "by-hand",
+  "reason": "Google Play shows a balance only once the card is redeemed to an account.",
+  "page": "https://play.google.com/store/redeem",
+  "site": "play.google.com",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "sign-in"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "uber",
+  "names": [
+   "Uber"
+  ],
+  "check": "by-hand",
+  "reason": "Uber shows a balance only once the card is redeemed to an account.",
+  "page": "https://www.uber.com",
+  "site": "uber.com",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "sign-in"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "netflix",
+  "names": [
+   "Netflix"
+  ],
+  "check": "by-hand",
+  "reason": "Netflix checks a card only by redeeming it.",
+  "page": "https://www.netflix.com/redeem",
+  "site": "netflix.com",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "reCAPTCHA"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "prezzee",
+  "names": [
+   "Prezzee"
+  ],
+  "check": "by-hand",
+  "reason": "Prezzee shows a balance only in a signed-in wallet, and its terms ban robots.",
+  "page": "https://www.prezzee.com.au",
+  "site": "prezzee.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "DataDome"
+  ],
+  "terms": {
+   "address": "prezzee.com.au",
+   "clause": "terms ban robots"
+  },
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "ultimate",
+  "names": [
+   "Ultimate"
+  ],
+  "check": "by-hand",
+  "reason": "Ultimate's balance page asks a risk challenge before it shows a balance.",
+  "page": "https://cardbalance.com.au",
+  "site": null,
+  "number": null,
+  "pin": null,
+  "guards": [
+   "DataDome"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "activ",
+  "names": [
+   "Activ"
+  ],
+  "check": "by-hand",
+  "reason": "Activ's balance page asks a risk challenge before it shows a balance.",
+  "page": "https://cardbalance.com.au",
+  "site": null,
+  "number": null,
+  "pin": null,
+  "guards": [
+   "DataDome"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "tcn",
+  "names": [
+   "TCN"
+  ],
+  "check": "by-hand",
+  "reason": "TCN's balance page shows a robot box on every check.",
+  "page": "https://register.card.gift",
+  "site": null,
+  "number": null,
+  "pin": null,
+  "guards": [
+   "hCaptcha box every check"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "australia-post",
+  "names": [
+   "Australia Post",
+   "Auspost"
+  ],
+  "check": "by-hand",
+  "reason": "Australia Post shows a balance only to a signed-in account.",
+  "page": "https://auspost.com.au",
+  "site": "auspost.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "NuData",
+   "F5"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "woolworths",
+  "names": [
+   "Woolworths"
+  ],
+  "check": "by-hand",
+  "reason": "The balance site, everyday.com.au, has been offline since the cyber attack of 8 December.",
+  "page": "https://everyday.com.au",
+  "site": "woolworths.com.au",
+  "number": {
+   "digits": [
+    19,
+    19
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "big-w",
+  "names": [
+   "BIG W"
+  ],
+  "check": "by-hand",
+  "reason": "The balance site, everyday.com.au, has been offline since the cyber attack of 8 December.",
+  "page": "https://everyday.com.au",
+  "site": "bigw.com.au",
+  "number": {
+   "digits": [
+    19,
+    19
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "bws",
+  "names": [
+   "BWS"
+  ],
+  "check": "by-hand",
+  "reason": "The balance site, everyday.com.au, has been offline since the cyber attack of 8 December.",
+  "page": "https://everyday.com.au",
+  "site": "bws.com.au",
+  "number": {
+   "digits": [
+    19,
+    19
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "dan-murphys",
+  "names": [
+   "Dan Murphy's",
+   "Dan Murphys"
+  ],
+  "check": "by-hand",
+  "reason": "The balance site, everyday.com.au, has been offline since the cyber attack of 8 December.",
+  "page": "https://everyday.com.au",
+  "site": "danmurphys.com.au",
+  "number": {
+   "digits": [
+    19,
+    19
+   ],
+   "take": "first"
+  },
+  "pin": {
+   "digits": [
+    4,
+    4
+   ]
+  },
+  "guards": [
+   "Akamai"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "officeworks",
+  "names": [
+   "Officeworks"
+  ],
+  "check": "by-hand",
+  "reason": "Officeworks' own policy says a balance is checked in store only.",
+  "page": "https://www.officeworks.com.au",
+  "site": "officeworks.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "harvey-norman",
+  "names": [
+   "Harvey Norman"
+  ],
+  "check": "by-hand",
+  "reason": "Harvey Norman's balance page blocks plain fetches, or none was found.",
+  "page": "https://www.harveynorman.com.au",
+  "site": "harveynorman.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Imperva or Cloudflare"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "eb-games",
+  "names": [
+   "EB Games"
+  ],
+  "check": "by-hand",
+  "reason": "EB Games's balance page blocks plain fetches, or none was found.",
+  "page": "https://www.ebgames.com.au",
+  "site": "ebgames.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Imperva or Cloudflare"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "event-cinemas",
+  "names": [
+   "Event Cinemas"
+  ],
+  "check": "by-hand",
+  "reason": "Event Cinemas's balance page blocks plain fetches, or none was found.",
+  "page": "https://www.eventcinemas.com.au",
+  "site": "eventcinemas.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Imperva or Cloudflare"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "dymocks",
+  "names": [
+   "Dymocks"
+  ],
+  "check": "by-hand",
+  "reason": "Dymocks's balance page blocks plain fetches, or none was found.",
+  "page": "https://www.dymocks.com.au",
+  "site": "dymocks.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Imperva or Cloudflare"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "sephora",
+  "names": [
+   "Sephora"
+  ],
+  "check": "by-hand",
+  "reason": "Sephora's balance page blocks plain fetches, or none was found.",
+  "page": "https://www.sephora.com.au",
+  "site": "sephora.com.au",
+  "number": null,
+  "pin": null,
+  "guards": [
+   "Imperva or Cloudflare"
+  ],
+  "terms": null,
+  "verified": "2026-12-18"
+ },
+ {
+  "id": "vanilla",
+  "names": [
+   "Vanilla"
+  ],
+  "check": "by-hand",
+  "reason": "No balance page was found.",
+  "page": null,
+  "site": null,
+  "number": null,
+  "pin": null,
+  "guards": [],
+  "terms": null,
+  "verified": "2026-12-18"
+ }
+]

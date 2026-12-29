@@ -1,0 +1,83 @@
+/* An activity's Garmin and Polar copies compared (Compare.tsx): its two charts are the page's charts (chart.css), the
+   strap's line in the text's colour as on the heart rate chart, the watch's in violet, a colour no zone has, dashed
+   where it read the wrist. */
+
+.cmp__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.cmp__key::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 2px solid var(--cmp-key, var(--c-line-2));
+}
+
+.cmp__key--polar { --cmp-key: var(--c-text); }
+.cmp__key--garmin { --cmp-key: var(--c-series-7); }
+.cmp__key--garmin-wrist { --cmp-key: var(--c-series-7); }
+.cmp__key--garmin-wrist::before { border-top-style: dashed; }
+
+/* Each chart stands off what is above and under it as far as the facts' rows stand off each other, its scale's top
+   number (set half above the plot) included; its facts beside it on a wide page (activity.css) keep the same room. */
+.cmp {
+  --cmp-chart-above: 18px;
+  --cmp-chart-below: 14px;
+}
+
+.cmp__chart {
+  --chart-plot: 200px;
+  margin: var(--cmp-chart-above) 0 var(--cmp-chart-below);
+}
+
+/* Each chart's facts (beside it on a wide page, activity.css; under it on a phone): a value a clause a line, at the
+   right as every fact's value is. A name and its value share a line where both fit; where they do not (a long name,
+   a narrow column) the value goes under its name, still at the right, rather than breaking a clause. */
+.cmp .facts li {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.cmp .facts__value {
+  margin-left: auto;
+}
+
+.cmp__clause {
+  display: block;
+}
+
+/* Over the chart's own line colour, whichever stylesheet comes first. */
+.ex-chart__line.cmp__line--watch { stroke: var(--c-series-7); }
+.ex-chart__line.cmp__line--wrist { stroke-dasharray: 5 3; }
+
+.cmp__splits {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-sm);
+}
+
+.cmp__splits th,
+.cmp__splits td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--c-line);
+  text-align: right;
+}
+
+.cmp__splits th:first-child,
+.cmp__splits td:first-child {
+  text-align: left;
+  color: var(--c-muted);
+}
+
+.cmp__splits th {
+  font-weight: 500;
+  color: var(--c-muted);
+}

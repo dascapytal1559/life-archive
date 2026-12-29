@@ -1,0 +1,22 @@
+{
+  "name": "life-archive-entry-links",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's attached links: web addresses the owner's agents attach to a day of the journal or to any entry of the calendar (a video he watched, an article, a place's page), each with his words for it, shown under the day and in the entry's drawer.",
+  "lifeArchive": {
+    "sdk": ">=5.48.0",
+    "mark": "unfinished",
+    "name": "Attached links",
+    "tracks": "Links attached to their days and to anything on their calendar (the video they watched, the article they read, a place's page), each with their own words for it, sent through their agents.",
+    "suggestWhen": [
+      "attach a link to a day or to something logged",
+      "keep the link of a video watched or an article read with the entry"
+    ],
+    "needs": [
+      "an agent with a key that may write to it (write:entry-links)"
+    ],
+    "pages": []
+  }
+}

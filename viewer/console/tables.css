@@ -1,0 +1,232 @@
+/* The console's tables, in its tokens (viewer/skin/console.tokens.css): what a row of the blocks' table says of itself
+   (blocks.tsx, which imports this sheet; the table's own layout is blocks.css's), then Events' Tables' list of tables
+   (EventsSection.tsx) and an open table's Edits. */
+
+/* A row that stands out (TableRow's `tone`): tinted, with a bar at its left, red for something wrong (an overdue
+   source, a broken module), amber for something waiting (a restart). */
+.c-table__row--out { background: var(--c-out-soft); box-shadow: inset 3px 0 0 var(--c-out); }
+.c-table__row--mild { background: var(--c-mild-soft); box-shadow: inset 3px 0 0 var(--c-mild); }
+/* Its columns' names on a phone (blocks.css's ::before): the faint colour falls under 4.5:1 on either tint. */
+.c-table__row:is(.c-table__row--out, .c-table__row--mild) .c-table__cell[data-label]::before { color: var(--c-muted); }
+
+/* A status word (blocks.tsx's Status and statusClass: Sources' "Overdue", the Modules page's "Broken"), in its tone,
+   weighed past a Tip's own look (tip.css), which a status with a note is drawn as, whichever sheet loads first. */
+.c-status.c-status--out { font-weight: 500; color: var(--c-out); }
+.c-status.c-status--mild { font-weight: 500; color: var(--c-mild); }
+.c-status.c-status--in { font-weight: 500; color: var(--c-in); }
+.c-status.c-status--muted { font-weight: 500; color: var(--c-faint); }
+
+/* Events' Tables (EventsSection.tsx): the list of tables, scrolling inside the area, grouped under whose each is (the
+   archive's own, then each module's), a row a table: its icon, its name over what of it can be edited, how many rows
+   it has, its columns, and an arrow. The list is in the page's column (frame.css), the whole width its scroller's.
+   Every row has the same tracks, none sized by what is in it, so the counts start on one line down the whole list
+   and the columns on another, whichever group a row is in. */
+.tables {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--console-top) max(calc(var(--console-gutter) + env(safe-area-inset-right)), var(--console-side)) 80px var(--console-side);
+}
+
+.tables__group + .tables__group {
+  margin-top: 22px;
+}
+
+/* A group's heading (the console's label, blocks.css's .c-label) starts on its list's left edge. */
+.tables__owner {
+  margin: 0 0 8px;
+}
+
+.tables__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.tables__list li + li {
+  border-top: 1px solid var(--c-line);
+}
+
+.tables__item {
+  display: grid;
+  grid-template-columns: 20px minmax(180px, 1fr) minmax(130px, 0.7fr) minmax(0, 2.4fr) 16px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.tables__item:hover,
+.tables__item:focus-visible {
+  background: var(--c-surface-2);
+}
+
+.tables__icon,
+.tables__go {
+  width: 18px;
+  height: 18px;
+  color: var(--c-muted);
+}
+
+.tables__name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tables__name strong {
+  font-weight: 600;
+  font-size: var(--c-size-lg);
+}
+
+.tables__name small,
+.tables__columns {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.tables__count {
+  font-size: var(--c-size-md);
+}
+
+/* One line each, cut with an ellipsis where its track ends: a row is as tall as the next. */
+.tables__name strong,
+.tables__name small,
+.tables__count,
+.tables__columns {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 899px) {
+  /* A phone's list: a table's name and count on one line, what of it can be edited under them at the row's full
+     width, then its columns, the arrow at the right. The name's two lines are the row's own here (the box that holds
+     them at a desk steps aside), so the hint is not held to the name's width beside the count. */
+  .tables {
+    padding: var(--console-top) var(--console-gutter) 80px;
+  }
+
+  .tables__item {
+    grid-template-columns: 20px minmax(0, 1fr) auto 16px;
+    grid-template-areas: "icon name count go" "icon hint hint go" "icon columns columns go";
+    row-gap: 2px;
+    column-gap: 12px;
+    padding: 12px var(--console-inset);
+  }
+
+  .tables__icon { grid-area: icon; }
+  .tables__name { display: contents; }
+  .tables__name strong { grid-area: name; }
+  .tables__name small { grid-area: hint; }
+  .tables__count { grid-area: count; }
+  .tables__columns { grid-area: columns; }
+  .tables__go { grid-area: go; }
+}
+
+/* A table open (viewer/Rows.tsx) holds what an edit in a cell did, over its foot (viewer/edit.css's rows__said). */
+.rows {
+  position: relative;
+}
+
+/* Edits (EditsTable.tsx): every edit to every table, in the grid's look, narrowed to one table above it; an undone
+   edit's change dimmed; each that stands with its Undo; Show older under the last. */
+.edits__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px var(--console-gutter) 10px;
+}
+
+.edits__of {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+/* The seam's pick list (ui/pick.css), drawn closed as the select before it was: its box, and no other look while one
+   table is chosen or the pointer is over it. */
+.edits__of [data-part="pick-trigger"] {
+  height: 28px;
+  padding: 0 8px;
+  border-color: var(--c-line);
+  border-radius: var(--c-radius-sm);
+  color: var(--c-text);
+}
+
+.edits__of [data-part="pick-trigger"]:is(:hover, [data-open], [data-on]) {
+  border-color: var(--c-line);
+  background: var(--c-surface);
+}
+
+.edits__of [data-part="pick-trigger"][data-on] [data-part="pick-summary"] {
+  color: inherit;
+}
+
+.edits__of [data-part="pick-trigger"]:focus:focus-visible {
+  border-radius: var(--c-radius-sm);
+}
+
+.edits__said.drawer__saved {
+  margin: 0;
+  padding: 4px 10px;
+}
+
+/* The grid's fixed layout (viewer.css's .table), each column its width but the change, which takes the rest. */
+.edits__table table {
+  width: 100%;
+  min-width: 860px;
+}
+
+.edits__table .edits__when {
+  width: 180px;
+}
+
+.edits__table .edits__of-table {
+  width: 150px;
+}
+
+.edits__table .edits__from {
+  width: 140px;
+}
+
+.edits__table .edits__number {
+  width: 60px;
+}
+
+.edits__table .edits__change--undone {
+  color: var(--c-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--c-muted) 60%, transparent);
+}
+
+.edits__table .edits__state {
+  width: 280px;
+  text-align: right;
+}
+
+.edits__table .edits__state .drawer__undo {
+  margin-left: 0;
+}
+
+.edits__older {
+  display: block;
+  margin: 14px auto 0;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: none;
+  color: var(--c-text);
+  cursor: pointer;
+}

@@ -1,0 +1,73 @@
+/* The map views' header: its controls, the people count and the line under it. Its narrower widths are in
+   header-narrow.css, its phone and touch rules in phone.css and touch.css. */
+
+.demos__header {
+  /* Every control in the header's top-right cluster (find box, Methodology, the Query bar's box, Hide) is this tall. */
+  --control-h: 32px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 14px var(--page-gutter) 0;
+  pointer-events: none;
+}
+
+.demos__header > * {
+  pointer-events: auto;
+}
+
+.demos__header > .view-switcher {
+  min-width: 190px;
+}
+
+.demos__controls {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 14px;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  white-space: nowrap;
+}
+
+.demos__controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.demos__people {
+  padding: 5px 12px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demos__people:hover {
+  background: var(--c-surface-2);
+}
+
+.demos__line {
+  position: absolute;
+  left: var(--page-gutter);
+  bottom: 16px;
+  /* Clear of the legend in the other corner. */
+  max-width: min(560px, 40cqw, 100cqw - 460px);
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  line-height: 1.5;
+  pointer-events: none;
+}
+

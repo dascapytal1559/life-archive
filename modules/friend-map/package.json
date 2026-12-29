@@ -1,0 +1,42 @@
+{
+  "name": "life-archive-friend-map",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's friend map module: the people, their chats, calls and hangouts, the importers and jobs that bring them, and friend-map's page over them.",
+  "dependencies": {
+    "d3-array": "^3.2.4",
+    "d3-delaunay": "^6.0.6",
+    "d3-ease": "^3.0.2",
+    "d3-shape": "^3.2.1"
+  },
+  "devDependencies": {
+    "@types/d3-array": "^3.2.2",
+    "@types/d3-delaunay": "^6.0.4",
+    "@types/d3-ease": "^3.0.2",
+    "@types/d3-shape": "^3.2.0"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.54.0",
+    "mark": "ready",
+    "name": "Friend Map",
+    "tracks": "Their messages, calls and hangouts from their chat apps (Messenger, Instagram, WhatsApp, iMessage, Telegram, Signal, Discord, X, WeChat and the phone), everyone in them as people they name, tag and join, and a map of who they are close to.",
+    "suggestWhen": [
+      "track their messages and social life",
+      "see who they are close to and who they have lost touch with",
+      "keep their chats from every app in one place",
+      "log a hangout or a call with someone"
+    ],
+    "needs": [
+      "an export of their data from each chat app they want in",
+      "a Mac, for iMessage, the phone's calls and WhatsApp's calls (the exports work anywhere)"
+    ],
+    "pages": [
+      { "key": "friend-map", "order": 3 }
+    ]
+  },
+  "scripts": {
+    "demo": "life-archive-module demo --open /pages/friend-map/spider"
+  }
+}

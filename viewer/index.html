@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Before the console loads, the page's ground and the browser's colour round it are the device's look; the
+         console then says its own, which the settings panel may have chosen (console/Console.tsx's useThemeColor). -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <!-- The life archive's mark, solid (tools/appIcon.ts: npm run app-icon): the SVG wherever a browser takes one, the
+         PNG elsewhere. -->
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- One app on a phone's home screen: every page under /life-archive/ stays in it, with no browser bar
+         (app.webmanifest's scope; docs/console.md's "The shell"). Its icon is the console's mark. -->
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Its title is the archive's one, which the server writes into every page it serves (server/tabTitle.ts). -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

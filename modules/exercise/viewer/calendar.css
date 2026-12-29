@@ -1,0 +1,9 @@
+/* The Workouts kind on the Events calendar (../calendarKind.ts): its colour, the text's own. It loads with the module's
+   page half (viewer.tsx), before the calendar's own sheets, so each rule holds by its own weight, as it did when it
+   came after them: the pressed chip's icon outweighs the calendar's grey for a chip's (.cal .cal-kind__face .icon,
+   which the unpressed chip keeps), and the icon's colour on a card and a day's line, and its dot's, meet no rule of the
+   calendar's that sets them. */
+
+[aria-pressed="true"] > .cal-kind__face.cal-card--workouts .icon { color: var(--c-text); }
+.cal-card--workouts .icon { color: var(--c-text); }
+.cal-mdot.cal-mdot--workouts { background: var(--c-text); }

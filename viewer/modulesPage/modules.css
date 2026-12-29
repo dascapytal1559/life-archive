@@ -1,0 +1,158 @@
+/* The Modules page (ModulesView.tsx), beside the view it styles: laid out as Events' Sources is, KPIs then cards, in the
+   console's blocks (blocks.css, and tables.css, which blocks.tsx imports: the table's red and amber rows, the status
+   words) and over the skin's tokens (docs/skins.md). What is the page's own: the banner of a start without modules, a
+   module's name over its id, a state with a note under it, what happened and what to do, the technical reason under its
+   Detail (the seam's disclosure), and the quiet line at the foot. */
+
+.modules {
+  display: grid;
+  gap: 20px;
+}
+
+.modules__problem {
+  margin: 0;
+  color: var(--c-out);
+  font-size: var(--c-size-md);
+}
+
+/* A start without modules: said across the top, calm (nothing is wrong), the way back in the mono face. */
+.modules__banner {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface-2);
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.modules__banner strong {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+/* Why it was asked for, when that was said: a line of its own beneath. */
+.modules__why {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--c-size-sm);
+}
+
+.modules__foot code {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-sm);
+}
+
+/* A module's name over its id. */
+.modules__name {
+  display: grid;
+  gap: 2px;
+}
+
+.modules__id {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  font-weight: 400;
+  color: var(--c-faint);
+}
+
+/* What a module keeps: two lines at most on a desk, so the rows are of a height and the list is one to run an eye
+   down; the whole of it on its title. A narrow window's column gets a line or two more, so about as much is read. On a
+   phone, where a row stacks, it is in full. */
+@media (min-width: 900px) {
+  .modules__keeps-room {
+    display: block;
+    container-type: inline-size;
+  }
+
+  .modules__keeps {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+  }
+
+  @container (min-width: 320px) {
+    .modules__keeps {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+  }
+
+  @container (min-width: 460px) {
+    .modules__keeps {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
+}
+
+/* "a folder", where a module was added from one: dotted under, since it opens something (the folder's path, its note:
+   the seam's Tip, which breaks it anywhere, a path having few spaces), in the mono face and wider than a note of words. */
+.modules__folder {
+  text-decoration: underline dotted var(--c-faint);
+  text-underline-offset: 3px;
+}
+
+[data-part="tip"].modules__path {
+  max-width: min(480px, 80vw);
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+}
+
+/* A module's state, and under it what waits on it ("off after a restart"), small, in its tone. */
+.modules__state {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+
+.modules__state .modules__note.c-status {
+  font-size: var(--c-size-xs);
+  font-weight: 400;
+}
+
+/* What happened, in the text's colour over the row's tint, and what to do, a little heavier. */
+.modules__said {
+  display: block;
+  color: var(--c-text);
+}
+
+/* When it happened (work that stopped), after the sentence, quieter. */
+.modules__at {
+  margin-left: 6px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  white-space: nowrap;
+}
+
+.modules__todo {
+  color: var(--c-text);
+  font-weight: 500;
+}
+
+.modules__detail {
+  margin-top: 4px;
+}
+
+/* The technical reason: small monospace in a box of its own, wrapping anywhere, so nothing scrolls sideways. */
+.modules__reason {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-muted);
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.modules__foot {
+  margin: 0;
+  color: var(--c-faint);
+  font-size: var(--c-size-md);
+}

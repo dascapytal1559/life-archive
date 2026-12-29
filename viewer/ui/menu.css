@@ -1,0 +1,106 @@
+/* The seam's menu (menu.tsx), by its parts' own names: the button (`menu-button`, or the name a page gives it, which
+   the page lays out), and the menu it opens in the browser's top layer, still inside the page's elements, so the
+   skin's tokens reach it (docs/skins.md): its groups' headings, its items (a radio item: an icon, a label, a check at
+   the chosen one's end; a tick item: its box, an icon, a label). States are the library's attributes (data-open on the
+   button and the menu, aria-checked on an item, data-checked and data-unchecked on a tick's box, data-starting-style and
+   data-ending-style while the menu comes and goes) and, for the item the pointer or the keyboard is on, the browser's
+   own. */
+
+/* The menu: beside its button (menu.tsx places it, 6 px off), coming and going by the skin's popup tokens. No taller
+   than the room the library finds on its side of the button: a longer one scrolls, so its first item is never past the
+   window's edge. */
+[data-part="menu"] {
+  box-sizing: border-box;
+  min-width: 180px;
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  font-size: var(--c-size-md);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="menu"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The menu takes the focus only for a moment, on its way to an item, and is no control to ring. */
+[data-part="menu"]:focus:focus-visible {
+  outline: none;
+  border-radius: var(--c-radius-lg);
+}
+
+[data-part="menu-head"] {
+  padding: 6px 8px 4px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+}
+
+[data-part="menu-item"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--c-radius-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The item under the pointer. By the pointer itself, not the library's data-highlighted: opened, the focus goes to the
+   chosen item (menu.tsx), and the library's highlight stays on the first one until a key moves it. */
+@media (hover: hover) {
+  [data-part="menu-item"]:hover {
+    background: var(--c-line);
+  }
+}
+
+/* The item the keyboard is on (it has the focus): a ring round it, in the menu's padding. */
+[data-part="menu-item"]:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+  border-radius: var(--c-radius-sm);
+}
+
+/* The chosen radio item. A tick item's box says whether it is ticked (below), so its words keep their weight. */
+[data-part="menu-item"][role="menuitemradio"][aria-checked="true"] {
+  font-weight: 600;
+}
+
+/* A tick item's box, before its words: empty while unticked, the check in it while ticked. */
+[data-part="menu-tick"] {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-xs);
+  color: var(--c-text);
+}
+
+[data-part="menu-label"] {
+  flex: 1;
+}
+
+[data-part="menu-icon"],
+[data-part="menu-check"] {
+  display: flex;
+  flex: none;
+}
+
+[data-part="menu-icon"] {
+  color: var(--c-muted);
+}
+
+[data-part="menu-check"] {
+  color: var(--c-accent);
+}

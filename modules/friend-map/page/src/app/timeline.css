@@ -1,0 +1,446 @@
+/* The chat: days, messages, calls and hangouts among them, attachments, the image viewer, paging, a call record's
+   form on the seam (its busy buttons and its minutes), then two names'
+   rules. A call record's length and form, set later, are in calls.css. */
+
+/* Timeline */
+
+/*
+ * The chat's own scroll box, newest at the bottom. Reversed, so the browser
+ * keeps its scroll measured from the bottom: it opens there, and older pages
+ * or players loading above leave the reader's place alone (see Timeline.tsx).
+ */
+.timeline__scroller {
+  display: flex;
+  flex-direction: column-reverse;
+  /* Days drawn and measured below the view keep the reader's place by scrolling themselves (Days in Timeline.tsx). */
+  overflow-anchor: none;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+}
+
+.timeline__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+
+/* Inside an open "Messages" fold, above the chat: the group-messages switch, and "Load all" at the end of the line. */
+.timeline__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0 0 8px;
+}
+
+.timeline__tools > .timeline__load-all,
+.timeline__tools > .timeline__loading-all {
+  margin-left: auto;
+}
+
+.timeline {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The space between days is inside each, so a day's measured height is all the room it takes (see Days in Timeline.tsx). */
+.timeline__day {
+  padding-top: 12px;
+}
+
+.timeline__day h4 {
+  margin: 0 0 6px;
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.message {
+  max-width: 85%;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  font-size: var(--c-size-base);
+  line-height: 1.4;
+}
+
+.message--self {
+  margin-left: auto;
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-accent) 25%, var(--c-surface));
+}
+
+.message--system {
+  max-width: 100%;
+  background: none;
+  border-style: dashed;
+}
+
+/* What the chat was opened at (a chip in the Table's Who; Timeline.tsx): outlined. The wrapper takes no room, so the bubble lays out as ever. */
+.timeline__mark {
+  display: contents;
+}
+
+.timeline__mark > .message {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* A chat's own event (a hangout, a logged call; Timeline.tsx's LeavingEvent), held so the focus is handed on as it
+   leaves: the holder takes no room either. */
+.timeline__event {
+  display: contents;
+}
+
+/* A call among the messages (Timeline.tsx), from the phone's call history or another app's call record: a quieter bubble, a missed one fainter still. */
+.message--call {
+  border-style: dashed;
+}
+
+.message--missed .message__body {
+  color: var(--c-muted);
+}
+
+/* A catch-up among the messages (ChatCatchUp in CatchUps.tsx), at the start of its day: on neither side, since you
+   were both there, a wash card with an accent edge; the whole of it opens the form. */
+.message--catch-up {
+  margin-inline: auto;
+  background: var(--c-surface-2);
+  border-left: 3px solid var(--c-accent);
+}
+
+.message__catch-up-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.message--catch-up .message__body > span {
+  display: block;
+}
+
+.message__catch-up-open:hover .message__catch-up-what strong,
+.message__catch-up-open:focus-visible .message__catch-up-what strong {
+  color: var(--c-accent);
+}
+
+.message__catch-up-note {
+  overflow-wrap: anywhere;
+}
+
+/* A call's note (CallNoteLine in CatchUps.tsx), on its own line under what the call was. */
+.message__call-note {
+  display: block;
+}
+
+/* Its form, or a new one's, in its place: as wide as the chat, the form's own card in place of the bubble. */
+.message--editing {
+  max-width: 100%;
+  margin-inline: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: var(--c-size-md);
+}
+
+.message--editing .catch-up-form__actions .catch-ups__delete {
+  margin-left: auto;
+}
+
+/* "+ event" on the right of a day's heading, shown as the day is pointed at (always on a touch screen). */
+.timeline__day {
+  position: relative;
+}
+
+.timeline__add-catch-up {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  font-size: var(--c-size-sm);
+  line-height: 15px;
+  opacity: 0;
+}
+
+.timeline__day:hover .timeline__add-catch-up,
+.timeline__add-catch-up:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .timeline__add-catch-up {
+    opacity: 1;
+    color: var(--c-muted);
+  }
+}
+
+.message__meta {
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+}
+
+/* The name of the group a message was said in: it opens that group. */
+.message__group {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.message__group:hover {
+  text-decoration: underline;
+}
+
+.message__who {
+  font-weight: 600;
+}
+
+.message__body p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message__reactions {
+  margin-top: 2px;
+  font-size: var(--c-size-sm);
+}
+
+.attachment {
+  display: inline-block;
+  margin: 3px 4px 0 0;
+  padding: 2px 8px;
+  border-radius: var(--c-radius-xs);
+  background: var(--c-surface-2);
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.attachment--missing {
+  font-style: italic;
+}
+
+a.attachment {
+  color: var(--c-accent);
+  text-decoration: none;
+}
+
+a.attachment:hover {
+  text-decoration: underline;
+}
+
+/* A fixed height, so thumbnails loading as they scroll into view don't push the timeline about. */
+.attachment-image {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius);
+  overflow: hidden;
+  background: var(--c-surface-2);
+  cursor: zoom-in;
+}
+
+.attachment-image img {
+  display: block;
+  height: 180px;
+  width: auto;
+  min-width: 80px;
+  max-width: 100%;
+  object-fit: cover;
+}
+
+/* Messenger's like, inline with the text like the emoji it is, a size per how long it was held. Its height is set, so it never shifts the timeline. */
+.attachment-like {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 2px 0 0;
+  width: auto;
+  height: 1.5em;
+  line-height: 1.5em;
+  font-size: inherit;
+}
+
+.attachment-like--medium {
+  height: 2.25em;
+}
+
+.attachment-like--large {
+  height: 3em;
+}
+
+/* A sticker at its own size, whole, shrunk only past the cap; the box's fixed height keeps the timeline from jumping as it loads. */
+.attachment-sticker {
+  display: flex;
+  align-items: flex-start;
+  height: 120px;
+  margin: 0;
+}
+
+.attachment-sticker img {
+  display: block;
+  max-width: 120px;
+  max-height: 120px;
+  object-fit: contain;
+}
+
+.attachment-video {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  margin-top: 4px;
+  border-radius: var(--c-radius);
+  background: var(--fm-shade);
+}
+
+.attachment-audio {
+  display: block;
+  width: 100%;
+  min-width: 200px;
+  height: 36px;
+  margin-top: 4px;
+}
+
+/* A photo opened larger (ImageViewer in Attachment.tsx), on the seam's Dialog (its panel the part `image-viewer`, the
+   dimmed page behind it the `dialog-scrim` just before it): in the middle of the window, as large as it fits, with
+   nothing round it, as the browser's own dialog drew it before; its ✕ over its top right corner. The seam's panel rules
+   weigh nothing (:where), so these lay it out over them. */
+[data-part="image-viewer"] {
+  inset: 0;
+  display: block;
+  width: fit-content;
+  height: fit-content;
+  max-width: 95vw;
+  max-height: 95vh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: zoom-out;
+}
+
+[data-part="dialog-scrim"]:has(+ [data-part="image-viewer"]) {
+  background: color-mix(in srgb, var(--fm-shade) 80%, transparent);
+}
+
+[data-part="image-viewer"] > img {
+  display: block;
+  max-width: 95vw;
+  max-height: 95vh;
+  object-fit: contain;
+}
+
+.image-viewer__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-round);
+  background: color-mix(in srgb, var(--fm-shade) 60%, transparent);
+  color: var(--c-text);
+  font-size: var(--c-size-2xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.timeline__more-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.timeline__loading-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+/* "Load all" and its Stop: links, not boxes, unlike the older and newer page buttons. */
+.timeline__load-all {
+  flex: none;
+  align-self: center;
+  white-space: nowrap;
+}
+
+.timeline__load-all:hover:not([aria-disabled="true"]) {
+  text-decoration: underline;
+}
+
+/* A button busy while a page loads stays a stop (aria-disabled, Timeline.tsx), in the look a disabled one had. */
+.timeline__load-all[aria-disabled="true"] {
+  color: var(--c-muted);
+  cursor: default;
+}
+
+.timeline__more {
+  flex: none;
+  align-self: center;
+  padding: 6px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.timeline__more[aria-disabled="true"] {
+  color: var(--c-muted);
+  cursor: default;
+}
+
+/* A call record's form (CallRecord.tsx; its own rules are in calls.css): its buttons busy while it saves, as disabled
+   ones look; and the minutes, the seam's NumberField under the page's part name, as the panel's other fields
+   (panel.css) and as the box before it, its edge kept as the focus comes, and "min" in the line's own words. */
+.message__call-form .link-button[aria-disabled="true"] {
+  color: var(--c-muted);
+  cursor: default;
+}
+
+[data-part="call-minutes"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+/* The next name beneath a person's name (see displayName). */
+.person-label__full {
+  display: block;
+  font-size: 0.8em;
+  font-weight: normal;
+}
+
+/* Where a name would be while names are hidden, with No name except… (Name in PersonParts.tsx): a faint bar, so a row or button with no name can still be seen and clicked. */
+.name-hidden {
+  display: inline-block;
+  width: 4.5em;
+  height: 0.7em;
+  border-radius: 0.35em;
+  background: currentColor;
+  opacity: 0.22;
+  vertical-align: middle;
+}
+

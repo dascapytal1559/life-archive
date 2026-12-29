@@ -1,0 +1,109 @@
+/* Friend map's chat behind a Messages row (Chat.tsx), in the core's frame (sdk/viewer.ts's ContentDialog, its look
+   viewer.css's conversation parts, its days' heads among them): his lines as his bubbles at the right in the accent's
+   tint, everyone else's at the left, a notice centred, the message it was opened at ringed; and what a message says
+   (MessageBody), which the day's chat lines draw too (chatLines.css). These rules were the core's (viewer.css) until
+   the module took the chat; this sheet loads with the module's page half, before the console's, and every rule holds
+   by its own classes (msg, none of them the core's), never by coming later. */
+
+.msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 2px 0;
+}
+
+.msg--self {
+  align-items: flex-end;
+}
+
+.msg--notice {
+  align-items: center;
+}
+
+.msg__sender {
+  margin: 8px 12px 2px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.msg__bubble {
+  box-sizing: border-box;
+  max-width: min(78%, 560px);
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface-2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.msg--self .msg__bubble {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+}
+
+.msg--notice .msg__bubble {
+  max-width: 90%;
+  padding: 2px 8px;
+  background: none;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  font-style: italic;
+  text-align: center;
+}
+
+.msg--focus .msg__bubble {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+}
+
+.msg__time {
+  margin: 2px 12px 6px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}
+
+.msg__unsent,
+.msg__dim {
+  color: var(--c-muted);
+}
+
+.msg__unsent {
+  font-style: italic;
+}
+
+/* A call among a chat's lines, in the accent wherever the chat is drawn. */
+.msg__call {
+  color: var(--c-accent);
+}
+
+.msg__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.msg__chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-pill);
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.msg__reactions {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--c-size-md);
+  letter-spacing: 2px;
+}
+
+/* A phone: a bubble takes more of the width (viewer.css's phone, where the conversation's edges come in too). */
+@media (max-width: 560px) {
+  .msg__bubble {
+    max-width: 86%;
+  }
+}

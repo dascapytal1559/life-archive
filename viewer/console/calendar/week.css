@@ -1,0 +1,533 @@
+/* The week (WeekList.tsx): its heads and the kinds' rows (calendar.css's .cal-dayhead and .cal-wrow, sticky at the
+   top), then a column a day of its events one by one on a timeline, each two lines (its time beside its icon, the
+   icon the timeline's dot, then what happened), no hours drawn; the columns end where their days do. The grid flows a column at a time, a day's section
+   being its head, its summaries and its list. On a phone (the console's break) a day's column alone is drawn, under
+   the week's boxes (PhoneWeek.tsx, phoneWeek.css), each event one line that wraps when it is long. */
+
+.cal-wlist {
+  --cal-wcol: 116px;
+  grid-auto-flow: column;
+  min-height: 100%;
+}
+
+.cal-wlist__gutter,
+.cal-wlist__day {
+  display: contents;
+}
+
+/* The gutter under the labels, down the rest of the height. */
+.cal-wlist__rail {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--c-surface);
+  border-right: 1px solid var(--c-line);
+}
+
+/* A day's column is a timeline (WeekList.tsx's WeekRowItem): a line down through each event's icon, the icon its dot,
+   its time beside it, what happened under its time; the present a dot on the same line. The line is drawn a piece an
+   item (each item's ::before, its whole height, from the first dot to the last), so the items sit with no gap between
+   them, each its own room above it (--wtl-gap, and its --idle-gap after an hour or more quiet: day.ts's idleRows). */
+.cal-wcol {
+  /* An event's side room: from its day's edge to its icon, and from where its words end to its day's other edge. A
+     desk's is the calendar's row inset, its column's lines being its day's edges; a phone's is the console's gutter,
+     the screen's edges being its day's (below). */
+  --wev-side: var(--cal-row-inset);
+  /* Where the line runs: an event's side room from its day's edge, through its icon's middle (13px wide). */
+  --wtl-x: calc(var(--wev-side) + 6.5px);
+  /* The least room between two events, whatever they are ("Minimum should be something like this, maybe like four
+     pixels"): the console's --event-gap, set in its settings (eventLook.ts). Each item's own padding, never a negative
+     margin, which would lay its piece of the translucent line over the one before it and draw it brighter. */
+  --wtl-gap: var(--event-gap, 4px);
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 16px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--c-line);
+}
+
+.cal-wcol.is-last {
+  border-right: 0;
+}
+
+.cal-wcol > li {
+  --wtl-pad: calc(var(--wtl-gap) + var(--idle-gap, 0px));
+  position: relative;
+  min-width: 0;
+  padding-top: var(--wtl-pad);
+  /* Its dot's middle below its top edge's room: an event's first line's (its border, 4px, half its 14px line). */
+  --wtl-dot-y: 12px;
+}
+
+.cal-wcol > li:not(.cal-wcol__none)::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--wtl-x) - 0.5px);
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--c-line-2);
+}
+
+.cal-wcol > li:first-child::before {
+  top: calc(var(--wtl-pad) + var(--wtl-dot-y));
+}
+
+.cal-wcol > li:last-child::before {
+  bottom: auto;
+  height: calc(var(--wtl-pad) + var(--wtl-dot-y));
+}
+
+.cal-wcol > li:only-child::before {
+  display: none;
+}
+
+/* What has no time is a section of its own under the day's timeline (day.ts's untimedFrom), never later than its last
+   event at a time, as on the day (day.css): the line ends at the last dot at a time (or at the present, after it), its
+   dots stand on no line, and a dotted rule parts the two, "No time" where the line was. */
+.cal-wcol > li:has(+ .cal-wcol__apart)::before {
+  bottom: auto;
+  height: calc(var(--wtl-pad) + var(--wtl-dot-y));
+}
+
+.cal-wcol > li:first-child:has(+ .cal-wcol__apart)::before,
+.cal-wcol > li.is-allday::before,
+.cal-wcol > li.cal-wcol__apart::before {
+  display: none;
+}
+
+.cal-wcol > li.cal-wcol__apart {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px var(--wev-side) 2px;
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.cal-wcol__apart::after {
+  content: "";
+  flex: 1;
+  border-top: 2px dotted var(--c-line-2);
+}
+
+.cal-wcol__none {
+  padding: 4px var(--wev-side);
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}
+
+/* An event: one box whatever it is, a band across its whole day (the captain, of a desk's: "using the border of the
+   day so we can save a bit of space between the current event border and the border of the day"; a phone's is the
+   same band, from the pass he asked for there: "eliminate double framing on mobile where horizontal space is scarce,
+   in favor of bands"). Its day's own edges are its sides, a desk's column's lines and a phone's screen's, so it draws
+   none of its own, no corners and no room beside it; its icon sits its side room (--wev-side) from its day's edge, its
+   words calendar.css's --cal-row-inset on from its icon, running to its side room from the other edge; its two lines
+   inside it, as tall as they are. The hover's lines and the lit ring are above and below it alone, which keeps a
+   neighbouring column's clear, and its focus ring is drawn inside it, where a neighbour and a screen's edge leave it
+   whole. A routine moment (a kind drawn as one line: below) draws no box behind it, in the same room.
+   --wev-bg is what it is drawn on, which its dot (calendar.css's .cal-tldot) takes as its ground and
+   its ring, so the line stops short of the icon. A box is drawn over the timeline's line (its item's ::before), so the
+   line stops at its edge as it stops at a routine moment's icon (the captain: "the line stops just before it enters the
+   event"), and goes on below it. Its room below is its room above (the captain: "make the spacing of the bottom of the
+   icon match the spacing of the top of the icon"), which on a desk is its inset beside its icon too (calendar.css); and
+   as its words show it, the room from its edge to where its first line's capitals start is the room from where its last
+   line's letters stand (their baseline) to its edge ("bottom padding needs to be same as top": the padding was the same,
+   but a line's capitals start lower in its box than its baseline stands above its foot, so the room below read smaller by
+   a pixel, and by three under a descender). A line is a box taller than its letters, and the icon and the dot are placed
+   by it, so the pixel is the card's own padding below, not the line's height. */
+.cal-wev {
+  position: relative;
+  --wev-bg: var(--c-surface-2);
+  --tldot-bg: var(--wev-bg);
+  /* On a touch screen its area (../../ui/touch.css, WeekList.tsx's data-touch) goes up over the room above it, which
+     is its own item's (counted from inside its own 1px edge), and no further down than its foot, where the next
+     item's room begins and lies over it. Nothing here clips on a phone, where nothing of a card reaches past its box
+     (each of its lines wraps inside it): a clip would cut the area too. On a desk it clips (below). */
+  --touch-block-start: calc(var(--wtl-gap) + 1px);
+  --touch-block-end: 0px;
+  justify-content: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px var(--wev-side);
+  border: 1px solid transparent;
+  border-inline-width: 0;
+  border-radius: 0;
+  background: var(--wev-bg);
+  text-align: left;
+  transition: border-color var(--c-dur-fast) var(--c-ease), box-shadow var(--c-dur-fast) var(--c-ease);
+  /* A card the keyboard reaches (the week is one set of stops, WeekList.tsx) is scrolled clear of the sticky rows over
+     it (the heads and the kinds' rows shown, --cal-rows their height together, set on the week: WeekList.tsx) and of the
+     labels' gutter beside it. */
+  scroll-margin-top: calc(var(--cal-head) + var(--cal-rows, 0px) + 6px);
+  scroll-margin-left: var(--cal-gutter);
+}
+
+/* The band alone, no hairlines in either look but the hover's and the lit one's (the captain, of the two looks tried
+   at night: "we're gonna stick with B"). Pointed at, or another card of its event is (WeekList.tsx's is-hover: an event
+   drawn on each day it touches). */
+.cal-wev:is(:hover, .is-hover) {
+  border-color: var(--c-line-2);
+}
+
+.cal-wev.is-lit {
+  border-color: var(--c-accent);
+  box-shadow: 0 -3px 0 var(--c-accent-soft), 0 3px 0 var(--c-accent-soft);
+}
+
+.console .cal-wev:focus-visible {
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+/* A desk's alone: a summary row (calendar.css's .cal-wsum) is the same band, so its icon stays on the line of the
+   lane's, and a kind's row has no room beside it for one. */
+@media (min-width: 900px) {
+  .cal-wlist .cal-wsum {
+    border-inline-width: 0;
+    border-radius: 0;
+  }
+
+  /* A band cuts what it holds at its edge: a routine moment's band is its one line and a pixel, so its icon's ring
+     (calendar.css's .cal-tldot) is cut half a pixel short above it, and the timeline's line runs that much nearer the
+     icon. The band's touch area (above) is cut with it, on a touch screen this wide: it is as big as it is drawn. */
+  .cal-wev {
+    overflow: hidden;
+  }
+
+  /* A card led by its time has its title on a second line, 15px of box for 12px letters, its baseline 3px above its foot
+     where the first line's capitals start 3.8px below its top; a card led by its title, its one line in the head's box,
+     is level already. */
+  .cal-wev:not(.is-line):has(.cal-wev__when) {
+    padding-bottom: 5px;
+  }
+
+  .cal-wlist .cal-wrow {
+    padding-inline: 0;
+  }
+}
+
+/* The first line: the icon, the timeline's dot, and its time alone (or, with no time, its title). */
+.cal-wev__head {
+  display: flex;
+  align-items: center;
+  gap: var(--cal-row-inset);
+  min-width: 0;
+  height: 14px;
+}
+
+/* With no time, its title and its detail beside the icon, laid out by the head as its own (a phone wraps them in their
+   box: below). */
+.cal-wev__named {
+  display: contents;
+}
+
+.cal-wev__when {
+  min-width: 0;
+  font-size: var(--c-size-xs);
+  line-height: 14px;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The second line: what happened, its title and a detail of one part beside it, from where the time starts. */
+.cal-wev__what {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  padding-left: calc(13px + var(--cal-row-inset));
+}
+
+/* A title under its time runs to two lines before it is cut ("Snack: made-up fruit plate?" whole, in a day's narrow
+   column); a detail of one part stands beside a title that fits on one, and gives way to one that does not. */
+.cal-wev__title {
+  flex: none;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* A title in the head (a card with no time) keeps to the head's one line. */
+.cal-wev__head .cal-wev__title {
+  flex: 0 1 auto;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-wev__meta {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--c-size-xs);
+  line-height: 1.3;
+  color: var(--c-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The third line, only for a detail of two parts or more ("5.8 km · 56 min", "Phone · 3 min"), under the title. */
+.cal-wev__under {
+  min-width: 0;
+  padding-left: calc(13px + var(--cal-row-inset));
+  font-size: var(--c-size-xs);
+  line-height: 1.3;
+  color: var(--c-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A card drawn inside this one, the same outing (calendar.ts's foldParts: a plan he went to that was this hangout): its
+   title on a line of its own under the rest, after its kind's icon, as quiet as the details. */
+.cal-wev__part {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-left: calc(13px + var(--cal-row-inset));
+  font-size: var(--c-size-xs);
+  line-height: 1.3;
+  color: var(--c-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-wev__part .icon {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+}
+
+/* The present on today: a dot on the timeline, a line from it across the column, and the time, which starts where an
+   event's time does (the captain: "make time of now aligned with other times"): past the timeline's middle, half the
+   icon's width and the inset beside it. Its own ground, 4px each side so the line stops short of the digits, is taken
+   off that, so the digits themselves are level with the events'. */
+.cal-wcol > li.cal-wnow {
+  --wtl-dot-y: 7px;
+}
+
+.cal-wnow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: content-box;
+  height: 14px;
+  padding-left: calc(var(--wtl-x) + 6.5px + var(--cal-row-inset) - 4px);
+}
+
+.cal-wnow::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--wtl-x) - 3.5px);
+  right: 0;
+  bottom: 3.5px;
+  height: 7px;
+  /* The dot, and the line from it: a round end at the timeline, a hairline to the right. */
+  background:
+    radial-gradient(circle at 3.5px 50%, var(--c-accent) 3.5px, transparent 4px),
+    linear-gradient(var(--c-accent), var(--c-accent)) 3.5px 50% / 100% 1px no-repeat;
+}
+
+.cal-wnow span {
+  position: relative;
+  z-index: 2;
+  padding: 0 4px;
+  background: var(--c-surface);
+  font-size: var(--c-size-xs);
+  font-weight: 600;
+  color: var(--c-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone a day is drawn under its week's boxes (PhoneWeek.tsx, phoneWeek.css), the screen's width, by the same
+   column as a desk's: its look there. */
+@media (max-width: 899px) {
+  /* A day is the screen's width, so an event's side room is the console's gutter: its icon starts where the day's
+     summaries do, and its band runs from one edge of the screen to the other. 4px between two events at least, however
+     small the events' gap is set: a routine moment is one 24px line, and with that room a finger has 28px for each
+     (the skin's --c-touch-small). */
+  .cal-wcol {
+    --wev-side: var(--console-gutter);
+    --wtl-gap: max(4px, calc(var(--event-gap, 4px) + 1px));
+    padding-block: 4px 14px;
+    border-right: 0;
+  }
+
+  /* On a phone each event is one line on its day's timeline (the captain: "Phone view try one line. Desktop good"):
+     its icon, the dot, then its time (in a column of its own, so the actions start level, as the day's column of
+     times), then what happened, a detail of one part beside it; a detail of two parts or more on a line under it. One
+     too long for the screen wraps under itself, never past the screen's edge (his day ran a plan's place off it), its
+     icon and its time on its first line. Its first line is 20px tall, so the dot's middle is 16px below an event's top
+     (its border, 5px, half of 20). */
+  .cal-wcol > li:not(.cal-wnow) {
+    --wtl-dot-y: 16px;
+  }
+
+  .cal-wev {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0 var(--cal-row-inset);
+    padding-block: 5px;
+  }
+
+  /* With no time, its title beside its icon across the row, the icon on its first line, and its third line under the
+     title. */
+  .cal-wev__head:has(.cal-wev__named) {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+  }
+
+  .cal-wev__head:has(.cal-wev__named) > .cal-tldot {
+    margin-top: 3.5px;
+  }
+
+  .cal-wev__under {
+    grid-column: 2;
+    padding-left: 0;
+    font-size: var(--c-size-xs);
+    line-height: 18px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cal-wev:not(:has(.cal-wev__when)) .cal-wev__under {
+    grid-column: 1 / -1;
+    padding-left: calc(13px + var(--cal-row-inset));
+  }
+
+  .cal-wev__part {
+    grid-column: 2;
+    padding-left: 0;
+    line-height: 18px;
+  }
+
+  .cal-wev:not(:has(.cal-wev__when)) .cal-wev__part {
+    grid-column: 1 / -1;
+    padding-left: calc(13px + var(--cal-row-inset));
+  }
+
+  /* One 20px line, its capitals 1px lower from its box's top than its baseline is from its foot: the pixel below, as on
+     a desk. */
+  .cal-wev:not(.is-line) {
+    padding-bottom: 6px;
+  }
+
+  .cal-wev__head {
+    flex: none;
+    max-width: 100%;
+    height: auto;
+    min-height: 20px;
+  }
+
+  .cal-wev__when {
+    min-width: 5.3em;
+    font-size: var(--c-size-xs);
+  }
+
+  /* The present's time is as large as the events' beside it. */
+  .cal-wnow span {
+    font-size: var(--c-size-xs);
+  }
+
+  /* What happened, set as words: its title, wrapping under itself, then a detail of one part beside it as one piece,
+     which goes whole to the next line when it does not fit after the title, and wraps within itself only when it is
+     longer than a line (an address). A word longer than a line (a link) breaks anywhere. */
+  .cal-wev__what,
+  .cal-wev__named {
+    display: block;
+    min-width: 0;
+    padding-left: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cal-wev__named {
+    flex: 1 1 0;
+  }
+
+  .cal-wev__title,
+  .cal-wev__head .cal-wev__title {
+    display: inline;
+    margin-right: 6px;
+    font-size: var(--c-size-md);
+    line-height: 20px;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  /* Not clipped: an inline box that clips sits on its foot, not on its words' baseline. Its lines as far apart as the
+     third line's, when it wraps; beside the title, the title's 20px line holds it. */
+  .cal-wev__meta {
+    display: inline-block;
+    max-width: 100%;
+    font-size: var(--c-size-xs);
+    line-height: 18px;
+    white-space: normal;
+    overflow: visible;
+  }
+}
+
+/* A routine moment in its day's lane (a kind drawn as one line, its `line`: a ritual done, a night's sleep, a coffee; as
+   day.css draws it on the day): quiet, no card behind it, its icon the timeline's dot with its time beside it, and its
+   line (WeekList.tsx, its title its line) under them, muted, as far from the next as any event is (--wtl-gap). Its kind
+   keeps its icon's colour (its module's sheet). Pointed at, opened or focused, it is a card like any other. */
+.cal-wev.is-line {
+  padding-block: 1px;
+}
+
+.cal-wev.is-line:not(.is-lit, :hover, .is-hover, :focus-visible) {
+  --wev-bg: var(--c-surface);
+  background: transparent;
+  border-color: transparent;
+}
+
+.cal-wev.is-line .cal-wev__title {
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+/* Its detail of one part is its title's ("Plank 1:14"), as quiet. */
+.cal-wev.is-line .cal-wev__meta {
+  flex: 0 1 auto;
+  font-size: var(--c-size-sm);
+  line-height: 1.25;
+  color: var(--c-muted);
+}
+
+/* Its icon is its day's timeline's dot: with its 1px padding, the dot's middle is 9px below its top; on a phone, where
+   an event is one 20px line, 12px. */
+.cal-wcol > li:has(> .cal-wev.is-line) {
+  --wtl-dot-y: 9px;
+}
+
+@media (max-width: 899px) {
+  .cal-wcol > li:has(> .cal-wev.is-line) {
+    --wtl-dot-y: 12px;
+  }
+
+  .cal-wev.is-line .cal-wev__meta {
+    font-size: var(--c-size-md);
+    line-height: 20px;
+  }
+}

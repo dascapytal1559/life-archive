@@ -1,0 +1,94 @@
+/* The panel's night re-set (.demos .side-panel sets six of the skin's names again: --c-line, --c-surface,
+   --c-surface-2, and --c-accent with its tint and line) and its card: docked, its corners on the dock, the drawer. Its night rules over the
+   app's sheets (app/) follow in panel-night-rules.css. */
+
+/* The person panel on the map views (PeoplePanel.tsx, app/): a dark card
+   in the night's colours, so it belongs with the dark map it docks beside or
+   floats over, in place of the app's white panel, which the Table and the
+   Calendar keep. The panel is styled through the skin's colour tokens, so the
+   card sets them again here for everything in it: the lines, the
+   paper of its chips, boxes and bubbles, their wash, and the accent. The accent is the
+   view's own glow (--panel-glow and --panel-beam, which Demos.tsx sets on
+   .demos from panelGlow.ts: the Spider web's strands and rings, Orbits' sun;
+   the sun's orange and Orbits' teal otherwise). The card's chrome: a glowing
+   edge against the map, a faint scan-line weave over its ground, and labels
+   set small, spaced and in capitals like the map's own. */
+.demos .side-panel {
+  --glow: var(--panel-glow, var(--fm-me));
+  --beam: var(--panel-beam, var(--fm-them));
+  --c-line: color-mix(in srgb, var(--glow) 26%, var(--fm-panel-line));
+  --c-surface: color-mix(in srgb, var(--glow) 7%, var(--fm-panel-card));
+  --c-surface-2: color-mix(in srgb, var(--glow) 5%, var(--fm-panel-ground));
+  --c-accent: var(--glow);
+  /* The accent's tint and line, the same strengths of the glow that the skin gives them of the gold. */
+  --c-accent-soft: color-mix(in srgb, var(--glow) 8%, transparent);
+  --c-accent-line: color-mix(in srgb, var(--glow) 22%, transparent);
+  /* Hangouts opposite the glow on the colour wheel, so they never read as the calls (drawn in the accent, the glow) whatever the view's colour: blue against the Spider web's amber, coral against teal. */
+  --fm-hangout: oklch(from var(--glow) 0.74 max(c, 0.13) calc(h + 180));
+  --panel-label: 600 var(--c-size-xs)/1.3 var(--c-sans);
+  --panel-spacing: 0.1em;
+  color-scheme: dark;
+  color: var(--c-text);
+  background:
+    linear-gradient(to right, transparent, color-mix(in srgb, var(--glow) 70%, transparent) 35%, color-mix(in srgb, var(--glow) 70%, transparent) 65%, transparent) top / 100% 1px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in srgb, var(--fm-shade) 16%, transparent) 2px 3px),
+    radial-gradient(ellipse 120% 40% at 50% 0%, color-mix(in srgb, var(--glow) 13%, transparent) 0%, transparent 70%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--glow) 3%, var(--c-surface-2)), var(--c-surface-2));
+  scrollbar-color: color-mix(in srgb, var(--glow) 35%, transparent) transparent;
+}
+
+.demos--web .side-panel {
+  --panel-label: 500 var(--c-size-xs)/1.3 var(--c-mono);
+  --panel-spacing: 0.16em;
+}
+
+.demos__docked.side-panel {
+  width: 100%;
+  border-left: 1px solid color-mix(in srgb, var(--glow) 55%, transparent);
+  box-shadow:
+    var(--c-shadow-side),
+    -1px 0 12px color-mix(in srgb, var(--glow) 30%, transparent),
+    inset 1px 0 0 color-mix(in srgb, var(--glow) 18%, transparent);
+}
+
+/* The card's corners, on the dock (which does not scroll, as the panel does): a bracket at the top left, another at the
+   bottom right, and a thread of light along the top, drawn over the panel and taking no clicks. */
+.demos__dock::before,
+.demos__dock::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border: 0 solid color-mix(in srgb, var(--panel-glow, var(--fm-me)) 85%, var(--fm-sheen));
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px var(--panel-glow, var(--fm-me)));
+}
+
+.demos__dock::before {
+  top: 8px;
+  left: 8px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.demos__dock::after {
+  right: 8px;
+  bottom: 8px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.demos__drawer.side-panel {
+  position: absolute;
+  z-index: 6;
+  top: var(--drawer-margin);
+  right: var(--drawer-margin);
+  bottom: var(--drawer-margin);
+  width: var(--drawer);
+  height: auto;
+  border: 1px solid color-mix(in srgb, var(--glow) 40%, transparent);
+  border-radius: var(--c-radius-xl);
+  box-shadow:
+    var(--fm-shadow-drawer),
+    0 0 18px color-mix(in srgb, var(--glow) 22%, transparent);
+}
+

@@ -1,0 +1,39 @@
+/* The header on narrower maps (@container by width); the rest of the header is in header.css. */
+
+/* A laptop-wide map: the header closes up a little to keep it on one row. */
+@container (max-width: 1240px) {
+  .demos__header {
+    column-gap: 16px;
+  }
+
+  .demos__header > .view-switcher {
+    min-width: 0;
+  }
+
+  .demos__controls {
+    column-gap: 10px;
+  }
+}
+
+/* A narrow map (the panel docked on a laptop, say): a tighter header, and
+   the people count gives way first. */
+@container (max-width: 980px) {
+  .demos__header {
+    column-gap: 14px;
+  }
+}
+
+@container (max-width: 760px) {
+  .demos__controls > span {
+    display: none;
+  }
+
+  .view-switcher__crumb {
+    white-space: nowrap;
+  }
+
+  .demos__line {
+    display: none;
+  }
+}
+

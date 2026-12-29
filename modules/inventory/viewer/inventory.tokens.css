@@ -1,0 +1,25 @@
+/* The Inventory page's own values, beside the console's tokens (viewer/skin/console.tokens.css): the grounds its tiles
+   stand on (inventory.css). A tile with a picture is white in both looks, as a maker's product photo is shot on white,
+   so the picture's own edge never shows as a box and its colours are never dimmed or blended. A tile with none is the
+   pale sweep of a waiting stage, a deep one at night, with its ring of dots. A setup's desk (setups.css) is drawn in
+   dots: its edges and field faint, its cables darker, their plugs darker still; light on the day's page, dark at night. */
+
+[data-skin="console"] {
+  --inv-picture-ground: #ffffff;
+  --inv-stage-top: #f6f6f7;
+  --inv-stage-floor: #e4e5e8;
+  --inv-placeholder-dot: rgba(120, 124, 135, 0.55);
+  --inv-desk-dot: rgba(120, 124, 135, 0.32);
+  --inv-cable: rgba(62, 66, 76, 0.72);
+  --inv-plug: rgba(50, 54, 62, 0.85);
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --inv-picture-ground: #ffffff;
+  --inv-stage-top: #1c1d21;
+  --inv-stage-floor: #0f1012;
+  --inv-placeholder-dot: rgba(150, 154, 165, 0.45);
+  --inv-desk-dot: rgba(150, 154, 165, 0.3);
+  --inv-cable: rgba(205, 209, 218, 0.7);
+  --inv-plug: rgba(220, 224, 232, 0.9);
+}

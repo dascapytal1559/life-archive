@@ -1,0 +1,33 @@
+{
+  "name": "life-archive-rituals",
+  "private": true,
+  "version": "0.1.6",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's rituals module: daily habits, a list each person sets, and weekly targets, ticked on its own page's Daily tab or logged by an assistant through bin/ritualctl into rituals' own store, shown there, on its Weekly tab and as rows of the calendar.",
+  "dependencies": {
+    "@effect/platform-node": "4.0.5",
+    "@effect/platform-node-shared": "4.0.5",
+    "@effect/sql-sqlite-node": "4.0.5"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.52.0",
+    "mark": "ready",
+    "name": "Rituals",
+    "tracks": "Daily habits you choose and weekly targets, ticked each day on its own page and shown there as rows of dots.",
+    "suggestWhen": [
+      "keep a habit",
+      "track a daily routine",
+      "meet weekly targets"
+    ],
+    "needs": [
+      "nothing: you add the habits you want to keep, and tick them on the page or ask your agent to"
+    ],
+    "pages": [
+      { "key": "rituals", "order": 7 }
+    ]
+  },
+  "scripts": {
+    "demo": "life-archive-module demo --open rituals"
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "server/archive/command.ts": {
+    "names": [
+      "friend-map"
+    ],
+    "why": "its help's words of friend map's own commands (modules/friend-map/server/commands.ts) and of friend map's media warehouse's one-time move, which the module runs"
+  },
+  "server/archive/coreDb.ts": {
+    "names": [
+      "friend-map"
+    ],
+    "why": "the command that moved an archive from before friend map was a module (`npm run archive -- migrate friend-map-module`), which this code no longer has: named in the refusal of such an archive, so its owner finds it in git's history"
+  },
+  "server/archive/dryRun.ts": {
+    "names": [
+      "media"
+    ],
+    "why": "the word, not the module: a dry run's own folder for media"
+  },
+  "server/calendar/calendar.test.ts": {
+    "names": [
+      "ai-usage",
+      "health",
+      "sleep"
+    ],
+    "why": "the tests of those shipped migrations of the calendar's"
+  },
+  "server/calendar/db.ts": {
+    "names": [
+      "ai-usage",
+      "friend-map",
+      "health",
+      "sleep"
+    ],
+    "why": "the calendar's schema as it shipped (a comment inside its SQL) and its one-time migrations that gave the core's agent rows to the AI usage module and the health module's sleep times to the sleep module; a shipped migration is never edited"
+  },
+  "server/codex.ts": {
+    "names": [
+      "friend-map"
+    ],
+    "why": "the project's name from before it was the life archive, in the name of a folder on the Mac that Codex has run in; renaming it is a move of that folder"
+  },
+  "server/pagesUpgrade.ts": {
+    "names": [
+      "ai-usage",
+      "folder-history"
+    ],
+    "why": "the one-time upgrade that keeps on, in an archive on every ready page made before their marks went down to unfinished, the two modules whose marks did (MARKED_DOWN)"
+  },
+  "server/privacy/agentPaths.test.ts": {
+    "names": [
+      "friend-map",
+      "media"
+    ],
+    "why": "the sensitive places an agent-given path may not lead into, made up under a temporary home: the bridge rig's folder, named from before the project was the life archive, and its `media` folder (the word, not the module)"
+  },
+  "server/privacy/agentPaths.ts": {
+    "names": [
+      "friend-map"
+    ],
+    "why": "the captain's privacy policy's sensitive places on this computer, which no agent copies a file in from: the bridge rig's folder, named from before the project was the life archive"
+  },
+  "server/privacy/policy.ts": {
+    "names": [
+      "friend-map",
+      "health"
+    ],
+    "why": "the captain's privacy policy: the bridge rig's folder, named from before the project was the life archive; `health` is a kind of thing no commit may hold, not the module"
+  },
+  "server/retiredSettings.ts": {
+    "names": [
+      "ai-usage",
+      "exercise",
+      "friend-map",
+      "journal"
+    ],
+    "why": "the keys settings.json no longer takes, three sections that went under their modules' names and friend map's export browser's that became the core's, each refused naming where it goes"
+  },
+  "server/settings.test.ts": {
+    "names": [
+      "ai-usage",
+      "exercise",
+      "friend-map",
+      "journal"
+    ],
+    "why": "the settings' tests of the keys they no longer take, and of the sections of the modules the core's old sections went into, which a checkout without them leaves as written"
+  },
+  "tools/checks/touchLint.ts": {
+    "names": [
+      "media"
+    ],
+    "why": "the word, not the module: a stylesheet's `@media` rule, whose conditions the lint reads"
+  },
+  "viewer/console/calendar/kinds.test.ts": {
+    "names": [
+      "logbook"
+    ],
+    "why": "the keys of the calendar's kinds that were the core's and are their modules' now, which the test holds the calendar's files to never naming again; the logbook's kind has its module's id for its key"
+  }
+}

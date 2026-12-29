@@ -1,0 +1,169 @@
+/* The day's People (DayPeople.tsx, the Messages kind's panel beside the Events calendar's day), in the console's
+   tokens, after the mock the captain picked from (option A): a list wide enough to read a chat in, a chat opening
+   under its row, on a desk beside the day and on a phone's week in the popover its chip opens. It loads with the module's
+   page half, before the console's sheets (day.css, calendar.css): each rule here holds by its own weight against
+   theirs, as it did loaded before day.css; those that were day.css's are at the end, in its order. */
+
+.cal-dayv__side--messages .cal-people__sub {
+  margin-top: 16px;
+}
+
+/* The switch for the people Friend Map hides, at the right of the heading. */
+.cal .cal-hidden-switch {
+  margin-left: auto;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-pill);
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .cal .cal-hidden-switch:hover {
+    color: var(--c-text);
+    border-color: var(--c-faint);
+  }
+}
+
+.cal .cal-hidden-switch[aria-pressed="true"] {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+
+/* Someone shown though Friend Map hides them. */
+.cal-person.is-hidden .cal-person__name {
+  color: var(--c-muted);
+}
+
+/* A row as the head of its chat: a chevron that turns as it opens. */
+.cal .cal-person .cal-person__chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--c-faint);
+  transition: transform var(--c-dur) var(--c-ease);
+}
+
+.cal-chat.is-open > .cal-person .cal-person__chev {
+  transform: rotate(180deg);
+}
+
+.cal-chat.is-open > .cal-person .cal-person__note {
+  color: var(--c-muted);
+}
+
+/* A group chat's face: its mark in place of initials. */
+.cal .cal-face--group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-surface-2);
+  border-color: var(--c-line-2);
+}
+
+.cal .cal-face--group .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--c-muted);
+}
+
+/* The chat open under its row. */
+.cal-chat__open {
+  margin: 2px 0 10px 4px;
+  padding: 2px 0 2px 14px;
+  border-left: 1px solid var(--c-line-2);
+}
+
+.cal-chat__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
+.cal .cal-chat__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-pill);
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}
+
+@media (hover: hover) {
+  .cal .cal-chat__act:hover {
+    color: var(--c-text);
+    border-color: var(--c-faint);
+  }
+}
+
+.cal .cal-chat__act .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.cal-chat__none {
+  margin: 4px 0;
+  color: var(--c-faint);
+  font-size: var(--c-size-sm);
+}
+
+.cal .cal-chat__more {
+  margin: 4px 0 2px;
+  padding: 0;
+  color: var(--c-accent);
+  font-size: var(--c-size-sm);
+}
+
+/* What the day's counts hold, in one line under the list. */
+.cal-count-line {
+  margin: 14px 0 0;
+  color: var(--c-faint);
+  font-size: var(--c-size-xs);
+  line-height: 1.45;
+}
+
+/* On a phone a chat's lines leave its text the most room. */
+@media (max-width: 899px) {
+  .chat-line {
+    grid-template-columns: 54px 40px minmax(0, 1fr);
+  }
+}
+
+/* The panel's people as the day's own sheet drew them (day.css) until the module took the panel: after the rules above,
+   as they came after them, so of two of the same weight these still win (a group's face takes the plain face's edge,
+   var(--c-surface)). A heading rule of this sheet's that centred its items never applied (day.css's, of the same
+   weight, came after it and set them on their baseline): it is gone. The panel's box is the calendar's (day.css). */
+
+.cal-dayv__side--messages h3 {
+  margin: 0 0 8px;
+  font-size: var(--c-size-md);
+  font-weight: 600;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cal-dayv__side--messages .cal-group__none {
+  padding-left: 0;
+}
+
+.cal-dayv__side--messages .cal-person {
+  margin: 1px -6px;
+}
+
+.cal-dayv__side--messages .cal-face {
+  width: 24px;
+  height: 24px;
+  margin-left: 0;
+  font-size: var(--c-size-2xs);
+  line-height: 21px;
+  border-color: var(--c-surface);
+}

@@ -1,0 +1,88 @@
+/* Find: the Table's search box, and the find box with its list. */
+
+/* Finding a person: the Table's search box, and Orbits' find box (FindBox.tsx) with its list of who it finds. */
+.demos__find {
+  box-sizing: border-box;
+  width: 180px;
+  height: var(--control-h, 32px);
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--fm-sheen) 4%, transparent);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.demos__find::placeholder {
+  color: var(--c-muted);
+}
+
+/* The find box is the seam's Finder under the part name find-box (FindBox.tsx), so its parts are drawn here alone:
+   the box (find-box-input, with the header's .demos__find above), and the list it opens in the top layer (over the
+   Query bar's boxes, needing no stacking), placed by the library under the box, left edges lined up, 6 px off. */
+[data-part="find-box-list"] {
+  box-sizing: border-box;
+  width: max(280px, var(--anchor-width, 0px));
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  border: 1px solid color-mix(in srgb, var(--fm-haze) 16%, transparent);
+  box-shadow: var(--c-shadow-pop);
+  color: inherit;
+  white-space: normal;
+}
+
+[data-part="find-box-option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--c-radius-sm);
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+/* The option Enter picks: under the pointer, or the keyboard's. */
+[data-part="find-box-option"][data-highlighted] {
+  background: color-mix(in srgb, var(--fm-haze) 10%, transparent);
+}
+
+/* While the keyboard moves it (the focus staying in the box), a ring as well: the tint alone is too faint to tell
+   the option by (WCAG 1.4.11), as the seam's own lists do. */
+[data-part="find-box-list"][data-modality="keyboard"] [data-part="find-box-option"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.find-box__identicon {
+  flex: none;
+  border-radius: var(--c-radius-round);
+}
+
+.find-box__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-box__secondary,
+.find-box__rank,
+[data-part="find-box-note"] {
+  color: var(--c-muted);
+}
+
+.find-box__rank {
+  flex: none;
+  font-size: var(--c-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A note under the options (none found, more than shown): read out, never picked. */
+[data-part="find-box-note"] {
+  padding: 5px 8px;
+  font-size: var(--c-size-sm);
+}
+

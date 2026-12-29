@@ -1,0 +1,118 @@
+/* The seam's sheet (sheet.tsx), by its parts' own names: the panel (`sheet`, or the name a page gives it: the row
+   drawer's `drawer`; data-sheet marks it whatever its name), drawn in the browser's top layer, still inside the page's
+   elements, so the skin's tokens reach it (docs/skins.md); its header, title, ✕ and body. data-side says the edge it
+   comes from (right, or bottom on a phone); data-starting-style and data-ending-style are the library's, while it comes
+   and goes. The panel's rules weigh nothing (:where), so a page's own lays it out for its place over them. */
+
+/* At the right, the full height of the area it is in: the whole window, or the bounds a page gives what it opens over
+   itself (--ui-area-top, -right, -bottom, -left: the console keeps a sheet beside its rail and under a page's tabs).
+   The browser's own look for a popup in the top layer (centred, framed, padded, in the system's colours) is undone here. */
+:where([data-part][data-sheet]) {
+  position: fixed;
+  inset: var(--ui-area-top, 0) var(--ui-area-right, 0) var(--ui-area-bottom, 0) auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(400px, 100vw);
+  height: auto;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  overflow: visible;
+  border: 0;
+  border-left: 1px solid var(--c-line-2);
+  background: var(--c-surface);
+  color: inherit;
+  /* The side's shadow on a phone too, as the old drawer had (its upward one was overruled): a fault kept for now. */
+  box-shadow: var(--c-shadow-side);
+  transition: opacity var(--c-dur-sheet) var(--c-ease-out), transform var(--c-dur-sheet) var(--c-ease-out);
+}
+
+/* From the foot, as tall as it needs up to most of the screen, its top corners rounded. */
+:where([data-part][data-sheet][data-side="bottom"]) {
+  top: auto;
+  left: var(--ui-area-left, 0);
+  width: auto;
+  max-height: 72vh;
+  padding-left: env(safe-area-inset-left);
+  border-top: 1px solid var(--c-line-2);
+  border-left: 0;
+  border-radius: var(--c-radius-xl) var(--c-radius-xl) 0 0;
+}
+
+/* Coming and going, by the skin's sheet tokens: from how faint, and from how far off the edge it comes from (the
+   Console skin's say neither, in no time: it appears and vanishes). */
+:where([data-part][data-sheet]):is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-sheet-opacity);
+  transform: translateX(calc(var(--c-sheet-slide) * 100%));
+}
+
+:where([data-part][data-sheet][data-side="bottom"]):is([data-starting-style], [data-ending-style]) {
+  transform: translateY(calc(var(--c-sheet-slide) * 100%));
+}
+
+/* The sheet itself takes the focus as it opens (to be named and read from its top), and is no control to ring; a page's
+   focus ring (the console's, from a later sheet) would round its corners too. */
+[data-part][data-sheet]:focus:focus-visible {
+  outline: none;
+  border-radius: 0;
+}
+
+[data-part][data-sheet][data-side="bottom"]:focus:focus-visible {
+  border-radius: var(--c-radius-xl) var(--c-radius-xl) 0 0;
+}
+
+[data-part="sheet-header"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--c-surface-2);
+}
+
+:where([data-side="bottom"]) > [data-part="sheet-header"] {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+[data-part="sheet-title"] {
+  margin: 0;
+  font: italic 400 var(--c-size-3xl)/1.2 var(--c-sans);
+}
+
+/* The ✕: its drawing in the middle of the button, both ways, whatever a page's reset of its buttons says of their
+   padding and the side their text keeps to (the calendar's: none, and flush left). */
+[data-part="sheet-close"] {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+[data-part="sheet-close"]:hover {
+  color: var(--c-text);
+}
+
+/* Drawn as the console's icons are (console.css's .icon): one stroke in the button's colour, so its hover reaches it. */
+[data-part="sheet-close-mark"] {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+/* What the page puts in it, under the header: it fills the rest, and what in it scrolls does so inside it. */
+[data-part="sheet-body"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}

@@ -1,0 +1,93 @@
+/* The seam's confirmation (confirm.tsx), by its parts' own names: the panel (`confirm`, or the name a page gives it),
+   its title, text, failure and two buttons, drawn in the browser's top layer, still inside the page's elements, so the
+   skin's tokens reach them (docs/skins.md); the dimmed page behind is the dialog's `dialog-scrim` (dialog.css). The
+   look is Fitness's Delete of before (exercise.css's `.ex-delete__dialog`), over the tokens. The panel's rules weigh
+   nothing (:where), so a page's own lay it out for its place over them. */
+
+/* A card in the middle of the window, as wide as a short question needs. The browser's own look for a popup in the top
+   layer (framed, padded, in the system's colours) is undone here. */
+:where([data-part][data-confirm]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100vh - 24px);
+  margin: auto;
+  padding: 20px 22px 18px;
+  overflow: auto;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: none;
+  font: 400 var(--c-size-base)/1.5 var(--c-sans);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+:where([data-part][data-confirm]):is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The panel takes the focus only on a touch's opening, and is no control to ring. */
+[data-part][data-confirm]:focus:focus-visible {
+  outline: none;
+  border-radius: var(--c-radius-xl);
+}
+
+[data-part="confirm-title"] {
+  margin: 0;
+  font-size: var(--c-size-2xl);
+  font-weight: 600;
+}
+
+/* The page's words, each of its own elements apart by the gap; their margins are the page's sheet's. */
+[data-part="confirm-text"] {
+  display: grid;
+  gap: 10px;
+}
+
+[data-part="confirm-failed"] {
+  margin: 0;
+  color: var(--c-out);
+}
+
+[data-part="confirm-actions"] {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  /* Their touch areas (touch.css) meet in the middle of the gap, beside each other and in rows where they wrap. */
+  --touch-inline: 4px;
+  --touch-block: 4px;
+}
+
+[data-part="confirm-cancel"],
+[data-part="confirm-do"] {
+  padding: 7px 14px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 500 var(--c-size-md)/1.3 var(--c-sans);
+  cursor: pointer;
+}
+
+/* The deed, in the colour of what is out: the page's own colour on it, light by day and dark at night, so it reads in
+   both looks. */
+[data-part="confirm-do"] {
+  border-color: var(--c-out);
+  background: var(--c-out);
+  color: var(--c-page);
+}
+
+/* Cannot act now: the deed while it runs, and the way out beside it. */
+[data-part="confirm-cancel"][aria-disabled="true"],
+[data-part="confirm-do"][aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}

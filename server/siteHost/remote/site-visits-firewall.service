@@ -1,0 +1,14 @@
+# The site-visits network's wall (firewall.sh), put back at every boot once Docker and the host's firewall are up.
+# Installed by npm run site-host -- deploy (server/siteHost/remote/install-root.sh).
+[Unit]
+Description=life-archive: the site-visits network reaches the public internet alone
+After=docker.service ufw.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/life-archive/site-visits-firewall.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,36 @@
+/* The screen in place of the app when it has no backend (app.css's last sheet). */
+
+/* In place of the app, when it cannot use its backend (BackendRefused.tsx) or none answers (NoBackend.tsx): in the
+   skin's night look, the page's ground behind it (the root's, so it fills the window) and its text on it. The root keeps
+   its own colour (base.css): only these screens change. */
+html:has(.backend-refused) {
+  background: var(--c-page);
+}
+
+.backend-refused {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 15vh 24px 24px;
+  color: var(--c-text);
+  line-height: 1.5;
+}
+
+.backend-refused h1 {
+  font-size: 1.3rem;
+}
+
+.backend-refused code {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  padding: 0 4px;
+  border-radius: var(--c-radius-xs);
+}
+
+.backend-refused a {
+  color: inherit;
+}
+
+.backend-refused__why {
+  color: var(--c-muted);
+  font-size: 0.9em;
+}

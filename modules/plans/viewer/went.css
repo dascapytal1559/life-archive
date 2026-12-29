@@ -1,0 +1,70 @@
+/* Whether he went to a plan (Went.tsx), under its fields in its drawer: two buttons in the drawer's own look, the one he
+   said last lit, and Undo. Every colour, size of type, corner and duration is the skin's token (docs/skins.md). */
+
+.plnw {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* The title is the console's label (`c-label`). */
+.plnw__title {
+  margin: 0;
+}
+
+.plnw__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plnw [data-part^="plnw-"] {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  cursor: pointer;
+}
+
+.plnw [data-part="plnw-went"][aria-pressed="true"] {
+  border-color: var(--c-accent-line);
+  background-color: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+
+.plnw [data-part="plnw-undo"] {
+  border-color: transparent;
+  background: none;
+  color: var(--c-muted);
+}
+
+.plnw [data-part^="plnw-"]:disabled {
+  color: var(--c-muted);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .plnw [data-part^="plnw-"]:not(:disabled):hover {
+    border-color: var(--c-accent-line);
+    background-color: var(--c-accent-soft);
+    color: var(--c-accent);
+  }
+}
+
+.plnw [data-part^="plnw-"]:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.plnw__said {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.plnw__problem {
+  color: var(--c-out);
+  font-size: var(--c-size-sm);
+}

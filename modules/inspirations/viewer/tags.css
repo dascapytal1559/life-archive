@@ -1,0 +1,115 @@
+/* The Inspirations page's Tags tab (InspirationsTags.tsx): his vocabulary as one table, a row a tag, in the console's
+   card. Every row and the new tag's form over them share one set of tracks, so each column is one line down the page:
+   the name, what it covers (the wide one), the count of items (a fixed track, its figures ending on one line whatever
+   their length), the two moves and Delete…. No track is sized by what it holds, which the form's row does not have. */
+.insp__manager {
+  --tag-tracks: minmax(140px, 1fr) minmax(0, 2.6fr) 5em 68px 4.5em;
+  --tag-gap: 10px;
+  display: grid;
+  gap: 12px;
+}
+
+.insp__new-tag,
+.insp__tag-row {
+  display: grid;
+  grid-template-columns: var(--tag-tracks);
+  align-items: center;
+  column-gap: var(--tag-gap);
+  row-gap: 8px;
+  padding: 7px var(--console-inset);
+}
+
+/* The new tag: a dashed box, the place for one not there yet, its line and inset the card's, so its two fields stand
+   over the columns they fill. */
+.insp__new-tag {
+  padding-block: 10px;
+  border: 1px dashed var(--c-line-2);
+  border-radius: var(--c-radius-xl);
+}
+
+.insp__new-tag .insp__input,
+.insp__tag-row .insp__input {
+  width: 100%;
+}
+
+.insp__tag-add {
+  grid-column: 3 / -1;
+  justify-self: end;
+}
+
+.insp__tag-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insp__tag-row + .insp__tag-row {
+  border-top: 1px solid var(--c-line);
+}
+
+.insp__tag-items {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.insp__moves {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.insp__tag-row .insp__tag-delete {
+  margin: 0;
+  justify-self: end;
+}
+
+.insp__tag-pending {
+  grid-column: 1 / -1;
+}
+
+/* A phone: a row stacks. Its name beside its count and moves, what it covers under them, then Delete…; the new tag's
+   two fields one over the other. The count keeps a fixed track, so every name field is as wide as the next. */
+@media (max-width: 600px) {
+  .insp__manager {
+    --tag-tracks: minmax(0, 1fr) 4em 68px;
+  }
+
+  .insp__new-tag,
+  .insp__tag-row {
+    padding-block: 10px;
+  }
+
+  .insp__tag-row .insp__tag-name {
+    grid-area: 1 / 1;
+  }
+
+  .insp__tag-row .insp__tag-items {
+    grid-area: 1 / 2;
+  }
+
+  .insp__tag-row .insp__moves {
+    grid-area: 1 / 3;
+  }
+
+  .insp__tag-about,
+  .insp__new-tag .insp__tag-name {
+    grid-column: 1 / -1;
+  }
+
+  .insp__tag-row .insp__tag-about {
+    grid-row: 2;
+  }
+
+  .insp__tag-row .insp__tag-delete {
+    grid-area: 3 / 1 / auto / -1;
+    justify-self: start;
+  }
+
+  .insp__tag-row .insp__tag-pending {
+    grid-row: 4;
+  }
+
+  .insp__tag-add {
+    grid-column: 1 / -1;
+  }
+}

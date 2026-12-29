@@ -1,0 +1,12 @@
+{
+  "id": "/life-archive/",
+  "name": "Life archive",
+  "short_name": "Life archive",
+  "start_url": "/life-archive/",
+  "scope": "/life-archive/",
+  "display": "standalone",
+  "icons": [
+    { "src": "/life-archive/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/life-archive/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

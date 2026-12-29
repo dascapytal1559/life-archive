@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+  <!-- A made-up carbon steel frying pan, drawn for the testing data: nobody's product. -->
+  <rect width="480" height="360" fill="#ffffff"/>
+  <ellipse cx="190" cy="250" rx="140" ry="34" fill="#e6e7ea"/>
+  <ellipse cx="190" cy="200" rx="130" ry="62" fill="#3b3f46"/>
+  <ellipse cx="190" cy="194" rx="112" ry="50" fill="#555a63"/>
+  <rect x="300" y="182" width="150" height="20" rx="10" fill="#2b2e33" transform="rotate(-8 300 192)"/>
+  <circle cx="436" cy="170" r="5" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,90 @@
+/* A platform's badge, and a person's list of accounts with Open and Detach. The badge's colours are the panel's night
+   rules' (panel-night-rules.css): it shows only in the person panel. */
+
+.platform-badge {
+  padding: 1px 6px;
+  border-radius: var(--c-radius-xs);
+  font-size: var(--c-size-xs);
+  font-weight: 600;
+}
+
+.account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: 8px;
+  font-size: var(--c-size-md);
+  font-weight: 400;
+  color: var(--c-text);
+}
+
+/* Each account is three columns: its platform on one line, its name over its stats (smaller), then its buttons.
+   The rows share the list's columns (subgrid), so every platform chip is as wide as the widest and the names line up. */
+.account-list li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: 8px;
+  align-items: center;
+}
+
+.account-list .platform-badge {
+  justify-self: stretch;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.account-list__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-list__name,
+.account-list__count {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-list__count {
+  font-size: var(--c-size-sm);
+  line-height: 1.35;
+}
+
+.account-list__actions {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.account-list__open,
+.account-list__detach {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--c-radius-xs);
+  background: none;
+  color: var(--c-muted);
+  font-size: var(--c-size-2xl);
+  line-height: 1;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+
+.account-list__open:hover,
+.account-list__open:focus-visible,
+.account-list__open[aria-pressed="true"],
+.account-list__detach:hover,
+.account-list__detach:focus-visible {
+  background: var(--c-line);
+  color: var(--c-text);
+}
+

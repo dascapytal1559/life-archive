@@ -1,0 +1,90 @@
+/* Every weekly chart's frame (WeekChart.tsx): a column a week, the one pointed at shaded, its words in the heading;
+   under them each month's first Monday's week labelled by its month. A chart that numbers its columns keeps a band
+   above them for the numbers, each sat at the height its card gives it. */
+.wk__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.wk__chart {
+  /* The band over the columns for their numbers; a chart with none, beside one with, keeps it too (exercise.css's
+     .gym__chart), so their headings share a line. */
+  --wk-band: 14px;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.wk__chart--values {
+  margin-top: var(--wk-band);
+}
+
+.wk__col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: var(--c-radius-xs) var(--c-radius-xs) 0 0;
+  cursor: default;
+}
+
+/* A column that carries a number is its own measure: narrower than a number of three figures, it shows none (a long
+   history's thin bars, a phone's), and the heading says the week pointed at. */
+.wk__chart--values .wk__col {
+  container-type: inline-size;
+}
+
+@container (max-width: 19px) {
+  .wk__value {
+    display: none;
+  }
+}
+
+.wk__col--on {
+  background: var(--c-surface-2);
+  box-shadow: 0 0 0 3px var(--c-surface-2);
+}
+
+.wk__value {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-bottom: 2px;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-2xs);
+  font-weight: 400;
+  line-height: 10px;
+  color: var(--c-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wk__col--now .wk__value,
+.wk__col--on .wk__value {
+  color: var(--c-text);
+}
+
+.wk__readout {
+  color: var(--c-text);
+}
+
+/* The months under the weeks: axis labels, every chart's one style (the core's blocks.css's .c-axis, which the row
+   carries). */
+.wk__axis {
+  display: flex;
+  gap: 5px;
+}
+
+.wk__axis span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: visible;
+}

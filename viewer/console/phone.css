@@ -1,0 +1,224 @@
+/* The console's shell on a phone (Console.tsx), laid out from the bottom up: the bar (the life archive's mark at the
+   left, the current page's name at the right, which opens the list of pages), the page's tabs in one row above it, and
+   the surface filling the rest. The bar and the tabs are rows of the console's grid, not of the surface, so they stay
+   put while it scrolls. Loaded after console.css, whose desk rules it overrides; how the blocks themselves reflow on
+   a phone is blocks.css's. */
+
+@media (max-width: 899px) {
+  .console {
+    --phone-bar: 56px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+
+  /* The list of pages: the seam's dialog (../ui/dialog.tsx, its part `pages`) as a dropdown rising from the page
+     button at the bar's right, over the tabs and the surface; it scrolls when the pages outgrow the screen. Its two
+     shadows are values of their own, left as they are for now. */
+  [data-part="pages"] {
+    inset: auto calc(10px + env(safe-area-inset-right)) calc(var(--phone-bar) + env(safe-area-inset-bottom) + 6px) auto;
+    width: min(280px, calc(100vw - 20px));
+    max-width: none;
+    max-height: calc(100dvh - var(--phone-bar) - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 24px);
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--c-radius-xl);
+    background: var(--c-surface);
+    box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.06);
+    transform-origin: bottom right;
+  }
+
+  [data-theme="dark"] [data-part="pages"] {
+    background: var(--c-surface-2);
+    box-shadow: 0 18px 48px -8px rgba(0, 0, 0, 0.9);
+  }
+
+  /* The dimmed page behind the list, down to the bar, which stays as it is (the page button under it shows the list
+     open). Its dim is a value of its own, left as it is for now. */
+  [data-part="dialog-scrim"]:has(+ [data-part="pages"]) {
+    bottom: calc(var(--phone-bar) + env(safe-area-inset-bottom));
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  /* The rail inside the list: a plain column, its own head left out (the mark is in the bar). */
+  .console__rail {
+    gap: 2px;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .console__rail-groups,
+  .console__rail [data-part="rail-pages"],
+  .console__rail [data-part="rail-archive"] {
+    gap: 2px;
+  }
+
+  /* The archive's own pages (Modules) at the list's foot: its line under his pages, then the foot's own under it. */
+  .console__rail [data-part="rail-archive"] {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  .console__rail-groups:has(> [data-part="rail-archive"]) + .console__rail-foot {
+    padding-top: 8px;
+  }
+
+  .console__rail [data-part="link"] {
+    padding: 10px 12px;
+  }
+
+  .console__rail-foot {
+    margin-top: 6px;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--c-line);
+  }
+
+  .console__rail-foot .console__jump kbd {
+    display: none;
+  }
+
+  .console__bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: calc(var(--phone-bar) + env(safe-area-inset-bottom));
+    padding: 0 calc(var(--console-gutter) + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(var(--console-gutter) + env(safe-area-inset-left));
+    background: var(--c-rail);
+    border-top: 1px solid var(--c-line);
+  }
+
+  .console__bar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    /* Home is a plain link, not a control of the seam's: it is a finger's height here by its own box, which shows
+       nothing (the bar is taller), whatever the pointer. */
+    min-height: var(--c-touch);
+    font-weight: 600;
+    font-size: var(--c-size-lg);
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  /* The page button; `.console` first, past the shell's button reset. The same inset on both sides, as the bar has,
+     so it ends on the line the page's content ends on. */
+  .console .console__page {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 62%;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--c-radius-lg);
+    background: var(--c-surface);
+    font-weight: 500;
+    font-size: var(--c-size-base);
+  }
+
+  .console .console__page[aria-expanded="true"] {
+    border-color: var(--c-accent-line);
+    background: var(--c-accent-soft);
+  }
+
+  /* The Modules entry's dot, when a module needs him, at the button's top right corner whatever page it names, with a
+     ring of the bar's ground where it sits over the button's edge. */
+  .console .console__page {
+    position: relative;
+  }
+
+  .console .console__page .console__dot--corner {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 10px;
+    height: 10px;
+    box-shadow: 0 0 0 2px var(--c-rail);
+  }
+
+  .console__page > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .console .console__page .icon {
+    color: var(--c-accent);
+  }
+
+  /* Up while closed (the list opens upward), down while open. */
+  .console .console__page .console__page-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--c-muted);
+    transform: rotate(180deg);
+    transition: transform var(--c-dur-slow) var(--c-ease);
+  }
+
+  .console .console__page[aria-expanded="true"] .console__page-chevron {
+    transform: none;
+  }
+
+  /* The tabs, the bar's row above it: the line on their top, the current one marked along it, toward the surface;
+     faded at an edge only while more of them lie that way (the seam's strip). */
+  .console__tabs {
+    padding-top: 0;
+    background: var(--c-page);
+    border-bottom: 0;
+    border-top: 1px solid var(--c-line);
+  }
+
+  .console__tabs [data-part="strip-view"] {
+    margin: -1px 0 0;
+    padding: 0 var(--console-gutter);
+  }
+
+  .console__tabs [data-part="strip-step"] {
+    top: 2px;
+    bottom: 0;
+  }
+
+  /* A tab is a finger wide at least (the skin's --c-touch), however short its name ("All"): the row's room, since a
+     tab draws its own ::before (its fill) and so holds no unseen area of the seam's (../ui/touch.css). */
+  .console__tabs :where([data-part="link"]) {
+    min-width: var(--c-touch);
+    padding: 13px 10px 12px;
+    font-size: var(--c-size-base);
+  }
+
+  .console__tabs :where([data-part="link"])::before {
+    inset: 7px 1px 6px;
+  }
+
+  /* The mark along the top, toward the surface. */
+  .console__tabs [data-part="link-mark"]::after {
+    inset: 0 0 auto;
+    border-radius: 0 0 var(--c-radius-2xs) var(--c-radius-2xs);
+  }
+}
+
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  [data-part="pages"] {
+    animation: console-list-open var(--c-dur) var(--c-ease-settle) both;
+  }
+
+  @keyframes console-list-open {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

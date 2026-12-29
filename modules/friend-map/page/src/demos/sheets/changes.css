@@ -1,0 +1,152 @@
+/* Changes: a question asked in a panel with its buttons, and the change log. The panel is the seam's Popover's, in
+   the top layer over the Query bar's boxes, so it needs no stacking of its own. */
+
+/* A question asked in a panel (Changes' Undo, the aspiring friend's same name), and its buttons. */
+.tag-manager__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 6px 6px;
+  padding: 8px;
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--c-muted) 10%, transparent);
+}
+
+.tag-manager__confirm p {
+  flex-basis: 100%;
+  margin: 0 0 2px;
+  color: var(--c-text);
+  line-height: 1.4;
+}
+
+.tag-manager__button {
+  padding: 3px 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tag-manager__button:hover:not(:disabled) {
+  background: var(--c-surface-2);
+}
+
+.tag-manager__button:disabled {
+  color: var(--c-muted);
+  cursor: default;
+}
+
+.tag-manager__button--danger {
+  border-color: var(--fm-destructive-edge);
+  color: var(--fm-destructive-text);
+}
+
+/* The change log (ChangesPanel.tsx), in the live map views' header, in a panel like Hide's. */
+.changes-panel {
+  width: 400px;
+  max-width: calc(100cqw - 44px);
+}
+
+.changes-panel__list {
+  max-height: min(520px, 70cqh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes-panel__item {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.changes-panel__item:last-child {
+  border-bottom: 0;
+}
+
+.changes-panel__item--undone .changes-panel__action {
+  color: var(--c-muted);
+  text-decoration: line-through;
+}
+
+.changes-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.changes-panel__action {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--c-text);
+}
+
+.changes-panel__meta,
+.changes-panel__other,
+.changes-panel__status {
+  font-size: var(--c-size-sm);
+}
+
+.changes-panel__status {
+  margin: 4px 6px;
+  line-height: 1.4;
+}
+
+.changes-panel__words {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--c-text);
+  font-style: italic;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.changes-panel__people {
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.changes-panel__person,
+.changes-panel__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.changes-panel__person:hover,
+.changes-panel__toggle:hover {
+  text-decoration: underline;
+}
+
+.changes-panel__toggle {
+  margin-top: 4px;
+  font-size: var(--c-size-sm);
+}
+
+.changes-panel__details {
+  margin: 4px 0 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+  border-left: 2px solid var(--c-line);
+}
+
+.changes-panel__details li + li {
+  margin-top: 4px;
+}
+
+.changes-panel__line {
+  font-size: var(--c-size-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.changes-panel__item .tag-manager__confirm {
+  margin: 6px 0 0;
+}
+

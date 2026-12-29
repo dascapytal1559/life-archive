@@ -1,0 +1,29 @@
+{
+  "name": "life-archive-exercise",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's exercise module: every workout from every source, one activity each, with its route on a map kept on this Mac, its trusted heart rate and splits; its own database, its Polar connectors and its tab on the Events page.",
+  "dependencies": {
+    "cesium": "^1.147.0",
+    "pmtiles": "^4.5.0"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.42.0",
+    "mark": "unfinished",
+    "name": "Fitness",
+    "tracks": "Every workout from Polar and Garmin, one activity each, as a training log with heart-rate zones, splits and routes on a map.",
+    "suggestWhen": [
+      "track their workouts",
+      "see their runs and rides on a map",
+      "follow their training and heart-rate zones"
+    ],
+    "needs": [
+      "a Polar or Garmin account, or Polar's account export"
+    ],
+    "pages": [
+      { "key": "fitness", "order": 5 }
+    ]
+  }
+}

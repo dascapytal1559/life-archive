@@ -1,0 +1,15 @@
+/* The logbook's kinds on the Events calendar (../calendarKind.ts): the Logbook's colour, teal, and food and drink's,
+   roast brown (logbook.tokens.css), which every kind of something he ate or drank takes (Coffee and Meals, each named
+   in the rules below), so a new one is named there rather than bringing a colour of its own. It loads with the module's
+   page half (viewer.tsx), before the calendar's own sheets, so each rule holds by its own weight, as it did when it came
+   after them: the pressed chip's icon outweighs the calendar's grey for a chip's (.cal .cal-kind__face .icon, which the
+   unpressed chip keeps), and the icon's colour on a card and a day's line, and its dot's, meet no rule of the calendar's
+   that sets them. */
+
+[aria-pressed="true"] > .cal-kind__face.cal-card--logbook .icon { color: var(--c-teal); }
+.cal-card--logbook .icon { color: var(--c-teal); }
+.cal-mdot.cal-mdot--logbook { background: var(--c-teal); }
+
+[aria-pressed="true"] > .cal-kind__face:is(.cal-card--coffee, .cal-card--meal) .icon { color: var(--lb-food); }
+:is(.cal-card--coffee, .cal-card--meal) .icon { color: var(--lb-food); }
+.cal-mdot:is(.cal-mdot--coffee, .cal-mdot--meal) { background: var(--lb-food); }

@@ -1,0 +1,91 @@
+/* The Photos page's Cloud, drawn with the console's tokens (viewer/skin/console.tokens.css) and the page's own
+   (photos.tokens.css), day and night. */
+.photos { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--c-page); color: var(--c-text); }
+.photos-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+/* The Cloud is one Tab stop (its photos reached by its own keys, the one the keyboard is on ringed by .photos-ring);
+   its focus ring is drawn inside it, since the page clips what lies outside. */
+.photos .photos-canvas:focus-visible { outline-offset: -4px; border-radius: 0; }
+/* What only a screen reader hears: the Cloud's keys, and the photo the keyboard reached. */
+.photos-unseen { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The small pictures stack among themselves (the nearest in front), all of them under the labels and the card. */
+.photos-labels, .photos-near { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.photos-near { z-index: 1; isolation: isolate; }
+.photos-labels { z-index: 2; }
+.photos-labels span { position: absolute; left: 0; top: 0; font: var(--c-size-xs) var(--c-mono); color: var(--c-muted); white-space: nowrap; letter-spacing: 0.02em; will-change: transform; text-align: center; }
+.photos-labels span.big { font: 600 var(--c-size-md) var(--c-sans); color: var(--c-text); letter-spacing: 0; text-shadow: var(--photos-halo); }
+.photos-labels span.big small { display: block; font: var(--c-size-xs) var(--c-mono); color: var(--c-muted); font-weight: 400; }
+.photos-labels span.halo { color: var(--c-text); text-shadow: var(--photos-halo); }
+.photos-labels span.region { color: var(--c-text); letter-spacing: 0.14em; text-shadow: var(--photos-halo); }
+.photos-labels span.end { text-align: right; }
+.photos-near img { position: absolute; left: 0; top: 0; object-fit: cover; border-radius: var(--photos-tile-corner); will-change: transform; background: var(--c-surface-2); -webkit-user-drag: none; }
+.photos-ring { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: var(--c-radius-round); border: 1.5px solid var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-soft); pointer-events: none; display: none; z-index: 2; }
+
+.photos-hud { position: absolute; left: var(--console-gutter); top: 28px; right: var(--console-gutter); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; pointer-events: none; z-index: 3; }
+/* Arrange by: the seam's segmented control under the page's own part name (PhotosSection.tsx), drawn here; the chosen
+   segment is the library's data-checked. Its hidden radio inputs are placed absolutely, so the gap does not meet them. */
+[data-part="photos-seg"] { display: inline-flex; background: var(--c-surface-2); border: 1px solid var(--c-line); border-radius: var(--c-radius-lg); padding: 3px; gap: 2px; pointer-events: auto; }
+[data-part="photos-seg"] > [data-part="segment"] { border: 0; background: none; padding: 5px 12px; border-radius: var(--c-radius-sm); color: var(--c-muted); cursor: pointer; font: 500 var(--c-size-base) var(--c-sans); }
+[data-part="photos-seg"] > [data-part="segment"][data-checked] { background: var(--photos-chosen); color: var(--c-text); box-shadow: var(--photos-chosen-shadow); }
+.photos-say { margin: 0; max-width: 44ch; color: var(--c-muted); font-size: var(--c-size-md); line-height: 1.45; transition: opacity var(--photos-step-aside); text-wrap: pretty; }
+.photos-say b { color: var(--c-text); font-weight: 600; }
+.photos-note { position: absolute; left: var(--console-gutter); bottom: 16px; margin: 0; font: var(--c-size-xs) var(--c-mono); letter-spacing: 0.04em; color: var(--c-faint); text-transform: uppercase; pointer-events: none; z-index: 3; }
+.photos-zoom { position: absolute; right: var(--console-gutter); bottom: 20px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.photos-zoom button { width: 34px; height: 34px; border-radius: var(--c-radius-lg); border: 1px solid var(--c-line-2); background: var(--c-surface); color: var(--c-text); cursor: pointer; font-size: var(--c-size-xl); }
+/* The note under the pointer: the seam's pointer tip (its place the library's, above the pointer), in today's look over
+   the seam's (the seam's sheets load first, hence the part in the selector). */
+.photos-tip[data-part="tip"] { pointer-events: none; background: var(--c-surface); border: 1px solid var(--c-line-2); border-radius: var(--c-radius); padding: 6px 9px; font-size: var(--c-size-sm); line-height: inherit; box-shadow: var(--c-shadow); white-space: nowrap; max-width: none; }
+.photos-tip small { display: block; color: var(--c-muted); }
+.photos-failed { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--c-muted); padding: 24px; text-align: center; }
+
+/* A photo's card: the seam's sheet under the page's part name, in the browser's top layer, so placed against the
+   page's area (the console's --ui-area-*: the Cloud fills it) where it sat inside the Cloud: the console's gutter in
+   from the right, 16 px down, as tall as it needs up to 16 px from the foot. Its header holds the ✕ alone, over the picture; its title
+   names it for a screen reader and is not shown (the card shows when it was taken under the picture). */
+.photos [data-part="photos-card"] {
+  position: fixed;
+  inset: calc(var(--ui-area-top, 0px) + 16px) calc(var(--ui-area-right, 0px) + var(--console-gutter)) calc(var(--ui-area-bottom, 0px) + 16px) auto;
+  display: block; width: 332px; height: fit-content; max-height: none; margin: 0;
+  overflow: auto; background: var(--c-surface); border: 1px solid var(--c-line-2); border-radius: var(--c-radius-xl); box-shadow: var(--photos-card-shadow); padding: 12px;
+}
+.photos [data-part="photos-card"][data-sheet]:focus:focus-visible { border-radius: var(--c-radius-xl); }
+.photos [data-part="photos-card"] > [data-part="sheet-header"] { display: block; padding: 0; border: 0; }
+.photos [data-part="photos-card"] [data-part="sheet-title"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.photos [data-part="photos-card"] [data-part="sheet-close"],
+.photos [data-part="photos-card"] [data-part="sheet-close"]:hover { position: absolute; right: 18px; top: 18px; z-index: 1; width: 28px; height: 28px; border-radius: var(--c-radius-round); border: 0; background: var(--photos-on-picture); color: var(--photos-on-picture-text); cursor: pointer; }
+.photos [data-part="photos-card"] > [data-part="sheet-body"] { display: block; }
+.photos-picture { position: relative; border-radius: var(--c-radius-lg); overflow: hidden; background: var(--c-surface-2); aspect-ratio: 4 / 3; }
+.photos-picture.tall { aspect-ratio: 3 / 4; }
+.photos-picture img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.photos-fetching { position: absolute; left: 8px; bottom: 8px; font: var(--c-size-xs) var(--c-mono); background: var(--photos-on-picture); color: var(--photos-on-picture-text); border-radius: var(--c-radius-pill); padding: 2px 9px; }
+.photos-wait { margin: 8px 2px 0; font-size: var(--c-size-sm); color: var(--c-mild); }
+.photos-when { font-weight: 600; margin: 12px 2px 8px; }
+.photos [data-part="photos-card"] dl { margin: 0 2px; display: grid; grid-template-columns: 70px 1fr; gap: 7px 10px; font-size: var(--c-size-md); }
+.photos [data-part="photos-card"] dt { color: var(--c-muted); }
+.photos [data-part="photos-card"] dd { margin: 0; }
+.photos [data-part="photos-card"] dd small { color: var(--c-muted); display: block; }
+.photos-tier { display: inline-block; font: 600 var(--c-size-xs) var(--c-mono); letter-spacing: 0.04em; border-radius: var(--c-radius-pill); padding: 2px 8px; background: var(--c-mild-soft); color: var(--c-mild); }
+
+.photos-empty { display: grid; place-items: center; padding: 24px; overflow: auto; }
+.photos-how { max-width: 520px; }
+.photos-how h2 { margin: 0 0 10px; font-size: var(--c-size-3xl); letter-spacing: -0.02em; }
+.photos-how p { margin: 8px 0; color: var(--c-muted); line-height: 1.5; }
+.photos-how .photos-why, .photos-how .photos-ask { color: var(--c-text); }
+.photos-how .photos-progress { color: var(--c-accent); font-weight: 600; }
+.photos-quiet { color: var(--c-faint); font-size: var(--c-size-md); }
+
+@media (max-width: 899px) {
+  .photos-hud { top: 10px; }
+  .photos-say { font-size: var(--c-size-sm); }
+  .photos-note { bottom: 8px; }
+  .photos-zoom { display: none; }
+  .photos-labels span.big { font-size: var(--c-size-sm); }
+  /* The card at the Cloud's foot, 8 px in, up to two thirds of its height (the area's, where the browser can say it). */
+  .photos [data-part="photos-card"] { inset: auto calc(var(--ui-area-right, 0px) + 8px) calc(var(--ui-area-bottom, 0px) + 8px) calc(var(--ui-area-left, 0px) + 8px); width: auto; height: auto; max-height: 66vh; }
+  .photos-picture, .photos-picture.tall { aspect-ratio: auto; max-height: 38vh; }
+  .photos-picture img { max-height: 38vh; }
+}
+@media (max-width: 899px) {
+  @supports (max-height: anchor-size(--console-fill height)) {
+    .photos [data-part="photos-card"] { max-height: calc(anchor-size(--console-fill height) * 0.66); }
+  }
+}

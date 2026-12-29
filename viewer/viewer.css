@@ -1,0 +1,686 @@
+/* The Events page's rows (Rows.tsx: the filter bar, the chart, the table, the drawer, a conversation), in the skin's
+   tokens (skin/console.tokens.css, docs/skins.md). They were the old viewer's, written for a night look that is gone;
+   what is left of that look here is a conversation's dim and depth, which say so. */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* The page behind the console: what shows when an iPhone's page is pulled past its edge, and for the moment before
+   the console loads. The skin's tokens are set on the console and do not reach it, so it is the console's ground in
+   each look written outright (the Console skin's --c-page, by day and at night), following the scheme the console
+   tells the browser (Console.tsx's useThemeColor, through the page's color-scheme meta). */
+body {
+  background: light-dark(#ffffff, #000000);
+  -webkit-text-size-adjust: 100%;
+}
+
+.rows__trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* On a touch screen its area (ui/touch.css, EventsSection.tsx's data-touch) goes down as far as the room under the
+   head, where the filters begin, and takes the rest above it. */
+.rows__trail a {
+  color: var(--c-muted);
+  text-decoration: none;
+  font-size: var(--c-size-base);
+  --touch-block-end: 6px;
+}
+
+.rows__trail a:hover {
+  color: var(--c-text);
+}
+
+.rows__trail .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--c-faint);
+}
+
+.rows__trail h2 {
+  margin: 0;
+  font-size: var(--c-size-lg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The chart and the table take the console's gutter (console.css: 28px on the desk, 12px on a phone). The table
+   starts with its header's band, as wide as its rows: no line over it, which ran a gutter past them at each side. */
+.console .rows .chart {
+  padding-left: var(--console-gutter);
+  padding-right: var(--console-gutter);
+}
+
+.console .rows .table {
+  padding: 0 var(--console-gutter) 28px;
+  border-top: 0;
+}
+
+@media (max-width: 899px) {
+  .console .rows .table {
+    padding-bottom: 16px;
+  }
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.viewer__message {
+  margin: 30vh auto 0;
+  color: var(--c-muted);
+  text-align: center;
+  font-size: var(--c-size-lg);
+}
+
+.viewer__error {
+  margin: 0 22px 8px;
+  color: var(--c-out);
+}
+
+/* A pill: a person in a row (a button narrowing to them). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface-2);
+  font-size: var(--c-size-sm);
+  white-space: nowrap;
+}
+
+.chip--person {
+  margin-right: 4px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .chip--person:hover,
+  .chip--link:hover {
+    border-color: var(--c-accent);
+    color: var(--c-accent);
+  }
+}
+
+/* A chat in a row: its name, cut short to fit, narrowing the view to it. The name cuts itself short in a box of its
+   own (.chip__name): a clip on the chip would cut its touch area too (ui/touch.css). */
+.chip--link {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 18px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.chip__name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The chart: a line of its total (or the bar pointed at) and its controls, over the bars. */
+.chart {
+  padding: 0 22px 6px;
+}
+
+.chart__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 30px;
+}
+
+.chart__readout {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chart__value {
+  color: var(--c-text);
+}
+
+.chart__dim {
+  color: var(--c-muted);
+}
+
+.chart__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Count is the seam's segmented control (ui/segmented.css draws it). "Split by" and "Bars by" are the seam's pick
+   lists, drawn closed as the selects before them were: the box the text sits 8 px into, and no other look while
+   something is chosen or the pointer is over it (a setting of the chart, not a filter on the rows). */
+.chart__controls [data-part="pick-trigger"] {
+  padding: 0 8px;
+}
+
+.chart__controls [data-part="pick-trigger"]:is(:hover, [data-open], [data-on]) {
+  border-color: var(--c-line-2);
+  background: var(--c-surface);
+}
+
+.chart__controls [data-part="pick-trigger"][data-on] [data-part="pick-summary"] {
+  color: inherit;
+}
+
+/* The total, said to a screen reader as the filters change it (the readout above the bars is the eye's). */
+.chart__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chart__plot {
+  position: relative;
+  height: 140px;
+}
+
+.chart__plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart__bucket {
+  fill: var(--c-accent);
+  opacity: 0.72;
+}
+
+.chart__bucket--hover {
+  opacity: 1;
+}
+
+.chart__bucket--chosen {
+  fill: var(--c-accent);
+  opacity: 1;
+}
+
+.chart__part--1 { fill: var(--c-series-1); background: var(--c-series-1); }
+.chart__part--2 { fill: var(--c-series-2); background: var(--c-series-2); }
+.chart__part--3 { fill: var(--c-series-3); background: var(--c-series-3); }
+.chart__part--4 { fill: var(--c-series-4); background: var(--c-series-4); }
+.chart__part--5 { fill: var(--c-series-5); background: var(--c-series-5); }
+.chart__part--6 { fill: var(--c-series-6); background: var(--c-series-6); }
+.chart__part--7 { fill: var(--c-series-7); background: var(--c-series-7); }
+.chart__part--8 { fill: var(--c-series-8); background: var(--c-series-8); }
+.chart__part--other { fill: var(--c-series-other); background: var(--c-series-other); }
+
+/* A split bar keeps its parts' colours: hovered or chosen, it only stands out brighter. */
+g.chart__bucket {
+  opacity: 0.85;
+}
+
+g.chart__bucket--hover,
+g.chart__bucket--chosen {
+  opacity: 1;
+}
+
+.chart__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 2px 0 4px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--c-size-sm);
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.chart__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--c-radius-2xs);
+}
+
+.chart__drag {
+  fill: var(--c-accent-soft);
+  pointer-events: none;
+}
+
+.chart__grid {
+  stroke: var(--c-surface-2);
+}
+
+.chart__axis {
+  stroke: var(--c-line-2);
+}
+
+.chart__tick {
+  fill: var(--c-muted);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__touch {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.chart__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--c-muted);
+}
+
+/* The table: friend-map's, rows of one height (ROW in VirtualTable.tsx), nothing in a cell wrapping. A row the focus
+   comes to is scrolled clear of the sticky header, one row tall. */
+.table {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 22px 22px;
+  border-top: 1px solid var(--c-line);
+  scroll-padding-top: 34px;
+}
+
+/* At least as wide as the page, so a table whose columns add up to less still ends at the page's right edge, where
+   the chart and the controls above it do. */
+.table table {
+  min-width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table th,
+.table td {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border-bottom: 1px solid var(--c-surface-2);
+}
+
+/* The header, every table's one (blocks.css's .c-table__head is the same): its columns' names as they are written,
+   in the text face, quiet, on a band. */
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-surface-2);
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  font-weight: 400;
+}
+
+.table th button {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+.table th[aria-sort] button {
+  color: var(--c-text);
+}
+
+@media (hover: hover) {
+  .table th button:hover {
+    color: var(--c-text);
+  }
+}
+
+.table__arrow {
+  color: var(--c-accent);
+}
+
+.table .table__numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th.table__numeric button {
+  flex-direction: row-reverse;
+}
+
+.table tbody tr.table__odd {
+  background: var(--c-surface-2);
+}
+
+.table tbody tr:not(.table__spacer):hover {
+  background: var(--c-line);
+}
+
+.table tbody tr.table__row {
+  cursor: pointer;
+}
+
+/* A row with the focus: a loaded one, one still loading ("…"), or an edit's in Edits. */
+.table tbody tr:focus-visible {
+  outline: 1px solid var(--c-accent);
+  outline-offset: -1px;
+}
+
+.table tbody tr.table__open,
+.table tbody tr.table__open:hover {
+  background: var(--c-accent-soft);
+}
+
+.table tbody tr.table__open td:first-child {
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+
+.table tr.table__spacer td {
+  border: 0;
+  padding: 0;
+}
+
+.table__dim {
+  color: var(--c-muted);
+}
+
+.table__empty {
+  color: var(--c-muted);
+  text-align: center;
+}
+
+/* The drawer: one row, in the seam's sheet (viewer/ui/sheet.tsx, its part `drawer`), at the right over the table on a
+   wide screen and from the bottom on a phone. What it holds: */
+.drawer__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 18px 18px;
+}
+
+.drawer__note {
+  padding: 0 18px;
+  color: var(--c-muted);
+}
+
+.drawer__fields {
+  margin: 0;
+}
+
+.drawer__field {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--c-surface-2);
+}
+
+.drawer__field dt {
+  color: var(--c-muted);
+}
+
+.drawer__field dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawer__views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.drawer__view {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .drawer__view:hover {
+    border-color: var(--c-accent-line);
+    background-color: var(--c-accent-soft);
+    color: var(--c-accent);
+  }
+}
+
+/* Asking for the row's chat or conversation: the drawer's one way to its words. */
+.drawer__read {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.drawer__read-button {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: var(--c-radius);
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .drawer__read-button:hover {
+    background: color-mix(in srgb, var(--c-accent) 18%, transparent);
+  }
+}
+
+.drawer__read-note {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+/* What is behind a row, over the page at a reading width (the whole screen on a phone): the frame every drawing shares
+   (contentFrame.tsx: its header, its list, its ways to more, a day's line between items, a row's plain text), the
+   seam's dialog (viewer/ui/dialog.tsx, its part `conversation`), the old night look's dim behind it and depth under it
+   left as they are for now. A module's drawing in the frame brings its own parts' look with its page half (friend
+   map's chat its bubbles, modules/friend-map/viewer/chat.css; the AI usage module's session its turns). */
+[data-part="dialog-scrim"]:has(+ [data-part="conversation"]) {
+  background: rgba(3, 6, 14, 0.7);
+}
+
+[data-part="conversation"] {
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+}
+
+.conversation__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid var(--c-surface-2);
+}
+
+.conversation__heading {
+  min-width: 0;
+}
+
+/* Back to the row: the sheet's ✕, as the drawer's (viewer/ui/sheet.css's sheet-close). */
+.conversation__close {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .conversation__close:hover {
+    color: var(--c-text);
+  }
+}
+
+.conversation__heading h2 {
+  margin: 0;
+  overflow: hidden;
+  font: italic 400 var(--c-size-3xl)/1.2 var(--c-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation__subtitle {
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.conversation__body {
+  /* With the dialog sized by its anchored edges, WebKit can reset the scroll on a label change if the flex basis
+     is a percentage (even the 0% in `flex: 1`). ContentDialog keeps the reader's place as pages arrive, so the
+     browser must not adjust it too. */
+  flex: 1 1 0px;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 10px 20px 28px;
+}
+
+/* A way to more at one end of the list, and under it why its page did not come. */
+.conversation__end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+  scroll-margin: 12px;
+}
+
+.conversation__failed {
+  margin: 0;
+  color: var(--c-out);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.conversation__more[aria-disabled="true"] + .conversation__failed {
+  visibility: hidden;
+}
+
+.conversation__more {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .conversation__more:hover:not([aria-disabled="true"]) {
+    border-color: var(--c-accent-line);
+    background-color: var(--c-accent-soft);
+    color: var(--c-accent);
+  }
+}
+
+.conversation__day {
+  margin: 18px 0 8px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  text-align: center;
+}
+
+/* A row's plain text (TextContent: a logbook entry's note), as it was written. */
+.conversation__text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* A phone: everything closer to the edges, a shorter chart, and the table's first column held at the left as the
+   rest scroll sideways under it, its date over its time, on the page's colour or its row's shade. */
+@media (max-width: 560px) {
+  .chart {
+    padding-left: var(--console-gutter);
+    padding-right: var(--console-gutter);
+  }
+
+  /* The drawer comes from the foot here (viewer/ui/sheet.tsx's FROM_THE_FOOT): its title and ✕ keep to the gutter as its
+     body does. A page's own card that is a sheet underneath (Photos', the Map's) lays out its header itself. */
+  .console [data-part="drawer"] > [data-part="sheet-header"],
+  .drawer__body,
+  .drawer__note,
+  .conversation__header,
+  .conversation__body {
+    padding-left: var(--console-gutter);
+    padding-right: var(--console-gutter);
+  }
+
+  .chart__plot {
+    height: 110px;
+  }
+
+  .table {
+    padding: 0 var(--console-gutter) 16px;
+  }
+
+  .table col:first-child {
+    width: 96px !important;
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    position: sticky;
+    left: 0;
+    box-shadow: 1px 0 0 var(--c-surface-2);
+  }
+
+  .table th:first-child {
+    z-index: 2;
+  }
+
+  .table td:first-child {
+    z-index: 1;
+    background: var(--c-page);
+    white-space: normal;
+    font-size: var(--c-size-sm);
+    line-height: 1.2;
+  }
+
+  .table td:first-child .table__time {
+    display: block;
+  }
+
+  .table tbody tr.table__odd td:first-child {
+    background: var(--c-surface-2);
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "life-archive-plans",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's plans module: the events on the owner's Google calendars, each kept as a plan and checked against where he was before it is proposed as something that happened; and events his agents add to his calendars.",
+  "lifeArchive": {
+    "sdk": ">=5.46.0",
+    "mark": "unfinished",
+    "name": "Plans",
+    "tracks": "The events on their Google calendars, kept as plans, and which of them their location history and photographs say likely happened; their agents add events to their calendars.",
+    "suggestWhen": [
+      "see their calendar beside what they did",
+      "know which plans they actually went to"
+    ],
+    "needs": [
+      "a Google account, and a Google Cloud OAuth client of their own with the Calendar API on (free; its README says how)",
+      "a Mac, for the sign-in kept in the Keychain",
+      "the location history module, for a plan to be checked against where they were"
+    ],
+    "pages": []
+  },
+  "scripts": {
+    "demo": "life-archive-module demo --open events"
+  }
+}

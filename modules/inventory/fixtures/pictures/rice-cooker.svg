@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+  <!-- A made-up rice cooker, drawn for the testing data: nobody's product. -->
+  <rect width="480" height="360" fill="#ffffff"/>
+  <ellipse cx="240" cy="300" rx="130" ry="16" fill="#e6e7ea"/>
+  <rect x="130" y="130" width="220" height="165" rx="46" fill="#f2efe8" stroke="#c9c4b8" stroke-width="3"/>
+  <path d="M138 150 Q240 70 342 150 Z" fill="#e9e4d9" stroke="#c9c4b8" stroke-width="3"/>
+  <rect x="215" y="88" width="50" height="16" rx="8" fill="#8a8f99"/>
+  <rect x="200" y="200" width="80" height="44" rx="10" fill="#2f3440"/>
+  <circle cx="222" cy="222" r="6" fill="#ff9f43"/>
+  <rect x="238" y="216" width="30" height="12" rx="3" fill="#7bd389"/>
+</svg>

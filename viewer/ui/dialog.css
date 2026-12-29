@@ -1,0 +1,65 @@
+/* The seam's dialog (dialog.tsx), by its parts' own names: the panel over the page (`dialog`, or the name a page gives
+   it: the conversation's `conversation`; data-dialog marks it whatever its name), and the dimmed page behind it
+   (`dialog-scrim`), both drawn in the browser's top layer, still inside the page's elements, so the skin's tokens reach
+   them (docs/skins.md). data-starting-style and data-ending-style are the library's, while it comes and goes. The
+   panel's rules weigh nothing (:where), so a page's own lays it out for its place over them. */
+
+/* The page behind, veiled in its own colour: the whole window, or the bounds a page gives what it opens over itself
+   (--ui-area-top, -right, -bottom, -left, as the sheet's: the console keeps a dialog beside its rail). */
+[data-part="dialog-scrim"] {
+  position: fixed;
+  inset: var(--ui-area-top, 0) var(--ui-area-right, 0) var(--ui-area-bottom, 0) var(--ui-area-left, 0);
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--c-page) 70%, transparent);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="dialog-scrim"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+}
+
+/* A column at a reading width, the full height of the area it is in, in its middle. The browser's own look for a popup
+   in the top layer (framed, padded, in the system's colours) is undone here. */
+:where([data-part][data-dialog]) {
+  position: fixed;
+  inset: var(--ui-area-top, 0) var(--ui-area-right, 0) var(--ui-area-bottom, 0) var(--ui-area-left, 0);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 760px;
+  height: auto;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: visible;
+  border: 0;
+  border-right: 1px solid var(--c-line-2);
+  border-left: 1px solid var(--c-line-2);
+  background: var(--c-surface);
+  color: inherit;
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+:where([data-part][data-dialog]):is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The panel takes the focus only when it holds no control, and is no control to ring. */
+[data-part][data-dialog]:focus:focus-visible {
+  outline: none;
+  border-radius: 0;
+}
+
+/* A phone: the whole of its area. */
+@media (max-width: 560px) {
+  :where([data-part][data-dialog]) {
+    max-width: none;
+    border: 0;
+  }
+}

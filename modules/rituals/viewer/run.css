@@ -1,0 +1,278 @@
+/* The Daily tab's whole run (RunRows.tsx), in the console's tokens (console.tokens.css's --c-*), so it reads the same by day
+   and at night. Today is a column of its own at the left, on a faint panel, then a gap, then the days before it as thin
+   ticks filling the rest of the width, yesterday beside today and the oldest day at the right. Colour only where it
+   means something: done is the console's green (--c-in), not done its red (--c-out), today still going a hollow
+   outline, a day it was not asked a grey dot (a closed day with no answer is a not done, the red). Every day's mark is
+   the same full tile, done or not ("i dont want red dashes. replace them with red tiles like green ones"). The look is
+   take D's of the layout takes, with today carved out of it. */
+
+.run {
+  --run-today: 44px;
+  --run-gap: 10px;
+  position: relative;
+}
+
+.run__rows {
+  position: relative;
+}
+
+/* Today's column: a panel behind each row's today mark, from the axis to the last row. */
+.run__rows::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--run-today);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+.run__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--run-today) minmax(0, 1fr);
+  column-gap: var(--run-gap);
+}
+
+.run__today {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 9px;
+}
+
+/* "Today" is set as the axis's dates beside it are (.run__axis: a 16px line, 4px over the row's foot), in their type
+   (the console's axis label, .c-axis), so the row's words share one baseline. */
+.run__today--head {
+  align-items: flex-end;
+  padding: 7px 0 4px;
+  line-height: 16px;
+}
+
+/* The axis: the newest day shown, its date running right from its left edge, and the Mondays there is room to name, each
+   date running left from the right edge of its Monday, which is where its week begins, over that week. */
+.run__axis {
+  position: relative;
+  align-self: end;
+  height: 16px;
+  margin-bottom: 4px;
+}
+
+.run__axis i {
+  position: absolute;
+  bottom: 0;
+  font-style: normal;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.run__tick--start {
+  padding-left: 3px;
+  border-left: 1px solid var(--c-line);
+}
+
+.run__tick--end {
+  padding-right: 3px;
+  border-right: 1px solid var(--c-line);
+}
+
+.run__history {
+  min-width: 0;
+  padding: 8px 0 9px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* The row's name and count at its newest end, the left, beside today. */
+.run__label {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 5px;
+  font-size: var(--c-size-md);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.run__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--c-text);
+}
+
+/* A habit's name on the run, when it has times to open: a button that looks as the name did, its › saying it opens.
+   On a touch screen (the seam's touch.css) its area stays in its own row, clear of today's mark before it, the count
+   after it and the days under it: up over the row's own room, a little down, and sideways into the gaps beside it. */
+.run__label .run__open {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  --touch-block-start: 8px;
+  --touch-block-end: 4px;
+  --touch-inline-start: 3px;
+  --touch-inline-end: 7px;
+}
+
+/* Its name cuts itself short in a box of its own: a clip on the button would cut its touch area too. */
+.run__open-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.run__open-name::after {
+  content: " ›" / "";
+  color: var(--c-faint);
+}
+
+.run__label .run__open:hover,
+.run__label .run__open[aria-expanded="true"] {
+  color: var(--c-accent);
+}
+
+/* A row's count: the seam's Tip (its note says what it counts), its look this page's over the seam's reset of a
+   button (`tip-on`), whichever sheet loads later. */
+.run__label .run__count {
+  flex: none;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
+  /* On a touch screen its area goes up over the row's own room, and no further down than the room over the days. */
+  --touch-block-end: 4px;
+}
+
+/* A day a column, all of them sharing the width. */
+.run__days {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  height: 14px;
+}
+
+.run__day {
+  display: flex;
+  justify-content: center;
+  cursor: default;
+}
+
+.run__day i {
+  width: calc(100% - 2px);
+  min-width: 2px;
+  max-width: 8px;
+  height: 100%;
+  border-radius: var(--c-radius-2xs);
+}
+
+/* Where each week begins, a faint seam: at the right of its Monday, the days running newest first. */
+.run__day--monday {
+  box-shadow: inset -1px 0 0 var(--c-line);
+}
+
+.run__day--done i,
+.run__now--done {
+  background: var(--c-in);
+}
+
+.run__day--not-done i,
+.run__now--not-done,
+.run__day--late i,
+.run__now--late,
+.run__now--overdue {
+  background: var(--c-out);
+}
+
+/* A habit with a due-by time ticked with no time: done, but not judged against it, so no colour. */
+.run__day--untimed i,
+.run__now--untimed {
+  background: var(--c-muted);
+}
+
+.run__day--open i,
+.run__now--open {
+  box-sizing: border-box;
+  border: 1.5px solid var(--c-muted);
+}
+
+/* Not asked: a grey dot of a tick's own size and shape, not counted. */
+.run__day--not-asked i,
+.run__now--not-asked {
+  background: var(--c-faint);
+  opacity: 0.5;
+}
+
+.run__day--pointed i,
+.run__now.run__day--pointed {
+  outline: 1.5px solid var(--c-text);
+  outline-offset: 1px;
+}
+
+/* Today's mark: wider than a day of the run, so it reads first. On a touch screen (the seam's touch.css) its area
+   goes down as far as its row's own room under it (.run__today's), where the next row begins and lies over it, and
+   takes the rest above it, in its own row. */
+.run__now {
+  display: block;
+  width: 12px;
+  height: 14px;
+  border-radius: var(--c-radius-2xs);
+  cursor: default;
+  --touch-block-end: 9px;
+}
+
+/* A phone (the console's breakpoint): a narrower today column and gap, taller ticks. */
+@media (max-width: 899px) {
+  .run {
+    --run-today: 38px;
+    --run-gap: 6px;
+  }
+
+  .run__label {
+    font-size: var(--c-size-sm);
+  }
+
+  .run__days,
+  .run__now {
+    height: 16px;
+  }
+
+  .run__day i {
+    border-radius: var(--c-radius-2xs);
+  }
+}
+
+/* Today's mark of a habit ticked here (RunRows' `tickable`): a button of the mark's own size and look, pressed to tick
+   it or take the tick back, with the console's focus ring; dimmed while rituals saves it. */
+.run__now--tick {
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.run__now--tick:not(.run__now--open) {
+  border: 0;
+}
+
+/* Still going: the hollow ring alone, never the browser's button face. */
+.run__now--tick.run__now--open {
+  background: none;
+}
+
+.run__now--tick:focus-visible {
+  outline: 1.5px solid var(--c-text);
+  outline-offset: 1px;
+}
+
+.run__now--tick[aria-busy="true"] {
+  opacity: 0.5;
+}

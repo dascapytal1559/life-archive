@@ -1,0 +1,10 @@
+{
+  "connectors/garmin/secrets.ts": {
+    "rules": ["moduleCalls"],
+    "why": "keeps the Garmin key as it is, where the core's door (keychainStore) keeps JSON as base64url: moving onto the door means the captain types the key in again, so it waits for his word"
+  },
+  "connectors/polar/secrets.ts": {
+    "rules": ["moduleCalls"],
+    "why": "keeps Polar's client and token as \"<a>:<b>\", where the core's door (keychainStore) keeps JSON as base64url: moving onto the door means the captain registers the client and logs in to Polar again, so it waits for his word"
+  }
+}

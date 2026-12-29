@@ -1,0 +1,209 @@
+/* Reciprocity (Reciprocity.tsx): the beam, its split circles, the weigh
+   switch and the row of group-only people. Colours come from the skin's tokens (friendMap.tokens.css). */
+
+.recip {
+  position: absolute;
+  inset: 0;
+}
+
+.recip-person {
+  transition: transform var(--fm-dur-recip-settle) var(--fm-ease-recip-settle), opacity var(--c-dur-slow) var(--c-ease);
+}
+
+.recip-halo {
+  fill: none;
+  stroke: var(--c-text);
+  stroke-width: 1.5px;
+  opacity: 0;
+  transition: opacity var(--c-dur-slow) var(--c-ease);
+}
+
+.recip-person.is-focus .recip-halo {
+  opacity: 0.9;
+}
+
+.recip--focus .recip-person:not(.is-focus),
+.recip--focus .recip-waiting:not(.is-focus) {
+  opacity: 0.32;
+}
+
+.recip--focus .recip-label:not(.is-focus) {
+  opacity: 0.4;
+}
+
+.recip-label {
+  font-family: var(--fm-serif);
+  font-size: var(--c-size-sm);
+  transition: opacity var(--c-dur-slow) var(--c-ease);
+}
+
+.recip-waiting {
+  fill: color-mix(in srgb, var(--c-muted) 12%, transparent);
+  stroke: color-mix(in srgb, var(--c-muted) 55%, transparent);
+  stroke-width: 1px;
+  transition: opacity var(--c-dur-slow) var(--c-ease), stroke var(--c-dur-slow) var(--c-ease);
+}
+
+.recip-waiting.is-focus {
+  stroke: var(--c-text);
+  fill: color-mix(in srgb, var(--c-text) 20%, transparent);
+}
+
+.recip-strip-title {
+  fill: var(--c-muted);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.recip-beam {
+  stroke-width: 1.5px;
+}
+
+.recip-tick {
+  transition: transform var(--fm-dur-recip-settle) var(--fm-ease-recip-settle);
+}
+
+.recip-tick line {
+  stroke: color-mix(in srgb, var(--fm-haze) 7%, transparent);
+  stroke-dasharray: 2 5;
+}
+
+.recip-tick text {
+  fill: var(--c-muted);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.recip-tick--even line {
+  stroke: color-mix(in srgb, var(--fm-haze) 16%, transparent);
+  stroke-dasharray: none;
+}
+
+.recip-tick--even text {
+  fill: var(--c-text);
+  font-family: var(--fm-serif);
+  font-style: italic;
+  font-size: var(--c-size-md);
+}
+
+.recip-fulcrum {
+  fill: color-mix(in srgb, var(--fm-haze) 22%, transparent);
+}
+
+.recip-end {
+  font: italic 400 var(--c-size-3xl) var(--fm-serif);
+}
+
+.recip-end--me {
+  fill: var(--fm-me);
+}
+
+.recip-end--them {
+  fill: var(--fm-them);
+}
+
+.recip-count {
+  fill: var(--c-muted);
+  font-size: var(--c-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.recip-guide line {
+  stroke: var(--c-text);
+  stroke-opacity: 0.35;
+  stroke-dasharray: 2 3;
+}
+
+.recip-guide text {
+  fill: var(--c-text);
+  font: italic var(--c-size-md) var(--fm-serif);
+}
+
+.recip-top {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(760px, 90vw);
+  text-align: center;
+}
+
+.recip-top p {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  line-height: 1.5;
+}
+
+/* What the beam weighs: the seam's Segmented (Reciprocity.tsx's WeighBy) under the page's part name, so drawn here alone. */
+[data-part="recip-weigh"] {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--c-radius-pill);
+  background: color-mix(in srgb, var(--fm-sheen) 4%, transparent);
+  border: 1px solid var(--c-line);
+}
+
+[data-part="recip-weigh"] > [data-part="segment"] {
+  padding: 4px 13px;
+  border: none;
+  border-radius: var(--c-radius-pill);
+  background: none;
+  color: var(--c-muted);
+  font: var(--c-size-sm) var(--c-sans);
+  cursor: pointer;
+}
+
+[data-part="recip-weigh"] > [data-part="segment"]:hover {
+  color: var(--c-text);
+}
+
+[data-part="recip-weigh"] > [data-part="segment"][data-checked] {
+  color: var(--c-page);
+  background: linear-gradient(90deg, var(--fm-me), var(--fm-them));
+}
+
+.recip-me {
+  color: var(--fm-me);
+  font-weight: 500;
+}
+
+.recip-them {
+  color: var(--fm-them);
+  font-weight: 500;
+}
+
+.demo-legend .recip-key {
+  align-items: center;
+  line-height: 1.45;
+}
+
+.recip-key svg {
+  flex: none;
+  overflow: visible;
+}
+
+.recip-key-hollow {
+  margin: 0 9px 0 10px;
+  border: 1px solid var(--c-faint);
+  background: color-mix(in srgb, var(--c-muted) 12%, transparent);
+}
+
+.recip-label--inside {
+  fill: var(--c-page);
+  stroke: none;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recip-person,
+  .recip-tick {
+    transition: opacity var(--c-dur-slow) var(--c-ease);
+  }
+}

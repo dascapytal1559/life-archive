@@ -1,0 +1,30 @@
+{
+  "keyboardNavigation": "off",
+  "knownDifferences": {},
+  "faintText": {
+    "calendar week": [],
+    "calls table": [],
+    "sources": [],
+    "inspirations": [],
+    "habits": [],
+    "medical record": [],
+    "journal": [],
+    "fitness": [],
+    "ai usage": [],
+    "modules": [],
+    "friend map page": []
+  },
+  "tapAreas": {
+    "calendar week": [],
+    "calendar month": [],
+    "calls table": [],
+    "journal": [],
+    "friend map page": [],
+    "medical record": [],
+    "fitness": [],
+    "inspirations": [],
+    "habits": [],
+    "ai usage": [],
+    "location": []
+  }
+}

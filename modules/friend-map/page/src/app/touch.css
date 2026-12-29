@@ -1,0 +1,133 @@
+/* The panel on a touch screen (pointer: coarse); the rules set after it are in calls.css and no-backend.css. */
+
+/* A touch screen. Fields at 16 px, below which an iPhone zooms the page in on
+   focus (and leaves it zoomed), and the person panel's small controls given
+   room for a finger: the corner marks reach the skin's --c-touch (44 px), icon
+   buttons 36 px, and text buttons and chips reach further than they show,
+   through padding their margins take back. The target grows; the drawing does
+   not. */
+@media (pointer: coarse) {
+  .side-panel input,
+  .side-panel textarea,
+  .side-panel select,
+  .people-panel textarea,
+  .time-box,
+  .side-panel .time-box {
+    font-size: var(--c-size-xl);
+  }
+
+  .side-panel .join-person input,
+  .side-panel input.add-name {
+    font-size: var(--c-size-xl);
+  }
+
+  .side-panel input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .timeline__marketplace,
+  .show-groups,
+  .reach-out {
+    position: relative;
+    min-height: 32px;
+    gap: 8px;
+  }
+
+  /* A finger's reach round each of those rows: as tall as --c-touch at least, with nothing to see. */
+  .timeline__marketplace::after,
+  .show-groups::after,
+  .reach-out::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: max(100%, var(--c-touch));
+    translate: 0 -50%;
+  }
+
+  /* A fold's row ("▸ Accounts · 4") is one line of small type: a finger reaches half the way to the rows above and
+     under it (the panel's step is 14 px, so 7 px each way), which is as far as it goes without taking a neighbour's. */
+  .field__toggle {
+    position: relative;
+  }
+
+  .field__toggle::after {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
+  }
+
+  /* The corner marks have no box to see, so the box itself is a finger's size, and its margins take the growth back. */
+  .side-panel__close,
+  .side-panel__back {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--c-touch);
+    min-height: var(--c-touch);
+    margin-block: -10px;
+  }
+
+  /* The mark at the right end of its room, which the margin takes back (panel.css), so it still ends on the panel's edge. */
+  .side-panel__close {
+    --close-room: 14px;
+    justify-items: end;
+    font-size: var(--c-size-5xl);
+  }
+
+  .side-panel__back {
+    margin-left: -12px;
+  }
+
+  .account-list__open,
+  .account-list__detach {
+    width: 36px;
+    height: 36px;
+    margin-block: -7px;
+  }
+
+  .link-button,
+  .place-editor__clear {
+    padding-block: 8px;
+    margin-block: -8px;
+  }
+
+  .place-editor__clear {
+    padding-inline: 10px;
+  }
+
+  .tag-chip button,
+  .tag-editor [data-part="tag-chip"] > [data-part="chip-off"] {
+    padding: 6px 8px;
+    margin: -6px -8px -6px -4px;
+  }
+
+  .group-chat__member {
+    padding: 5px 10px;
+    font-size: var(--c-size-md);
+  }
+
+  .button,
+  .timeline__more {
+    min-height: 36px;
+  }
+
+  .change-chip__undo {
+    min-height: 32px;
+  }
+
+  [data-part="people-add-option"] {
+    min-height: 40px;
+  }
+
+  .change-chip__dismiss {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .filter-chip {
+    min-height: 32px;
+  }
+}
+

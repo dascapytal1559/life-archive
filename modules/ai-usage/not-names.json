@@ -1,0 +1,11 @@
+{
+  "names": [
+    "Grok Bot",
+    "Grok Build",
+    "Open Cost",
+    "Open Tokens"
+  ],
+  "columns": {
+    "event.subkind": ["headless"]
+  }
+}

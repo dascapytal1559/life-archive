@@ -1,0 +1,49 @@
+/* The seam's tips (tip.tsx), by their parts' own names: the thing a note is on (`tip-on`, or the name a page gives it),
+   a button that keeps the look of the words around it, the page's class drawing it; and the note (`tip`), the skin's
+   popup in the browser's top layer, still inside the page's elements, so the skin's tokens reach it (docs/skins.md),
+   coming and going by the popup tokens (data-starting-style and data-ending-style while it does). */
+
+/* The thing: the words it shows, as if they were not a button, with the help pointer saying a note is there. */
+[data-part="tip-on"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  cursor: help;
+}
+
+/* The note: beside its thing (tip.tsx places it, 6 px off), a few lines at most. */
+[data-part="tip"] {
+  box-sizing: border-box;
+  max-width: 280px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  font-size: var(--c-size-sm);
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+/* A note the page shows by its own pointer handlers (a PointerTip) lets the pointer through: it is placed before its
+   words are in it, so it may lie over the place under the pointer for a frame, which would hear the pointer leave and
+   hide the note it had just shown. */
+[data-part="tip"][aria-hidden="true"] {
+  pointer-events: none;
+}
+
+[data-part="tip"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}

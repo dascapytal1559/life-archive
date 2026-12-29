@@ -1,0 +1,9 @@
+/* The seam's resize handle (resize.tsx), by its part's own name: only what makes it a handle. Its place, size and look
+   (a line on the pane's edge) are the page's, from its class. */
+
+[data-part="resize-handle"] {
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

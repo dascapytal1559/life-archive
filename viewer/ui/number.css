@@ -1,0 +1,35 @@
+/* The seam's number field (number.tsx), by its parts' own names: the field and its unit after it, over the skin's
+   tokens alone (docs/skins.md). */
+
+[data-part="number"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-part="number-input"] {
+  box-sizing: border-box;
+  width: 7em;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+[data-part="number-input"]:focus {
+  border-color: var(--c-accent);
+}
+
+[data-part="number-unit"] {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the box. */
+  [data-part="number-input"] {
+    font-size: var(--c-size-xl);
+  }
+}

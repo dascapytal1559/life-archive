@@ -1,0 +1,719 @@
+/* The Journal page (JournalSection.tsx, SidePane.tsx, Markdown.tsx): A · Notebook in the console's look, its tokens
+   (--c-*) and faces. On a desk three panes, each scrolling on its own: the days, the day, its side pane. On a phone
+   (the console's own breakpoint) one scroll: the list, or the day with its side pane under it and the player docked
+   at its foot. The side pane's and the player's own styles are sidepane.css's. */
+
+.jn {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 276px minmax(0, 1fr) 336px;
+}
+
+.jn button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.jn a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.jn-phone-only {
+  display: none;
+}
+
+.jn-message {
+  margin: 0;
+  padding: 28px;
+  color: var(--c-muted);
+}
+
+/* The days. */
+.jn-list {
+  border-right: 1px solid var(--c-line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--c-page);
+}
+
+.jn-list__title {
+  display: none;
+}
+
+/* The list has one left edge and one right: the filter, the count, each month's name and each day's number and
+   weekday all begin 16px in (the days' 8px and a row's own 8px), and end 16px short of the other side. */
+.jn-list__find {
+  padding: 14px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.jn-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-faint);
+}
+
+.jn-field .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.jn-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--c-text);
+  font: var(--c-size-md) var(--c-sans);
+}
+
+.jn-field:focus-within {
+  border-color: var(--c-accent-line);
+}
+
+.jn-list__count {
+  display: flex;
+  justify-content: space-between;
+  font: var(--c-size-xs) var(--c-mono);
+  color: var(--c-faint);
+}
+
+.jn-days {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 20px;
+}
+
+.jn-month {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-page);
+  padding: 14px 8px 6px;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-faint);
+}
+
+/* A day's row: its number and weekday in one column, its title and what it holds in the other, on two lines the two
+   columns share, each line's words on one baseline whatever their sizes (the date's and the body's boxes are not
+   drawn, so the four are the row's own cells). The date is set from the row's left edge, under its month's name. */
+.jn-day {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 8px;
+  border-radius: var(--c-radius-lg);
+}
+
+.jn-day:hover {
+  background: var(--c-surface-2);
+}
+
+.jn-day.is-current {
+  background: var(--c-accent-soft);
+}
+
+.jn-day:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+/* A day the arrows move to is scrolled into the list clear of its month's heading, which sticks at the list's top. */
+.jn-day {
+  scroll-margin-top: 36px;
+}
+
+.jn-day__date,
+.jn-day__body {
+  display: contents;
+}
+
+.jn-day__date b {
+  grid-area: 1 / 1;
+  font: 600 var(--c-size-xl) / 1.1 var(--c-mono);
+  letter-spacing: -0.02em;
+}
+
+.jn-day__date i {
+  grid-area: 2 / 1;
+  font: normal var(--c-size-2xs) / 1.1 var(--c-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-faint);
+}
+
+.jn-day.is-current .jn-day__date b {
+  color: var(--c-accent);
+}
+
+/* The faint grey has its 4.5:1 on the page, a surface and a card, not on the accent's tint: the day picked writes its
+   weekday and what it holds in the secondary grey instead. */
+.jn-day.is-current .jn-day__date i,
+.jn-day.is-current .jn-day__meta {
+  color: var(--c-muted);
+}
+
+.jn-day__title,
+.jn-day__meta {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jn-day__title {
+  grid-area: 1 / 2;
+  font-weight: 500;
+  font-size: var(--c-size-md);
+}
+
+.jn-day__meta {
+  grid-area: 2 / 2;
+  font: var(--c-size-xs) var(--c-mono);
+  color: var(--c-faint);
+}
+
+/* The day. */
+.jn-doc {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-surface);
+}
+
+.jn-doc--empty {
+  grid-column: span 2;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The bar's words begin and end on the page's own edges under it (.jn-page's 48px): 16px, less a fold button's 8px
+   let into the margin, and its 30px and the 10px gap after it. */
+.jn-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.jn-bar__gap {
+  flex: 1;
+}
+
+.jn-back {
+  display: none;
+}
+
+/* When the file last changed, the what of it a note (the seam's Tip: a button, so these outweigh `.jn button` and the
+   seam's own words-like look), the help pointer saying a note is there. */
+.jn .jn-changed {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--c-size-xs) var(--c-mono);
+  color: var(--c-muted);
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* The day takes the focus only from code (a day opened from a link in the text, or on a phone, where the list it was
+   opened from goes): it is no control, and a ring round the whole of it would say nothing. */
+.jn .jn-doc:focus-visible {
+  outline: none;
+  border-radius: 0;
+}
+
+.jn-changed i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--c-radius-round);
+  background: var(--c-accent);
+}
+
+/* The path gives way first when the bar is short (beside both panes), so when the file changed keeps its words. */
+.jn-path {
+  flex: 0 100 auto;
+  min-width: 0;
+  max-width: 50%;
+  font: var(--c-size-xs) var(--c-mono);
+  color: var(--c-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jn-path b {
+  color: var(--c-muted);
+  font-weight: 500;
+}
+
+.jn .jn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.jn .jn-btn:hover {
+  background: var(--c-surface-2);
+}
+
+.jn-btn .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.jn-page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 40px 48px 80px;
+}
+
+.jn-page > * {
+  max-width: 660px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* The day's facts, one quiet line under its title, which leads the page. */
+.jn-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font: var(--c-size-xs) var(--c-mono);
+  color: var(--c-faint);
+  margin-bottom: 14px;
+}
+
+.jn-page > h1,
+.jn-md h1 {
+  font-size: var(--c-size-5xl);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+}
+
+.jn-md {
+  font-size: var(--c-size-lg);
+  line-height: 1.7;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.jn-md h2 {
+  font-size: var(--c-size-2xl);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 34px 0 6px;
+}
+
+.jn-md h3,
+.jn-md h4,
+.jn-md h5,
+.jn-md h6 {
+  font-size: var(--c-size-xl);
+  font-weight: 600;
+  margin: 24px 0 4px;
+}
+
+.jn-md p,
+.jn-md ul,
+.jn-md ol,
+.jn-md blockquote,
+.jn-md pre {
+  margin: 0 0 14px;
+}
+
+.jn-md ul,
+.jn-md ol {
+  padding-left: 22px;
+}
+
+.jn-md li > p,
+.jn-md li > ul,
+.jn-md li > ol {
+  margin-bottom: 2px;
+}
+
+.jn-md blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--c-line-2);
+  color: var(--c-muted);
+}
+
+.jn-md pre,
+.jn-md code {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-md);
+  background: var(--c-surface-2);
+  border-radius: var(--c-radius-sm);
+}
+
+.jn-md code {
+  padding: 1px 4px;
+}
+
+.jn-md pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+
+.jn-md pre code {
+  padding: 0;
+  background: none;
+}
+
+.jn-md hr {
+  border: 0;
+  border-top: 1px solid var(--c-line-2);
+  margin: 24px 0;
+}
+
+.jn-md img {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--c-radius-lg);
+  margin: 6px 0;
+}
+
+.jn-md a {
+  text-decoration: underline;
+  text-decoration-color: var(--c-line-2);
+  text-underline-offset: 2px;
+}
+
+.jn-md a:hover {
+  text-decoration-color: var(--c-accent);
+}
+
+/* The italic line under a section's heading, naming its source. */
+.jn-md em {
+  color: inherit;
+}
+
+.jn-section__head + p > em:only-child {
+  display: block;
+  font-size: var(--c-size-md);
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.jn-section__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.jn-section__head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-section__play {
+  margin-top: 28px;
+}
+
+.jn-section:first-child .jn-section__play {
+  margin-top: 0;
+}
+
+.jn-md mark {
+  background: var(--c-mild-soft);
+  color: inherit;
+  border-radius: var(--c-radius-2xs);
+}
+
+.jn-md .jn-wikilink {
+  color: var(--c-accent);
+  text-decoration: none;
+}
+
+.jn-md .jn-wikilink--none,
+.jn-md .jn-missing {
+  color: var(--c-muted);
+}
+
+.jn-md .jn-task {
+  list-style: none;
+  margin-left: -20px;
+  display: flex;
+  gap: 8px;
+}
+
+.jn-task__box {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 6px;
+  border: 1.5px solid var(--c-faint);
+  border-radius: var(--c-radius-2xs);
+}
+
+.jn-task--done .jn-task__box {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+/* A guess the cleaner left in brackets, "[Kettle Creek?]" in the file: marked to check. */
+.jn-guess {
+  padding: 0 3px;
+  border-radius: var(--c-radius-xs);
+  background: var(--c-mild-soft);
+  border-bottom: 1px dashed var(--c-mild);
+  white-space: nowrap;
+}
+
+.jn-guess__mark {
+  color: var(--c-mild);
+  font-weight: 600;
+  margin-left: 1px;
+}
+
+/* A desk's buttons at either end of the day's bar, folding the days and the side pane out of the way (panes.ts); the
+   day takes the width. Folding is instant, and a press is the everyday calm one: it sinks a little and eases back. */
+.jn .jn-fold {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--c-radius);
+  color: var(--c-muted);
+  transition: scale var(--c-dur-release) var(--c-ease-release), background-color var(--c-dur-release) var(--c-ease-release);
+}
+
+.jn-fold .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.jn .jn-fold[aria-expanded="false"] {
+  color: var(--c-text);
+}
+
+@media (hover: hover) {
+  .jn .jn-fold:hover {
+    color: var(--c-text);
+    background: var(--c-surface-2);
+  }
+}
+
+.jn .jn-fold:active {
+  scale: var(--c-press-scale);
+  background: var(--c-surface-2);
+  transition-duration: var(--c-dur-press);
+}
+
+/* No motion asked for: the press still shows by its fill, and nothing sinks. */
+@media (prefers-reduced-motion: reduce) {
+  .jn .jn-fold,
+  .jn .jn-fold:active {
+    transition: none;
+    scale: 1;
+  }
+}
+
+.jn-fold--days {
+  margin-left: -8px;
+}
+
+.jn-fold--side {
+  margin-right: -8px;
+}
+
+@media (min-width: 900px) {
+  .jn--fold-days {
+    grid-template-columns: minmax(0, 1fr) 336px;
+  }
+
+  .jn--fold-side {
+    grid-template-columns: 276px minmax(0, 1fr);
+  }
+
+  .jn--fold-days.jn--fold-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jn--fold-days .jn-list,
+  .jn--fold-side .jn-side {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .jn {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .jn-phone-only {
+    display: initial;
+  }
+
+  .jn-desk-only {
+    display: none;
+  }
+
+  .jn-mini.jn-phone-only {
+    display: flex;
+  }
+
+  .jn-list {
+    border-right: 0;
+  }
+
+  .jn--open .jn-list {
+    display: none;
+  }
+
+  .jn-list__title {
+    display: block;
+    margin: 0;
+    padding: 18px var(--console-gutter) 0;
+    font-size: var(--c-size-5xl);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .jn-list__find {
+    padding: 12px var(--console-gutter) 6px;
+    border-bottom: 0;
+  }
+
+  .jn-field {
+    height: 40px;
+  }
+
+  .jn-field input {
+    font-size: var(--c-size-xl);
+  }
+
+  /* The list's one edge is the page's gutter here, where its title and filter begin: a row's own 8px, as at a
+     desk, and the days' room the rest of it. */
+  .jn-days {
+    overflow: visible;
+    padding: 0 calc(var(--console-gutter) - 8px) 24px;
+  }
+
+  .jn-day {
+    padding: 11px 8px;
+  }
+
+  .jn-day__title {
+    font-size: var(--c-size-lg);
+  }
+
+  .jn-day__meta {
+    font-size: var(--c-size-xs);
+  }
+
+  .jn-doc {
+    background: var(--c-page);
+  }
+
+  .jn-doc--empty {
+    display: none;
+  }
+
+  .jn-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--c-page);
+    padding: 8px var(--console-gutter);
+  }
+
+  .jn-path,
+  .jn .jn-changed {
+    display: none;
+  }
+
+  .jn .jn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--c-accent);
+    font-size: var(--c-size-xl);
+  }
+
+  .jn-back .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .jn .jn-btn {
+    height: 36px;
+    font-size: var(--c-size-base);
+  }
+
+  .jn-page {
+    overflow: visible;
+    padding: 14px var(--console-gutter) 12px;
+  }
+
+  .jn-md {
+    font-size: var(--c-size-xl);
+  }
+
+  .jn-page > h1,
+  .jn-md h1 {
+    font-size: var(--c-size-5xl);
+  }
+
+  .jn-md h2 {
+    font-size: var(--c-size-2xl);
+    margin-top: 28px;
+  }
+
+  .jn-section__play {
+    margin-top: 22px;
+  }
+
+  .jn-side {
+    border-left: 0;
+    border-top: 1px solid var(--c-line);
+    overflow: visible;
+    padding: 18px var(--console-gutter) 24px;
+  }
+}

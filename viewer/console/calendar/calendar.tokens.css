@@ -1,0 +1,26 @@
+/* The Calendar's own palette, beside the console's tokens (viewer/skin/console.tokens.css). "How much" is one hue on
+   both calendars (--cal-much, the console's blue; the accent's green is kept for what is on and what is good,
+   docs/skins.md's "Numbers and words"), in the two strengths its two jobs need: a wash under a month's day, which holds
+   words (month.css: a quarter of the month's busiest a step), and a fill of a year's small square, as GitHub's graph
+   shades a day (year.css), its fourth step the hue itself. Each is mixed from the console's tokens, so it takes their
+   night values by itself. And a messaged person's face, its tint (calendar.css's .cal-face): the hue is the person's
+   own (--face-h, set on the face from their id), the lightness and chroma are the skin's, light by day, deep at night. */
+
+[data-skin="console"] {
+  --cal-much: var(--c-blue);
+  --cal-wash-1: color-mix(in srgb, var(--cal-much) 3%, var(--c-surface));
+  --cal-wash-2: color-mix(in srgb, var(--cal-much) 6%, var(--c-surface));
+  --cal-wash-3: color-mix(in srgb, var(--cal-much) 10%, var(--c-surface));
+  --cal-wash-4: color-mix(in srgb, var(--cal-much) 15%, var(--c-surface));
+  --cal-fill-1: color-mix(in srgb, var(--cal-much) 22%, var(--c-surface));
+  --cal-fill-2: color-mix(in srgb, var(--cal-much) 45%, var(--c-surface));
+  --cal-fill-3: color-mix(in srgb, var(--cal-much) 70%, var(--c-surface));
+  --cal-fill-4: var(--cal-much);
+  --cal-face-lightness: 0.9;
+  --cal-face-chroma: 0.035;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --cal-face-lightness: 0.32;
+  --cal-face-chroma: 0.04;
+}

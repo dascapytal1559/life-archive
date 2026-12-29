@@ -1,0 +1,63 @@
+/* The seam's control at work (docs/skins.md's "Waiting"): one whose press asked for something the page is still
+   reading (`atWork` on a Button, a Segmented's segment or a Menu's button; the page says so once the wait has
+   outlasted an instant, slow.ts). It keeps its box and its width; its words and its icon (the console's icons are
+   drawn in the text's colour) are hidden in place, and a ring turns where they were, calmly, until what it asked for
+   comes. It can still be pressed: a second press asks again. Its words fade out as the ring fades in, so it is never
+   empty between the two; they fade by an animation, which overrules the page's own colour for it whatever weight
+   the page's rule has (an animation outranks every rule that is not `!important`), so its words never show through
+   the ring. A page that animates the control itself would lose this; none does. */
+
+[data-part][data-at-work] {
+  position: relative;
+  animation: at-work-hide var(--c-dur) var(--c-ease) both;
+}
+
+[data-part][data-at-work]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1em;
+  height: 1em;
+  margin: auto;
+  box-sizing: border-box;
+  border: 0.14em solid var(--c-line-2);
+  border-top-color: var(--c-muted);
+  border-radius: var(--c-radius-round);
+  pointer-events: none;
+  animation:
+    at-work-in var(--c-dur) var(--c-ease) both,
+    at-work-turn var(--c-dur-turn) var(--c-ease-linear) infinite;
+}
+
+/* No motion asked for: the ring stands still and breathes instead (opacity still changes). */
+@media (prefers-reduced-motion: reduce) {
+  [data-part][data-at-work]::after {
+    animation:
+      at-work-in var(--c-dur) var(--c-ease) both,
+      at-work-breathe var(--c-dur-turn) var(--c-ease) infinite alternate;
+  }
+}
+
+@keyframes at-work-hide {
+  to {
+    color: transparent;
+  }
+}
+
+@keyframes at-work-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes at-work-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes at-work-breathe {
+  to {
+    opacity: var(--c-wait-opacity);
+  }
+}

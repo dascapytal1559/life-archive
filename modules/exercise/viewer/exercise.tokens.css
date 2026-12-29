@@ -1,0 +1,18 @@
+/* The Fitness page's own palette, beside the console's tokens (viewer/skin/console.tokens.css): the zone 2 card's tick
+   for how much of the week is gone (exercise.css's .z2__elapsed), the text's colour by day and pure white at night; and
+   the faint inner light line that keeps the Bryan Johnson tab's stones (pillars.css's .pl-card__name), cut with their
+   night sky about them, crisp against the console's black at night. */
+
+[data-skin="console"] {
+  --ex-week-elapsed: var(--c-text);
+  --ex-stone-edge: rgb(255 255 255 / 0.06);
+  /* How strongly a heart-rate zone's band is tinted on the heart rate chart, and its edge line (chart.css's .ex-chart__band). */
+  --ex-zone-band: 0.09;
+  --ex-zone-edge: 0.5;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --ex-week-elapsed: #ffffff;
+  --ex-zone-band: 0.13;
+  --ex-zone-edge: 0.55;
+}

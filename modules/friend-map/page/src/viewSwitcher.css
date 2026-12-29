@@ -1,0 +1,365 @@
+/* The title and view switcher (ViewSwitcher.tsx) at the top left of every page: the seam's Popover, its button (the
+   title, with this class) open while it has data-open, its panel (.view-switcher__menu) in the browser's top layer,
+   placed by the library under the crumb and the title. */
+
+.view-switcher {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font: var(--c-size-md)/1.3 var(--c-sans);
+}
+
+.view-switcher__crumb {
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.view-switcher h1 {
+  margin: 0;
+  font: italic 400 var(--c-size-5xl)/1.15 var(--fm-serif);
+  letter-spacing: 0.01em;
+}
+
+/* The title itself is the button: it reads as a title, with a caret beside it. */
+.view-switcher__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--c-radius);
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.view-switcher__button svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--c-muted);
+  transition: transform var(--c-dur-fast) var(--c-ease);
+}
+
+.view-switcher__button:hover svg,
+.view-switcher__button[data-open] svg {
+  color: var(--c-text);
+}
+
+.view-switcher__button[data-open] svg {
+  transform: rotate(180deg);
+}
+
+.view-switcher__button:hover,
+.view-switcher__button[data-open] {
+  background: var(--c-surface-2);
+}
+
+/* Never taller than the window below it: a long one (a view's settings) scrolls in place. Its words are the header's,
+   as when it hung inside it (the seam's panel would give its own). */
+.view-switcher__menu {
+  /* The seam's panel counts its padding and border inside its width (popover.css); this one's 190 px is its
+     content's, as it always was. */
+  box-sizing: content-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  /* Solid: the menu lies over the header's words and the map's names, which showed through a ground short of it. */
+  background: var(--fm-switcher-ground);
+  color: inherit;
+  font: inherit;
+  box-shadow: var(--fm-shadow-switcher);
+}
+
+.view-switcher__group {
+  padding: 6px 8px 3px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.view-switcher__menu a {
+  padding: 6px 8px;
+  border-radius: var(--c-radius-sm);
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.view-switcher__menu a:hover,
+.view-switcher__menu a:focus-visible {
+  background: var(--c-surface-2);
+}
+
+.view-switcher__menu a[aria-current="page"] {
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--c-text);
+}
+
+/* The small sign, beside the settings' title alone, that No name except… is on. */
+.view-switcher__dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  border-radius: var(--c-radius-round);
+  background: var(--fm-chosen);
+  vertical-align: 2px;
+}
+
+/* Whom No name except… names: the seam's ChipsPicker (its chips, its box, its list), then a line on it. */
+.view-switcher__picked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 260px;
+  padding: 2px 0 2px 8px;
+}
+
+.view-switcher__dim {
+  color: var(--c-muted);
+}
+
+/* The chips' box takes the look the box to type a name in had. */
+.view-switcher__picked [data-part="chips"] {
+  border-radius: var(--c-radius-sm);
+  background: color-mix(in srgb, var(--c-muted) 8%, transparent);
+}
+
+.view-switcher__picked [data-part="chips-input"]:focus:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.view-switcher__picked [data-part="chips-input"]::placeholder {
+  color: var(--c-muted);
+}
+
+/* A long name wraps in its chip rather than widen the menu. */
+.view-switcher__picked [data-part="chip"] {
+  height: auto;
+  min-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The open view's own settings (ViewSettings.tsx): a section set apart from the views by a line above and below. */
+.view-switcher__settings {
+  display: flex;
+  flex-direction: column;
+  margin: 6px -6px;
+  padding: 2px 6px 6px;
+  border-block: 1px solid var(--c-line-2);
+  background: color-mix(in srgb, var(--c-muted) 5%, transparent);
+}
+
+/* A section straight after another shares its line. */
+.view-switcher__settings + .view-switcher__settings {
+  margin-top: -6px;
+  border-top: 0;
+}
+
+/* Its heading folds it: a caret that points right when closed and down when open. */
+.view-switcher__fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--c-size-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-switcher__fold:hover,
+.view-switcher__fold:focus-visible {
+  color: var(--c-text);
+}
+
+.view-switcher__caret {
+  width: 0;
+  height: 0;
+  border-block: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  transition: transform var(--c-dur);
+}
+
+.view-switcher__fold[aria-expanded="true"] .view-switcher__caret {
+  transform: rotate(90deg);
+}
+
+.view-switcher__setting-list,
+.view-switcher__setting-group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A view's groups of settings (the Spider web's names, then its look), each after the first below a faint line. */
+.view-switcher__setting-group + .view-switcher__setting-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.view-switcher__setting {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 8px;
+}
+
+/* Long choices (Name format's five) wrap onto a second row rather than widen the menu. */
+.view-switcher__setting[data-wrap] > [data-part="view-switcher-toggle"] {
+  flex-wrap: wrap;
+}
+
+.view-switcher__label {
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+}
+
+/* A toggle: the seam's Segmented, one row of segments in a track, the one on filled (data-checked). A colour's track
+   holds its presets' group and Custom beside it: the group then takes no track of its own, and a share of the row for
+   each preset (--presets, set by ViewSettings.tsx). */
+[data-part="view-switcher-toggle"],
+.view-switcher__track {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--c-muted) 8%, transparent);
+}
+
+.view-switcher__track > [data-part="view-switcher-toggle"] {
+  flex: var(--presets) 1 0%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+[data-part="view-switcher-toggle"] > [data-part="segment"],
+.view-switcher__custom {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: var(--c-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-part="view-switcher-toggle"] > [data-part="segment"]:hover,
+.view-switcher__custom:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+/* The page's ring, inside the segment, where the row's edge does not cut it off; Custom's when its colour picker has it. */
+[data-part="view-switcher-toggle"] > [data-part="segment"]:focus-visible,
+.view-switcher__custom:has(input:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+[data-part="view-switcher-toggle"] > [data-part="segment"][data-checked],
+.view-switcher__custom[data-on] {
+  background: var(--c-text);
+  color: var(--fm-switcher-ground);
+  font-weight: 600;
+}
+
+/* A preset's colour, and Custom's, which is the colour picker itself. */
+.view-switcher__swatch,
+.view-switcher__custom input {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--c-radius-round);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fm-sheen) 30%, transparent);
+}
+
+.view-switcher__custom input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.view-switcher__custom input:focus {
+  outline: none;
+}
+
+.view-switcher__custom input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.view-switcher__custom input::-webkit-color-swatch {
+  border: none;
+  border-radius: var(--c-radius-round);
+}
+
+.view-switcher__custom input::-moz-color-swatch {
+  border: none;
+  border-radius: var(--c-radius-round);
+}
+
+/* A slider with its value beside it. */
+.view-switcher__slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-text);
+}
+
+.view-switcher__slider input {
+  flex: 1;
+  min-width: 90px;
+  accent-color: var(--fm-chosen);
+}
+
+.view-switcher__slider output {
+  min-width: 3em;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A touch screen: what a finger reaches round the title is a box in its middle, as tall as a finger at least (the
+   skin's --c-touch) and never smaller than the title, with nothing to see: the target grows, the drawing does not. */
+@media (pointer: coarse) {
+  .view-switcher__button {
+    position: relative;
+  }
+
+  .view-switcher__button::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--c-touch));
+    height: max(100%, var(--c-touch));
+    translate: -50% -50%;
+  }
+}

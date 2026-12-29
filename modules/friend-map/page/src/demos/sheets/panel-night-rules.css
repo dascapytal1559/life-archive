@@ -1,0 +1,150 @@
+/* The panel's night rules, each over one of the app's sheets' (app/: labels, chips, buttons, the chat, tiers, fields); the
+   re-set of its names is in panel-night.css, and its phone rules in phone.css. */
+
+/* The card's labels, set like the map's own: a field's word (Tags, Location, Note, Names), the folds' ("▸ Messages ·
+   13", "▸ Accounts · 1", "▸ Group chats · 2"), a day's date over its messages, and the Events heading, lit. What a field
+   holds keeps its type, so nothing typed or read is set in capitals. */
+.demos .side-panel .field > span:first-child:not(.field__head),
+.demos .side-panel .field__head--name > span,
+.demos .side-panel .field__toggle,
+.demos .side-panel .timeline__day h4 {
+  font: var(--panel-label);
+  letter-spacing: var(--panel-spacing);
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--glow) 72%, var(--c-muted));
+}
+
+.demos .side-panel .notes h3,
+.demos .side-panel .review h3,
+.demos .side-panel .side-panel__header h2 {
+  font: var(--panel-label);
+  font-size: var(--c-size-sm);
+  letter-spacing: var(--panel-spacing);
+  text-transform: uppercase;
+  color: var(--glow);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 55%, transparent);
+}
+
+.demos .side-panel .field__toggle:hover,
+.demos .side-panel .field__toggle:focus-visible,
+.demos .side-panel .field__toggle.timeline__toggle:hover,
+.demos .side-panel .field__toggle.timeline__toggle:focus-visible {
+  color: var(--glow);
+}
+
+/* Its close and back buttons light up in the glow. */
+.demos .side-panel .side-panel__close:hover,
+.demos .side-panel .side-panel__close:focus-visible,
+.demos .side-panel .side-panel__back:hover,
+.demos .side-panel .side-panel__back:focus-visible {
+  color: var(--glow);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+
+/* Their names: the first chip lit in the glow, the rest quiet. */
+.demos .side-panel .name-chip {
+  border-color: color-mix(in srgb, var(--glow) 18%, transparent);
+  background: color-mix(in srgb, var(--glow) 5%, var(--c-surface));
+}
+
+.demos .side-panel .name-chip--first {
+  border-color: color-mix(in srgb, var(--glow) 55%, transparent);
+  background: color-mix(in srgb, var(--glow) 14%, var(--c-surface));
+  color: var(--c-text);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--glow) 22%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--glow) 15%, transparent);
+}
+
+/* The Remove beside a name written again (name-chips.css): lit in the glow as the close button is. */
+.demos .side-panel button.name-chip__edit-remove:hover,
+.demos .side-panel button.name-chip__edit-remove:focus-visible {
+  color: var(--glow);
+}
+
+.demos .side-panel .tag-chip,
+.demos .side-panel [data-part="tag-chip"] {
+  border: 1px solid color-mix(in srgb, var(--glow) 28%, transparent);
+  padding-block: 0;
+  background: color-mix(in srgb, var(--glow) 10%, var(--c-surface));
+}
+
+.demos .side-panel .tag-chip--archive,
+.demos .side-panel [data-part="tag-chip"][data-value="archive"],
+.demos .side-panel .tag-chip--alias {
+  border-color: color-mix(in srgb, var(--c-muted) 30%, transparent);
+  background: color-mix(in srgb, var(--c-muted) 10%, var(--c-surface));
+}
+
+/* The platform badges in the beam: the second colour, apart from the glow. */
+.demos .side-panel .platform-badge {
+  background: color-mix(in srgb, var(--beam) 14%, var(--c-surface));
+  color: var(--beam);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--beam) 30%, transparent);
+}
+
+/* Lit buttons and chips: dark type on the glow, which is light. */
+.demos .side-panel .button--primary,
+.demos .side-panel .filter-chip:where([aria-pressed="true"]),
+.demos .side-panel .filter-chip:where([aria-pressed="true"]) .count,
+.demos .side-panel .time-box__half:focus-visible {
+  color: var(--c-page);
+}
+
+.demos .side-panel .filter-chip:where([aria-pressed="true"]) .count {
+  background: color-mix(in srgb, var(--fm-shade) 18%, transparent);
+}
+
+.demos .side-panel .button--primary {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 35%, transparent);
+}
+
+.demos .side-panel .count {
+  background: color-mix(in srgb, var(--glow) 18%, var(--c-surface));
+}
+
+/* The chat: its box glows faintly at the edge; your bubbles in the glow's tint, theirs plain. */
+.demos .side-panel .timeline__scroller {
+  background: color-mix(in srgb, var(--fm-shade) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 6%, transparent);
+}
+
+.demos .side-panel .message {
+  background: color-mix(in srgb, var(--c-text) 4%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-text) 10%, var(--c-surface));
+}
+
+.demos .side-panel .message--self {
+  background: color-mix(in srgb, var(--glow) 12%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--glow) 32%, var(--c-surface));
+}
+
+.demos .side-panel .message--catch-up {
+  background: color-mix(in srgb, var(--glow) 6%, var(--c-surface));
+}
+
+/* Review's tiers (the People list, on the frozen views): the same words in the night's colours. */
+.demos .side-panel .tier--high {
+  background: color-mix(in srgb, var(--fm-call) 22%, var(--c-surface));
+  color: var(--fm-call);
+}
+
+.demos .side-panel .tier--medium {
+  background: color-mix(in srgb, var(--fm-me) 22%, var(--c-surface));
+  color: var(--fm-me);
+}
+
+/* The identicon's ring and the chart's base line, a touch lighter on the dark. */
+.demos .side-panel .identicon {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow) 35%, transparent);
+}
+
+.demos .side-panel .activity-chart__base {
+  stroke: color-mix(in srgb, var(--glow) 35%, var(--c-line));
+}
+
+/* Native controls in the glow: the Should reach out box, a form's date and selects. */
+.demos .side-panel input,
+.demos .side-panel textarea,
+.demos .side-panel select {
+  accent-color: var(--glow);
+}
+

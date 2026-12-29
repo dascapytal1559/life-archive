@@ -1,0 +1,143 @@
+/* The Location page (LocationPage.tsx): the day's heading and its steps; on a wide screen the console's twelve columns
+   and its gap (viewer/console/frame.css), the map and the path coverage on eight at the left, the day's visits and
+   trips and the details on four at the right; on a phone one column, the map, the list, the coverage, then the
+   details. Its colours are the console's and its own (location.tokens.css); the iPhone
+   recorder's layer is drawn in its own (--loc-recorder) wherever it shows: the map's legend, its list, the coverage's
+   lower bars, the strips. Its cards are the console's (docs/skins.md's "The console's parts"): the map's is flush,
+   since the map runs to its edges, and its head alone is ruled; the others hold what they hold at the card's inset,
+   where the card's title is: the lists' marks, the bars and the details. */
+
+.loc { display: grid; gap: var(--console-gap); }
+.loc__top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.loc__top h2 { margin: 0; font-size: var(--c-size-3xl); font-weight: 600; }
+.loc__top p { margin: 4px 0 0; max-width: var(--console-measure); color: var(--c-muted); font-size: var(--c-size-sm); }
+.loc__steps { display: flex; align-items: center; gap: 6px; }
+.loc__step { display: inline-grid; place-items: center; width: 40px; height: 36px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius); background: var(--c-surface); color: var(--c-text); }
+.loc__step:disabled { opacity: 0.42; }
+
+.loc__grid {
+  display: grid;
+  grid-template-columns: var(--console-columns);
+  grid-template-rows: clamp(345px, 43vw, 460px) auto;
+  grid-template-areas:
+    "map map map map map map map map list list list list"
+    "coverage coverage coverage coverage coverage coverage coverage coverage details details details details";
+  gap: var(--console-gap);
+}
+.loc__map { grid-area: map; display: grid; min-height: 0; }
+/* One column no wider than the card: a long key in the legend wraps, it does not widen the map past the screen. */
+.loc__map-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; min-height: 0; }
+.loc__list { grid-area: list; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.loc__coverage { grid-area: coverage; }
+/* The details' card fills its place, so the row's two cards end level. */
+.loc__detail { grid-area: details; display: grid; min-height: 160px; }
+.loc__map-card, .loc__list, .loc__coverage, .loc__detail { margin: 0; min-width: 0; }
+
+.loc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 10px 12px; border-bottom: 1px solid var(--c-line); }
+.loc-bar__count { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* What the map's head holds beside its count: which layers the map draws, then the ways back from a selection. Where a
+   long count leaves them no room on its line (a busy day in a narrow window, a phone) they go under it, a little apart. */
+.loc__map-card .card__head { row-gap: 8px; }
+.loc-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--c-sans); }
+.loc-small { padding: 3px 8px; min-height: 28px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius); background: var(--c-surface); color: var(--c-text); font-size: var(--c-size-sm); }
+.loc-note { margin: 0; padding: 9px var(--console-inset); border-top: 1px solid var(--c-line); color: var(--c-muted); font-size: var(--c-size-xs); }
+
+.loc-map-wrap { position: relative; min-height: 0; }
+.loc-map { width: 100%; height: 100%; background: var(--loc-gap); }
+.loc-map__failed { margin: 0; padding: 16px var(--console-inset); color: var(--c-muted); }
+/* The legend: one line, each source's name before its own keys, the sources a wider gap apart. It never wraps, so no
+   source's name is left at a line's end away from its keys: where the card is narrower than the line (a phone, a
+   narrow window) the seam's strip scrolls it sideways, its scroller out to the card's own edges, so a key goes all the
+   way to the edge before it fades. */
+.loc-legend { border-top: 1px solid var(--c-line); color: var(--c-muted); font-size: var(--c-size-xs); }
+[data-part="loc-legend-strip"] > [data-part="strip-view"] { padding: 9px var(--console-inset); scroll-padding-inline: var(--console-inset); }
+.loc-legend__line { display: flex; align-items: center; gap: 24px; width: max-content; }
+.loc-legend__source, .loc-legend__keys { display: flex; align-items: center; gap: 14px; }
+.loc-legend__group { color: var(--c-text); font-weight: 600; }
+/* A key sits on a line by its words (its mark centred on them). */
+.loc-key { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.loc-key > .loc-symbol { align-self: center; }
+.loc-rough-switch { padding: 2px 8px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius); background: transparent; color: var(--c-muted); font: inherit; text-align: start; }
+.loc-rough-switch[aria-pressed="true"] { border-color: var(--loc-recorder); background: var(--loc-recorder-soft); color: var(--c-text); }
+.loc-symbol { display: inline-block; flex: none; width: 9px; height: 9px; border: 2px solid var(--loc-place); border-radius: var(--c-radius-round); }
+.loc-symbol--visit { background: var(--loc-place); }
+.loc-symbol--trip { background: var(--loc-halo); }
+.loc-symbol--point { width: 7px; height: 7px; border-color: var(--loc-point); background: var(--loc-point); }
+.loc-symbol--gap { width: 13px; border-color: var(--c-line-2); border-radius: var(--c-radius-2xs); background: var(--loc-gap); }
+.loc-symbol--recorder-visit { width: 12px; height: 12px; border-color: var(--loc-recorder); background: transparent; }
+.loc-symbol--recorder-point { width: 9px; height: 9px; border-color: var(--loc-recorder); background: var(--loc-halo); }
+/* A trip between the recorder's visits: its ends' mark, a trip's (Google's ring with its halo) in the recorder's colour, squared so it is no point. */
+.loc-symbol--recorder-trip { border-color: var(--loc-recorder); border-radius: var(--c-radius-2xs); background: var(--loc-halo); }
+.loc-symbol--recorder-rough { width: 12px; height: 12px; border-style: dashed; border-color: var(--loc-recorder); background: var(--loc-recorder-soft); opacity: 0.7; }
+.loc-symbol--recorder-bar { width: 7px; height: 7px; border-color: var(--loc-recorder); border-radius: var(--c-radius-2xs); background: var(--loc-recorder); }
+
+.loc-pin { position: relative; width: 15px; height: 15px; }
+.loc-pin__mark { position: absolute; inset: 0; border: 2px solid var(--c-surface); border-radius: var(--c-radius-round); background: var(--loc-place); box-shadow: 0 0 0 2px var(--loc-place); }
+.loc-pin__mark--finish { border-radius: var(--c-radius-2xs); transform: rotate(45deg) scale(0.87); }
+.loc-pin__caption { position: absolute; top: 50%; left: calc(100% + 6px); transform: translateY(-50%); max-width: 140px; overflow: hidden; padding: 2px 6px; border-radius: var(--c-radius-xs); background: var(--loc-place); color: var(--c-surface); font-size: var(--c-size-xs); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.loc-pin__caption--before { right: calc(100% + 6px); left: auto; }
+.loc-pin--recorder { --loc-place: var(--loc-recorder); }
+
+.loc-head__note { color: var(--c-muted); font-size: var(--c-size-xs); }
+/* A list's head and its rows share two columns, a mark's and the words', so the marks are on one edge (the card's
+   inset: a row's border and its inset reach 8px past it, so a chosen row's fill does) and the names on another. The
+   lists scroll inside the card, down to its foot, where the last of what shows fades out: a row cut there reads as
+   more of a list that scrolls, not as a card that ends mid-line. The room under the last row is the fade's length, so
+   the list's end clears it. */
+.loc-lists { --loc-row: 12px minmax(0, 1fr); --loc-fade: 36px; min-height: 0; margin: 0 -8px -16px; padding: 0 0 var(--loc-fade); overflow: auto; mask-image: linear-gradient(to bottom, #000 calc(100% - var(--loc-fade)), transparent); }
+.loc-lists__head { display: grid; grid-template-columns: var(--loc-row); align-items: center; gap: 8px; margin: 6px 8px 2px; font-size: var(--c-size-sm); font-weight: 600; }
+.loc-lists__head:first-child { margin-top: 0; }
+.loc-lists__head .loc-head__note { font-weight: 400; }
+.loc-entries { margin: 0; padding: 0; list-style: none; }
+.loc-entry { display: grid; grid-template-columns: var(--loc-row) auto; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 7px; border: 1px solid transparent; border-radius: var(--c-radius); background: transparent; color: var(--c-text); text-align: left; }
+.loc-entry[aria-pressed="true"] { border-color: var(--c-line-2); background: var(--loc-place-soft); }
+.loc-entry--recorder[aria-pressed="true"] { background: var(--loc-recorder-soft); }
+.loc-entry strong { display: block; font-size: var(--c-size-sm); font-weight: 600; overflow-wrap: anywhere; }
+.loc-entry__sub { color: var(--c-muted); font-size: var(--c-size-xs); }
+.loc-entry__time { color: var(--c-muted); font-size: var(--c-size-xs); white-space: nowrap; }
+.loc-empty { margin: 0; padding: 12px 8px; color: var(--c-muted); }
+
+/* The details' headings: 8px over what each names, 20px under what came before. */
+.loc-body > h4 { margin: 0 0 8px; }
+.loc-body > * + h4 { margin-top: 20px; }
+.loc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 10px; margin: 8px 0; font-size: var(--c-size-xs); }
+.loc-facts > div { display: contents; }
+.loc-facts dt { color: var(--c-muted); }
+.loc-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.loc-detail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.loc-detail-head h4 { margin: 0; font-size: var(--c-size-md); }
+.loc-caution { margin: 6px 0 0; color: var(--c-mild); font-size: var(--c-size-xs); }
+.loc-muted { margin: 4px 0 0; max-width: var(--console-measure); color: var(--c-muted); font-size: var(--c-size-xs); }
+
+.loc-strip { position: relative; height: 12px; margin: 8px 0 4px; border-radius: var(--c-radius-2xs); background: var(--loc-gap); }
+.loc-strip__span { position: absolute; inset-block: 1px; border-radius: var(--c-radius-2xs); background: var(--loc-point); }
+.loc-strip__tick { position: absolute; inset-block: 0; width: 2px; background: var(--loc-point); }
+.loc-strip--recorder .loc-strip__span, .loc-strip--recorder .loc-strip__tick { background: var(--loc-recorder); }
+
+.loc-days-scroll { overflow-x: auto; padding: 3px 0; }
+.loc-days { display: grid; gap: 2px; }
+.loc-day { position: relative; min-width: 0; min-height: 37px; padding: 0; border: 1px solid var(--c-line); border-radius: var(--c-radius-2xs); background: var(--c-surface-2); }
+.loc-day__bar { position: absolute; inset: auto 0 13px; height: var(--loc-bar, 0px); border-radius: var(--c-radius-2xs); background: var(--loc-point); pointer-events: none; }
+.loc-day__bar--recorder { bottom: 1px; height: var(--loc-recorder-bar, 0px); background: var(--loc-recorder); }
+.loc-day[aria-current="date"] { border-color: var(--loc-place); outline: 1px solid var(--loc-place); outline-offset: 1px; }
+.loc-range { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 6px; color: var(--c-muted); font-size: var(--c-size-xs); }
+.loc-range__keys { display: flex; flex-wrap: wrap; gap: 4px 15px; margin: 0 0 8px; color: var(--c-muted); font-size: var(--c-size-xs); }
+.loc-gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.loc-gap { width: 100%; padding: 5px 8px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius); background: var(--c-surface); color: var(--c-text); font-size: var(--c-size-xs); text-align: left; }
+.loc-gap[aria-pressed="true"] { background: var(--loc-place-soft); }
+.loc-exports { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--c-muted); font-size: var(--c-size-xs); }
+
+@media (max-width: 899px) {
+  .loc__grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "map" "list" "coverage" "details"; }
+  .loc__map-card { grid-template-rows: auto 310px; }
+  .loc__list { grid-template-rows: auto minmax(60px, 260px); }
+}
+
+/* MapLibre's own controls in the console's looks, as the Fitness page's map draws them. */
+.loc-map .maplibregl-ctrl.maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--c-surface) 75%, transparent); color: var(--c-muted); font-size: var(--c-size-xs); }
+.loc-map .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: inherit; }
+.loc-map .maplibregl-ctrl.maplibregl-ctrl-scale { border-color: var(--c-muted); background: color-mix(in srgb, var(--c-surface) 70%, transparent); color: var(--c-muted); font-family: var(--c-sans); font-size: var(--c-size-xs); }
+.loc-map .maplibregl-ctrl.maplibregl-ctrl-group { border: 1px solid var(--c-line-2); background: var(--c-surface); box-shadow: none; }
+.loc-map .maplibregl-ctrl-group button + button { border-top-color: var(--c-line-2); }
+.loc-map .maplibregl-ctrl-icon { filter: var(--loc-ctrl-icon, none); }
+[data-theme="dark"] .loc-map { --loc-ctrl-icon: invert(1); }

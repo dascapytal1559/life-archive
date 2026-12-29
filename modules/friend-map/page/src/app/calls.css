@@ -1,0 +1,156 @@
+/* Rules set late, kept in their place: a call record's length and form (the rest in timeline.css), the draft box's
+   failed state (composer.css), and Add event's kinds, a call's when and its chips (hangouts.css). */
+
+/* A call record's length, added or changed by you (CallRecord.tsx). */
+.message__call-length {
+  margin-left: 4px;
+  font-size: var(--c-size-sm);
+}
+
+.message__call-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+}
+
+.message__call-form input {
+  width: 5em;
+  font: inherit;
+}
+
+.message__call-form .link-button {
+  align-self: center;
+  font-size: var(--c-size-sm);
+}
+
+.message__call-form .link-button:disabled {
+  color: var(--c-muted);
+  cursor: default;
+}
+
+/* The draft box under the chat (DraftBox.tsx), in the composer's place and style. */
+.draft-box__state--failed {
+  color: var(--c-out);
+}
+
+/* Add event's kinds at the top of its form (EventForm.tsx): Call | Hangout, as one segmented toggle, the seam's
+   Segmented under the page's part name, so drawn here alone. Its hidden radio inputs come after each segment, so the
+   first segment is still the group's first child. */
+[data-part="event-kind"] {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+}
+
+[data-part="event-kind"] > [data-part="segment"] {
+  padding: 5px 14px;
+  border: none;
+  border-left: 1px solid var(--c-line);
+  background: none;
+  color: var(--c-text);
+  font: 600 var(--c-size-md) var(--c-sans);
+  cursor: pointer;
+}
+
+[data-part="event-kind"] > [data-part="segment"]:first-child {
+  border-left: none;
+  border-start-start-radius: var(--c-radius);
+  border-end-start-radius: var(--c-radius);
+}
+
+[data-part="event-kind"] > [data-part="segment"]:not(:has(~ [data-part="segment"])) {
+  border-start-end-radius: var(--c-radius);
+  border-end-end-radius: var(--c-radius);
+}
+
+[data-part="event-kind"] > [data-part="segment"][data-checked] {
+  background: var(--c-accent);
+  color: var(--c-surface);
+}
+
+/* What a hangout made a call loses (its unnamed others), under the people. */
+.catch-up-form__dropped {
+  margin: 0;
+  font-size: var(--c-size-sm);
+}
+
+/* A call's date, time and length: the length needs room for "25 or 1:30". */
+.catch-up-form__when--call {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.9fr);
+}
+
+/* Someone on a call (EventPeople.tsx): their chip says what it was on with them, a badge and ▾ that opens the choices
+   under the With line (.call-on), the open chip marked. */
+.call-chip {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.call-chip > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-chip--open {
+  box-shadow: inset 0 0 0 1px var(--c-accent);
+}
+
+.tag-chip .call-chip__on {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--c-size-xs);
+  cursor: pointer;
+}
+
+/* What a call may be on with the open chip's person, under the With line: "Ada on", then each account (or app) a chip. */
+.call-on {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: color-mix(in srgb, var(--c-text) 3%, var(--c-surface));
+}
+
+.call-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.call-accounts__account {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: var(--c-size-md)/1.3 var(--c-sans);
+  cursor: pointer;
+}
+
+.call-accounts__account[aria-pressed="true"] {
+  border-color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px var(--c-accent);
+}
+
+.call-accounts__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+

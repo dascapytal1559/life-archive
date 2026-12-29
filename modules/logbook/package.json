@@ -1,0 +1,15 @@
+{
+  "name": "life-archive-logbook",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's logbook module: one-off things the owner did or that happened to him, reported by hand (on the Events page, or by an agent at the MCP door), that no other module keeps, each on the Events calendar.",
+  "lifeArchive": {
+    "sdk": ">=5.34.0",
+    "mark": "base",
+    "name": "Logbook",
+    "tracks": "One-off things they did or that happened to them that no module keeps (a flight, a dentist's appointment, a note on a day), added on the Events page or by their agents, each on the Events calendar.",
+    "pages": []
+  }
+}

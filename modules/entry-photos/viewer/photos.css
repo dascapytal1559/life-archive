@@ -1,0 +1,188 @@
+/* The attached photos (AttachedPhotos.tsx): a row of square photos under an entry's fields or a day, in groups by what
+   they are attached to, and one over the page at its full size (the seam's dialog, its panel the part `entry-photo`).
+   Every colour, size of type, corner and duration is the skin's token (docs/skins.md). */
+
+.eph {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* The title is the console's label (`c-label`): this is only where its count stands. */
+.eph__title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+}
+
+.eph__count {
+  color: var(--c-faint);
+}
+
+.eph__group {
+  display: grid;
+  gap: 6px;
+}
+
+.eph__label {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.eph__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+/* A photo and, under it, its caption: his words for it, two lines at most, in the row as in the viewer's head. */
+.eph-photo {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.eph-photo__caption {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.eph-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  color: var(--c-muted);
+  cursor: zoom-in;
+  transition: scale var(--c-dur-fast) var(--c-ease-out), border-color var(--c-dur-fast) var(--c-ease-out);
+}
+
+@media (hover: hover) {
+  .eph-thumb:hover {
+    border-color: var(--c-accent-line);
+  }
+}
+
+.eph-thumb:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.eph-thumb__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.eph-thumb__name {
+  padding: 6px;
+  font-size: var(--c-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* The photo over the page: the seam lays a dialog out as a column beside the rail; this one takes the width it can. */
+[data-part="entry-photo"] {
+  max-width: none;
+}
+
+.eph-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--c-surface);
+}
+
+.eph-view__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.eph-view__title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.eph-view__title b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--c-size-base);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.eph-view__title span,
+.eph-view__count {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.eph-view__step,
+.eph-view__close,
+.eph-view__original {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: transparent;
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The photo fills what is left under the head, whole: as large as it fits, never cut. */
+.eph-view__frame {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-items: center;
+  background: var(--c-page);
+}
+
+.eph-view__img {
+  position: absolute;
+  inset: 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  object-fit: contain;
+}
+
+.eph-view__note {
+  max-width: 40ch;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .eph-view__original,
+  .eph-view__count {
+    display: none;
+  }
+}

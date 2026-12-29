@@ -1,0 +1,224 @@
+/* The identicon, the person panel's names row, its name chips and Names +. */
+
+/* A person's identicon (Identicon.tsx): rounded, with a faint ring that shows on light and dark alike. */
+.identicon {
+  display: inline-block;
+  flex: none;
+  border-radius: 18%;
+  box-shadow: 0 0 0 1px var(--fm-identicon-ring);
+  vertical-align: middle;
+}
+
+/* Round, as Orbits draws them and as a contact's photo is: the person panel's icon and its picker's draft. After
+   .identicon, so it wins over its rounded square. */
+.identicon--round {
+  border-radius: var(--c-radius-round);
+}
+
+/* The person panel's names: their identicon in a column of its own, exactly as tall as the Name line, the gap and one
+   row of chips together, top and bottom flush with them. When the chips wrap onto more rows it keeps that size and
+   stays at the top, beside the label and the first row. */
+.person-name {
+  --name-head: 17px;
+  --name-chip: 32px;
+  --name-gap: 4px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.person-name > .icon-picker .icon-picker__open > .identicon,
+.person-name > .identicon {
+  width: calc(var(--name-head) + var(--name-gap) + var(--name-chip));
+  height: calc(var(--name-head) + var(--name-gap) + var(--name-chip));
+}
+
+.person-name .field__head--name {
+  height: var(--name-head);
+}
+
+.person-name__names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--name-gap);
+  min-width: 0;
+}
+
+/* Their names (NameChips.tsx): a chip for each, as tall as the identicon, wrapping; the first, their name, bolder. */
+.name-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  max-width: 100%;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--c-text) 6%, var(--c-surface));
+  color: var(--c-text);
+  font: 500 var(--c-size-base)/1 var(--c-sans);
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.name-chip--first {
+  background: color-mix(in srgb, var(--c-accent) 12%, var(--c-surface));
+  color: var(--c-text);
+  font-weight: 700;
+}
+
+/* The chips you can change: the seam's sortable (viewer/ui/sortable.css gives each a place over the slot and keeps a
+   touch's drag on the chip, never the page; a press on one is a drag or a click). */
+.name-chip[data-sortable] {
+  cursor: grab;
+}
+
+.name-chip[tabindex]:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+/* The one dragged follows the pointer, raised, and keeps its shadow as it settles into its place; the others make way,
+   and where it will land is the seam's dashed slot (`sortable-slot`), its corners the chip's. */
+.name-chip:is([data-dragging], [data-dropping]) {
+  cursor: grabbing;
+  box-shadow: var(--fm-shadow-drag);
+}
+
+/* The pointer's × (a plain mark: the keyboard's way is Delete), shown on a chip pointed at or focused. */
+.name-chip__remove {
+  width: 0;
+  margin-right: -4px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--c-muted);
+  font-size: var(--c-size-xl);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.name-chip:hover > .name-chip__remove,
+.name-chip:focus-within > .name-chip__remove {
+  width: auto;
+  opacity: 1;
+}
+
+.name-chip__remove:hover {
+  color: var(--c-text);
+}
+
+/* A chip being written again holds its field and the field's Remove, laid out as the other chips are, in its place. */
+.name-chips__editing,
+.name-chip__editor {
+  display: contents;
+}
+
+/* Remove, beside a name written again: the chip's × shown, as tall as the chip, a finger's width. */
+.side-panel button.name-chip__edit-remove {
+  box-sizing: border-box;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  font: var(--c-size-xl)/1 var(--c-sans);
+  cursor: pointer;
+}
+
+.side-panel button.name-chip__edit-remove:hover,
+.side-panel button.name-chip__edit-remove:focus-visible {
+  color: var(--c-text);
+  background: color-mix(in srgb, var(--c-text) 6%, var(--c-surface));
+}
+
+.side-panel button.name-chip__edit-remove:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+/* A chip written again in place: the chip, with a caret. */
+.side-panel input.name-chip__edit {
+  width: auto;
+  padding: 0 11px;
+  border-color: var(--c-accent);
+  font: 500 var(--c-size-base)/1 var(--c-sans);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.side-panel input.name-chip__edit.name-chip {
+  height: 32px;
+}
+
+/* "Names +", one button opening "add new name" in its place: the label's words and type, its + green, close beside the
+   words and raised a little to sit level with them; no taller than the label. */
+.field__head--name {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.side-panel button.add-name-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 17px;
+  margin-block: -1px;
+  margin-inline: -4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  font: 600 var(--c-size-sm)/1 var(--c-sans);
+  cursor: pointer;
+}
+
+.add-name-open__plus {
+  position: relative;
+  top: -1px;
+  color: var(--c-accent);
+  font-size: var(--c-size-lg);
+}
+
+.side-panel button.add-name-open:hover,
+.side-panel button.add-name-open:focus-visible {
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+}
+
+.side-panel input.add-name {
+  width: 9em;
+  min-width: 0;
+  height: 17px;
+  margin-block: -1px;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--c-text);
+  font: 600 var(--c-size-sm) var(--c-sans);
+}
+
+.side-panel input.add-name::placeholder {
+  color: var(--c-accent);
+}
+
+.side-panel input.add-name:focus::placeholder {
+  color: var(--c-muted);
+}
+

@@ -1,0 +1,108 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--c-page); color: var(--c-text); font: var(--c-size-base)/1.45 var(--c-sans); -webkit-text-size-adjust: 100%; }
+h1 { font-size: var(--c-size-5xl); line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: var(--c-size-base); margin: 0 0 10px; }
+p { margin: 4px 0; overflow-wrap: anywhere; }
+a { color: var(--c-accent); }
+small { display: block; font-size: var(--c-size-sm); }
+
+.bar { display: flex; align-items: center; gap: 20px; padding: 0 24px; border-bottom: 1px solid var(--c-line); background: var(--c-rail); }
+.bar nav { display: flex; gap: 4px; flex: 1; }
+.bar nav a { color: var(--c-muted); text-decoration: none; padding: 14px 10px 12px; border-bottom: 2px solid transparent; }
+.bar nav a[aria-current] { color: var(--c-text); border-bottom-color: var(--c-accent); }
+.bar__me { color: var(--c-muted); }
+
+main { max-width: 960px; margin: 0 auto; padding: 24px 24px calc(48px + env(safe-area-inset-bottom)); }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.note { color: var(--c-muted); font-size: var(--c-size-sm); }
+.error { color: var(--c-out); background: var(--c-out-soft); padding: 8px 12px; border-radius: var(--c-radius-sm); }
+.mono { font-family: var(--c-mono); }
+.money { font-size: var(--c-size-5xl); font-weight: 600; white-space: nowrap; margin: 0; }
+.back { display: inline-block; padding: 8px 0; text-decoration: none; }
+.badge { display: inline-block; padding: 1px 8px; margin-inline-end: 6px; border-radius: var(--c-radius-pill); background: var(--c-surface-2); font-size: var(--c-size-xs); color: var(--c-muted); }
+.badge--out { background: var(--c-out-soft); color: var(--c-out); }
+.badge--mild { background: var(--c-mild-soft); color: var(--c-mild); }
+.head .note .badge--out { margin-inline-start: 8px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.filters input { flex: 1 1 200px; width: auto; }
+
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.tile { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius-lg); background: var(--c-surface); box-shadow: var(--c-shadow); color: inherit; text-decoration: none; }
+.tile:hover { border-color: var(--c-accent-line); }
+.tile__row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tile__money { font-size: var(--c-size-3xl); font-weight: 600; white-space: nowrap; }
+/* The logo stands left of the tile's three lines, its top on the first line's top. */
+.tile { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+.tile > .logo { grid-row: 1 / span 3; }
+.tile > .tile__row { grid-column: 2; }
+
+.logo { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid var(--c-line-2); border-radius: var(--c-radius-sm); background: var(--logo-paper); object-fit: contain; overflow: hidden; }
+.logo--small { width: 28px; height: 28px; font-size: var(--c-size-sm); }
+.logo--medium { width: 44px; height: 44px; font-size: var(--c-size-3xl); border-radius: var(--c-radius-lg); }
+.logo--large { width: 48px; height: 48px; font-size: var(--c-size-3xl); border-radius: var(--c-radius-lg); }
+.logo--initial { background: var(--c-surface-2); color: var(--c-muted); font-weight: 600; line-height: 1; }
+.head--card { align-items: center; }
+.head__title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.rows__words { flex: 1; min-width: 0; }
+
+.card { max-width: 560px; margin: 0 auto; }
+.panel { border: 1px solid var(--c-line-2); border-radius: var(--c-radius-lg); background: var(--c-surface); box-shadow: var(--c-shadow); padding: 16px; margin-bottom: 16px; }
+.rows { list-style: none; margin: 0 0 10px; padding: 0; }
+.rows.panel { padding: 4px 16px; margin-top: 16px; }
+.rows li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--c-line); overflow-wrap: anywhere; }
+.rows li:last-child { border-bottom: 0; }
+
+.button, button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius-sm); background: var(--c-surface-2); color: var(--c-text); font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.button--main { background: var(--c-accent-soft); border-color: var(--c-accent-line); color: var(--c-accent); font-weight: 600; }
+.button--danger { color: var(--c-out); background: var(--c-out-soft); border-color: var(--c-out); }
+.button--small { min-height: 28px; font-size: var(--c-size-sm); }
+button:disabled { opacity: 0.5; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.actions:empty { display: none; }
+
+/* 16px: a smaller field makes iOS zoom the page on focus. */
+input, select, textarea { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--c-line-2); border-radius: var(--c-radius-sm); background: var(--c-page); color: var(--c-text); font: var(--c-size-xl) var(--c-sans); }
+.form { display: grid; gap: 12px; max-width: 560px; margin-inline: auto; }
+.form .head { margin: 0; }
+.form label { display: grid; gap: 4px; font-size: var(--c-size-sm); color: var(--c-muted); min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+/* iOS and Chrome give a date field a width of its own, wider than its half of a phone's screen. */
+input[type="date"] { min-width: 0; }
+.reason { margin-bottom: 12px; }
+.balance { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+
+.secrets { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; align-items: baseline; }
+.secrets dt { color: var(--c-muted); font-size: var(--c-size-sm); }
+.secrets dd { margin: 0; font-size: var(--c-size-3xl); overflow-wrap: anywhere; user-select: all; }
+.secrets dd a { font-size: var(--c-size-base); }
+.barcode { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 12px; padding: 16px max(18px, 5%); border-radius: var(--c-radius-sm); background: var(--barcode-paper); }
+.barcode__drawing { width: 100%; display: flex; justify-content: center; }
+.barcode svg, .barcode img { display: block; shape-rendering: crispEdges; width: 100%; height: auto; max-width: 520px; }
+.barcode__drawing--square svg, .barcode--square img { max-width: 240px; }
+/* A short code such as EAN-13 drawn the card's width would stand taller than the screen needs. */
+.barcode__drawing:not(.barcode__drawing--square) svg { max-height: 140px; }
+.barcode__digits { color: var(--barcode-ink); font-size: var(--c-size-xl); text-align: center; }
+/* A line too narrow for all the digits breaks between the front part and the card number, never inside either. */
+.barcode__digits span { white-space: nowrap; }
+
+.file { display: flex; align-items: center; gap: 10px; min-width: 0; text-decoration: none; }
+.file__kind { flex: none; display: grid; place-items: center; width: 56px; height: 44px; border-radius: var(--c-radius-sm); border: 1px solid var(--c-line-2); font-size: var(--c-size-xs); color: var(--c-muted); background: var(--c-surface-2); }
+.file__size { flex: none; }
+.files { margin-bottom: 0; }
+
+/* A phone: the views move to a bar at the foot, under the thumb. */
+@media (max-width: 899px) {
+  main { padding: 16px 14px calc(88px + env(safe-area-inset-bottom)); }
+  .bar { padding: 10px 14px calc(6px + env(safe-area-inset-top)); padding-top: calc(10px + env(safe-area-inset-top)); }
+  .bar__me { margin-inline-start: auto; }
+  .bar nav { position: fixed; inset: auto 0 0 0; z-index: 1; gap: 0; background: var(--c-rail); border-top: 1px solid var(--c-line-2); padding-bottom: env(safe-area-inset-bottom); }
+  .bar nav a { flex: 1; min-height: var(--c-touch); display: flex; align-items: center; justify-content: center; text-align: center; border-bottom: 0; border-top: 2px solid transparent; }
+  .bar nav a[aria-current] { border-top-color: var(--c-accent); }
+  .button, button, input, select { min-height: var(--c-touch); }
+  .button--small { min-height: 32px; }
+  .filters input { flex-basis: 100%; }
+}
+.app--embedded main { padding-bottom: 32px; }

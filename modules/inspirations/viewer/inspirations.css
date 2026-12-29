@@ -1,0 +1,911 @@
+/* The Inspirations module's styles (modules/inspirations/viewer/), imported by InspirationsSection.tsx: its bridge to
+   the console's look, from the console's stylesheet, then the page's own, from the viewer's, each as it was there and
+   in the order they were (console.css loaded before viewer.css, so the page's own win a tie with the bridge). This
+   file loads before both (a module's page half loads before the console), so where an element has a class of theirs
+   as well (a card), its rule names both classes (.card.platforms) to stay over theirs as it did when it came after
+   them. */
+
+/* The bridge for Inspirations: the page's column takes the console's surface, its width and gutters the console's. */
+.console .insp {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-family: var(--c-sans);
+}
+
+/* Inspirations' Platforms (InspirationsPlatforms.tsx): a headline of how many platforms, then a bar a platform, the
+   most first, each a link to Recent narrowed to it: its icon, name, a bar as long as its share of the largest's (the
+   text's colour, the leader's in the accent), its count and share in the mono face. The headline's big figure stands
+   on its words' baseline, not lowered to centre on them. On a phone the name's column narrows and the rest of the
+   headline takes a line of its own. */
+.card.platforms {
+  padding: 20px var(--console-inset) 12px;
+}
+
+.platforms__head {
+  margin-bottom: 14px;
+}
+
+.platforms__headline {
+  margin: 0;
+  font-size: var(--c-size-3xl);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.platforms__headline strong {
+  font: 400 var(--c-size-display)/1 var(--c-mono);
+  letter-spacing: -0.03em;
+  color: var(--c-accent);
+  margin: 0 2px;
+}
+
+.platforms__and {
+  color: var(--c-muted);
+}
+
+.platforms__note {
+  margin: 8px 0 0;
+  font-size: var(--c-size-md);
+  color: var(--c-muted);
+}
+
+.platforms__bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.platforms__bars li + li {
+  border-top: 1px solid var(--c-line);
+}
+
+/* A row's name, count and share sit on one line of text, whatever each one's size; its icon and its bar are centred
+   on the row. */
+.platforms__row {
+  display: grid;
+  grid-template-columns: 20px minmax(96px, 160px) minmax(0, 1fr) 64px 44px;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0 -10px;
+  padding: 11px 10px;
+  border-radius: var(--c-radius);
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.platforms__row:hover,
+.platforms__row:focus-visible {
+  background: var(--c-surface-2);
+}
+
+.platforms__icon {
+  align-self: center;
+  color: var(--c-text);
+}
+
+.platforms__row--lead .platforms__icon {
+  color: var(--c-accent);
+}
+
+.platforms__name {
+  font-size: var(--c-size-base);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platforms__track {
+  align-self: center;
+  display: block;
+  height: 10px;
+}
+
+.platforms__track i {
+  display: block;
+  height: 100%;
+  border-radius: 0 var(--c-radius-xs) var(--c-radius-xs) 0;
+  background: var(--c-text);
+  opacity: 0.28;
+  transition: opacity var(--c-dur);
+}
+
+.platforms__row:hover .platforms__track i,
+.platforms__row:focus-visible .platforms__track i {
+  opacity: 0.45;
+}
+
+.platforms__row--lead .platforms__track i,
+.platforms__row--lead:hover .platforms__track i {
+  background: var(--c-accent);
+  opacity: 1;
+}
+
+.platforms__count,
+.platforms__share {
+  font-family: var(--c-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.platforms__count {
+  font-size: var(--c-size-base);
+}
+
+.platforms__share {
+  font-size: var(--c-size-sm);
+  color: var(--c-faint);
+}
+
+@media (max-width: 899px) {
+  .card.platforms {
+    padding: 16px var(--console-inset) 8px;
+  }
+
+  .platforms__headline {
+    font-size: var(--c-size-2xl);
+  }
+
+  .platforms__headline strong {
+    font-size: 34px;
+  }
+
+  .platforms__and {
+    display: block;
+    margin-top: 4px;
+    font-size: var(--c-size-lg);
+  }
+
+  .platforms__row {
+    grid-template-columns: 18px minmax(64px, 92px) minmax(0, 1fr) 44px 34px;
+    gap: 4px 10px;
+    margin: 0 -8px;
+    padding: 11px 8px;
+  }
+
+  .platforms__track {
+    height: 8px;
+  }
+}
+
+.console .insp__top:empty {
+  display: none;
+}
+
+/* The counts above a tab (InspirationsSection.tsx): the console's five blocks, and on a phone one line of the same
+   counts in their place, so the collection starts in the first screen. */
+.insp__counts {
+  display: none;
+  margin: 0;
+  color: var(--c-muted);
+}
+
+/* The Inspirations page (InspirationsView.tsx): cards in a grid that narrows to one column on a phone, an
+   item at the right in the drawer (from the bottom on a phone), the tag manager and the changes as plain lists. His
+   tags are solid chips in the accent, the AI's dashed violet ones, so the two kinds never read as one. Plain on
+   purpose: the viewer's redesign is worked out apart. */
+
+.insp {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+  font-size: var(--c-size-base);
+  line-height: 1.45;
+}
+
+.insp__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.insp__meta,
+.insp__hint,
+.insp__small {
+  margin: 0;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.insp__small {
+  font-size: var(--c-size-sm);
+}
+
+.insp__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+.insp__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: var(--c-radius);
+  background: var(--c-accent-soft);
+}
+
+.insp__dismiss {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+/* A button, and each of Which tags' two (the seam's segmented control under the page's name, `insp-kinds`). */
+.insp__button,
+[data-part="insp-kinds"] > [data-part="segment"] {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+
+[data-part="insp-kinds"] > [data-part="segment"]:hover {
+  border-color: var(--c-accent-line);
+  color: var(--c-accent);
+}
+
+@media (hover: hover) {
+  .insp__button:hover:not(:disabled, [aria-disabled="true"]) {
+    border-color: var(--c-accent-line);
+    color: var(--c-accent);
+  }
+}
+
+/* Cannot act now: disabled, or still a stop that a press does nothing on (a pager's end, a save under way). */
+.insp__button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.insp__button--go {
+  border-color: var(--c-accent-line);
+  color: var(--c-accent);
+}
+
+.insp__link {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-accent);
+  font-size: var(--c-size-sm);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Deleting is not something on or good, which is what the accent says: quiet until the pointer is on it, then the
+   colour of what cannot be taken back. */
+.insp__link--delete {
+  color: var(--c-muted);
+}
+
+.insp__link--delete:hover {
+  color: var(--c-out);
+}
+
+.insp__pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 6px;
+}
+
+.insp__pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.insp__page {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--c-radius);
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .insp__page:hover {
+    border-color: var(--c-line-2);
+    color: var(--c-text);
+  }
+}
+
+.insp__page[aria-current="page"] {
+  border-color: var(--c-accent-line);
+  background-color: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-weight: 600;
+}
+
+.insp__gap {
+  color: var(--c-muted);
+}
+
+.insp__search,
+.insp__input,
+.insp__textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  outline: none;
+}
+
+.insp__search {
+  width: min(480px, 100%);
+  height: 36px;
+}
+
+.insp__input {
+  flex: 1;
+  height: 30px;
+}
+
+.insp__input--wide {
+  width: 100%;
+  flex: none;
+}
+
+.insp__textarea {
+  width: 100%;
+  padding: 8px 10px;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+}
+
+.insp__search:focus,
+.insp__input:focus,
+.insp__textarea:focus {
+  border-color: var(--c-accent);
+}
+
+.insp__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.insp__picker {
+  display: grid;
+  gap: 10px;
+}
+
+[data-part="insp-kinds"] {
+  display: flex;
+  gap: 6px;
+}
+
+[data-part="insp-kinds"] > [data-part="segment"][data-checked] {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+/* Chips in a row; By tag's tags to narrow by are the seam's toolbar under the page's name, `insp-tags`. */
+.insp__chips,
+[data-part="insp-tags"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/* A tag: his, solid in the accent; the AI's, dashed in the console's violet. */
+.insp__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: var(--c-radius-pill);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  white-space: nowrap;
+}
+
+.insp__tag--ai {
+  border: 1px dashed var(--c-treated);
+  background: var(--c-treated-soft);
+  color: var(--c-treated);
+}
+
+button.insp__tag {
+  cursor: pointer;
+}
+
+button.insp__tag[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+
+button.insp__tag--ai[aria-pressed="true"] {
+  border-color: var(--c-treated);
+  background: var(--c-treated-soft);
+}
+
+/* Recent's "<platform> only ✕": a filter on, drawn as a tag picked is. */
+button.insp__only {
+  border-color: var(--c-accent);
+}
+
+.insp__tag button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .insp__tag button:hover {
+    color: var(--c-out);
+  }
+}
+
+/* A tag offered, not yet his: dotted, its name fainter (and filled as his are, as it has been since the console
+   re-coloured the tags). */
+.insp__tag--offer {
+  border-style: dotted;
+  color: var(--c-muted);
+}
+
+.insp__count {
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.insp__waiting {
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  font-style: italic;
+}
+
+/* The items' cards, the console's gap apart, as every page's cards are. */
+.insp__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--console-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An item's card is the console's card (its line and corners; the core's blocks.css), flush, its picture running to
+   its edges. */
+.insp__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.insp__card:hover,
+.insp__card:has(.insp__card-open:focus-visible) {
+  border-color: var(--c-accent-line);
+}
+
+.insp__card:has(.insp__card-open:focus-visible) {
+  background-color: var(--c-accent-soft);
+}
+
+/* The card's button: the item's name alone (InspirationsView.tsx's Card), its pressable box stretched over the whole
+   card, so a press anywhere on the card opens the item as it did when the button held the card. */
+.insp__card-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insp__card-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.insp__card-open:focus-visible {
+  outline: none;
+}
+
+/* Over the button's stretched box, so a press on the link opens the link. Its box is 28px tall, the least a finger is
+   given (the skin's --c-touch-small; a source's link is a rare action): 2px of room over its line that its margin
+   takes back, so its words stand where they did. It clips its words, so it holds no unseen area beyond its box. */
+.insp__card-link {
+  position: relative;
+  overflow: hidden;
+  margin-top: -2px;
+  padding: 2px 12px 10px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insp__card-link:hover {
+  color: var(--c-accent);
+  text-decoration: underline;
+}
+
+.insp__picture,
+.insp__hero {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  background: var(--c-surface-2);
+}
+
+.insp__picture {
+  aspect-ratio: 16 / 10;
+}
+
+.insp__hero {
+  max-height: 320px;
+  margin-top: 10px;
+  border-radius: var(--c-radius);
+  object-fit: contain;
+}
+
+.insp__picture--none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.insp__hero.insp__picture--none {
+  height: 90px;
+}
+
+/* Its height its words', the room left in the card below it (the link at the card's foot). */
+.insp__card-body {
+  display: grid;
+  gap: 6px;
+  margin-bottom: auto;
+  padding: 10px 12px 12px;
+}
+
+.insp__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.insp__source {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.insp__caption {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--c-text);
+  font-style: italic;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* The item, in the drawer (the seam's sheet, its part `drawer`), a little wider than a row's. */
+.insp [data-part="drawer"] {
+  width: min(440px, 100vw);
+}
+
+.insp__detail {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.insp__title {
+  margin: 4px 0 0;
+  font-size: var(--c-size-xl);
+  line-height: 1.3;
+}
+
+.insp__open {
+  color: var(--c-accent);
+  text-decoration: none;
+}
+
+.insp__open:hover {
+  text-decoration: underline;
+}
+
+.insp__url {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* An Instagram post: its kept picture, and the live embed in its place once clicked. */
+.insp__play {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.insp__play-label {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--c-surface) 82%, transparent);
+  color: var(--c-accent);
+  font-size: var(--c-size-sm);
+}
+
+.insp__play:focus-visible .insp__play-label {
+  background: color-mix(in srgb, var(--c-surface) 95%, transparent);
+}
+
+@media (hover: hover) {
+  .insp__play:hover .insp__play-label {
+    background: color-mix(in srgb, var(--c-surface) 95%, transparent);
+  }
+}
+
+.insp__play .insp__hero.insp__picture--none {
+  height: 160px;
+}
+
+.insp__embed {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border: none;
+  border-radius: var(--c-radius);
+  background: #fff;
+}
+
+.insp__description {
+  margin: 0;
+  color: var(--c-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.insp__section {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-surface-2);
+}
+
+/* A section's heading is the console's label (`c-label`). */
+.insp__section h4,
+.insp__subhead {
+  margin: 0;
+}
+
+.insp__saves,
+.insp__lines,
+.insp__changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insp__saves li {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.insp__said {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+/* The changes, each the console's card, the console's gap apart. */
+.insp__changes {
+  display: grid;
+  gap: var(--console-gap);
+}
+
+.insp__lines {
+  margin-top: 6px;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.insp__lines li {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the box. */
+  .insp__search,
+  .insp__input,
+  .insp__textarea {
+    font-size: var(--c-size-xl);
+  }
+}
+
+@media (max-width: 600px) {
+  .insp__kpis {
+    display: none;
+  }
+
+  .insp__counts {
+    display: block;
+  }
+
+  .insp__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .insp [data-part="drawer"] {
+    top: auto;
+    width: 100vw;
+    height: 88vh;
+    border-top: 1px solid var(--c-line-2);
+    border-left: none;
+    border-radius: var(--c-radius-xl) var(--c-radius-xl) 0 0;
+  }
+
+  /* A card with no picture says where it is from in a short band, not a whole picture's height. */
+  .insp__picture.insp__picture--none {
+    aspect-ratio: auto;
+    height: 44px;
+  }
+}
+
+/* The mark before a card's AI tags, so they read as the AI's even in a glance. */
+.insp__ai-mark {
+  color: var(--c-treated);
+  font-size: var(--c-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+/* A card whose words asked for a probe: that it was asked, or has its result. */
+.insp__probe-mark {
+  margin-left: 8px;
+  color: var(--c-teal);
+  font-size: var(--c-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+/* What an agent saw of an item (the MCP door's inspirations_fetch and inspirations_describe): its pictures or frames in a
+  row that scrolls sideways, and its description. */
+.insp__seen {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 8px;
+}
+
+.insp__seen-open {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-xs);
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.insp__seen-open:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* The thumbnail's picture alone: the dialog it opens is drawn inside .insp__seen too, in the top layer. */
+.insp__seen-open img {
+  display: block;
+  height: 96px;
+  width: auto;
+  border-radius: var(--c-radius-xs);
+}
+
+/* What an agent saw at full size over the page (SeenPictures; the seam's dialog, its panel the part `insp-seen`): the
+   width it can take, the picture whole under its ✕. */
+[data-part="insp-seen"] {
+  max-width: none;
+}
+
+.insp-seen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--c-page);
+}
+
+.insp-seen__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.insp-seen__img {
+  position: absolute;
+  inset: 52px 12px 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 64px);
+  object-fit: contain;
+}
+
+.insp__sound {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
+.insp__sound p {
+  margin: 0 0 2px;
+}
+
+.insp__sound-name {
+  font-weight: 600;
+}
+
+.insp__sound-mark {
+  opacity: 0.6;
+}
+
+.insp__agent-note {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}

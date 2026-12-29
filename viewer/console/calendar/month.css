@@ -1,0 +1,296 @@
+/* The Calendar's month (CalendarView.tsx's month grid), in the console's tokens: its weeks and their selectors, its days at
+   a glance (a tint for their messages, a line of counts, on a phone a dot of each kind's colour). The rest of the
+   Calendar's sheet is calendar.css; the week's is week.css, the year's year.css. */
+
+/* The month: the weekdays' names, then a week a row, its number at the left (opening the week) and seven cells, filling
+   the height (scrolling when it cannot). */
+.cal-month-box {
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.cal-month {
+  --cal-mrow: 92px;
+  --cal-wk: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.cal-month__heads,
+.cal-month__week {
+  display: grid;
+  grid-template-columns: var(--cal-wk) repeat(7, minmax(0, 1fr));
+}
+
+.cal-month__head--wk {
+  text-align: center;
+  padding-left: 0;
+  padding-right: 0;
+  border-right: 1px solid var(--c-line);
+}
+
+/* A week's selector: its number at the row's left, an arrow under it on hovering, the row outlined so the week it opens shows. */
+.cal-mweek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding-top: 9px;
+  border-right: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-faint);
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--c-dur-fast) var(--c-ease), color var(--c-dur-fast) var(--c-ease);
+}
+
+.cal .cal-mweek .icon {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transition: opacity var(--c-dur-fast) var(--c-ease);
+}
+
+.cal-month__week.is-now .cal-mweek {
+  color: var(--c-text);
+}
+
+.cal-mweek:hover,
+.cal-mweek:focus-visible {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+
+.cal .cal-mweek:hover .icon,
+.cal .cal-mweek:focus-visible .icon {
+  opacity: 1;
+}
+
+.cal-mweek:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Over its own tint, so a day's messages still show. */
+.cal-month__week:has(.cal-mweek:hover) .cal-mday {
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-accent) 6%, transparent);
+}
+
+.cal-month__heads {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.cal-month__head {
+  padding: 9px 10px 8px;
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}
+
+.cal-month__week + .cal-month__week {
+  border-top: 1px solid var(--c-line);
+}
+
+.cal-mday {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  padding: 7px 8px 8px;
+  overflow: hidden;
+  border-right: 1px solid var(--c-line);
+  transition: background-color var(--c-dur-fast) var(--c-ease);
+  container-type: inline-size;
+}
+
+.cal-mday:last-child {
+  border-right: 0;
+}
+
+/* A day's messages tint it (a day of the month alone): a quarter of the month's busiest a step, in the calendars' one
+   hue for how much (calendar.tokens.css). */
+.cal-mday[data-shade="1"] { background: var(--cal-wash-1); }
+.cal-mday[data-shade="2"] { background: var(--cal-wash-2); }
+.cal-mday[data-shade="3"] { background: var(--cal-wash-3); }
+.cal-mday[data-shade="4"] { background: var(--cal-wash-4); }
+
+.cal-mday:hover {
+  box-shadow: inset 0 0 0 1px var(--c-line-2);
+}
+
+.cal-mday:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A day outside the month dims its number; its counts stay quieter but readable (at 0.4 the muted grey all but vanished
+   on a white cell). */
+.cal-mday.is-out .cal-mday__head,
+.cal-mday.is-out .cal-mday__dots {
+  opacity: 0.4;
+}
+
+.cal-mday.is-out .cal-mday__chips {
+  opacity: 0.8;
+}
+
+.cal-mday__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cal-mday__num {
+  position: relative;
+  font-size: var(--c-size-lg);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-mday.is-today .cal-mday__num {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.cal-mday.is-today .cal-mday__num::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--c-text);
+  border-radius: var(--c-radius-2xs);
+}
+
+.cal-mday.is-picked .cal-mday__num {
+  color: var(--c-accent);
+}
+
+/* A day's counts, one line along its foot, a kind on a count (wrapping onto a second line only when a narrow cell
+   leaves them no room). */
+.cal-mday__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  margin-top: auto;
+}
+
+.cal-mchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal .cal-mchip .icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+/* A narrow cell (a small window's) draws its counts tighter, so four still fit one line. */
+@container (max-width: 140px) {
+  .cal-mday__chips {
+    gap: 3px 4px;
+  }
+
+  .cal-mchip {
+    gap: 1px;
+    font-size: var(--c-size-xs);
+    letter-spacing: -0.02em;
+  }
+
+  .cal .cal-mchip .icon {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+.cal-mday__dots {
+  display: none;
+}
+
+/* A kind's dot, its colour its owner's (its module's sheet's .cal-mdot--<kind>). */
+.cal-mdot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--c-radius-round);
+  background: var(--c-muted);
+}
+
+@media (max-width: 899px) {
+  .cal-month-box {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  /* A week's number opens its week, a second way to what its seven days beside it open: as wide as the least a
+     finger is given (the skin's --c-touch-small), which its place at the screen's edge cannot give it unseen. */
+  .cal-month {
+    --cal-mrow: 58px;
+    --cal-wk: var(--c-touch-small);
+  }
+
+  /* It stands at the screen's edge: its area (../../ui/touch.css) goes no further that way. */
+  .cal-mweek {
+    --touch-inline-start: 0px;
+  }
+
+  .cal-mweek {
+    padding-top: 7px;
+    font-size: var(--c-size-2xs);
+  }
+
+  .cal .cal-mweek .icon {
+    display: none;
+  }
+
+  .cal-month__head {
+    padding: 8px 0 7px;
+    text-align: center;
+    letter-spacing: 0.06em;
+  }
+
+  .cal-mday {
+    align-items: center;
+    padding: 6px 2px;
+    gap: 5px;
+  }
+
+  .cal-mday__head {
+    justify-content: center;
+  }
+
+  .cal-mday__chips {
+    display: none;
+  }
+
+  .cal-mday__dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
+}

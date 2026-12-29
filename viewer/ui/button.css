@@ -1,0 +1,22 @@
+/* The seam's button (button.tsx): its press alone. Its look is the page's (its class, its sheet); the seam only makes it
+   answer a press, over the skin's everyday feel tokens (docs/skins.md, "Feel"): it sinks a little at once and eases
+   back, and nothing goes past its place. The rules weigh nothing (:where), so a page's own sheet wins wherever it says
+   otherwise: a page whose button has transitions of its own lists the press's `scale` among them (and its
+   `transition-duration` going down, under `:active`).
+
+   A button answers by `scale`, never `transform`, so a page's own transform (a chevron turned, a button moved) is kept. */
+
+:where([data-part][data-slot="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-part][data-slot="button"]) {
+    transition: scale var(--c-dur-release) var(--c-ease-release);
+  }
+
+  :where([data-part][data-slot="button"]:not([data-disabled], [data-pending])):active {
+    scale: var(--c-press-scale);
+    transition-duration: var(--c-dur-press);
+  }
+}

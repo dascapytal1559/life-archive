@@ -1,0 +1,116 @@
+/* The console's frame (docs/skins.md's "The console's frame"): where a page's content sits on the surface beside the
+   rail, the same on every page and every tab, the tabs' place over it, and the twelve columns a page lays its boxes
+   on. Layout, not the skin's: this sheet holds lengths alone. The shell around it (the rail, the tabs' look) is
+   console.css's, the blocks a page draws with are blocks.css's, and a phone's shell is phone.css's. */
+
+.console {
+  /* The widest a page's column of content runs. A laptop's window is filled; a wider one keeps the column this wide in
+     its middle, the room left over shared by its two sides, so a table's columns and a row of figures never drift
+     hundreds of pixels apart on a wide screen (the captain, 9 December 2026: "a max width container can help
+     readability on an ultra wide screen", and of the page filling a laptop then stopping at 1,440 and centring,
+     "yeah ok"). */
+  --console-column: 1440px;
+  /* The column with its two gutters: the box a page's content is placed by, and a page that fills its area's. */
+  --console-frame: calc(var(--console-column) + 2 * var(--console-gutter));
+  /* The room beside the column on a box as wide as the surface: the gutter, and on a window wider than the frame half
+     of what the column leaves. A share of the width of whatever holds the box that reads it, so it is for a box that
+     spans the surface alone (the tabs' row, a list that scrolls by itself); any other box takes the column
+     (.console__column). */
+  --console-side: max(var(--console-gutter), calc((100% - var(--console-column)) / 2));
+  /* The grid every page's columns are: twelve, a --console-gap apart. */
+  --console-columns: repeat(12, minmax(0, 1fr));
+  /* The longest a line of running text runs: about 72 characters of whatever takes it. Sixty of its `ch`, which is
+     the width of its zero, wider than its letters are on average. */
+  --console-measure: 60ch;
+  /* The room from the tabs' line (the top of the surface, on a page with one tab) to a page's first line: the same on
+     every tab, a view that fills its area (the calendar's bar, an open table's head) taking it itself, so nothing
+     moves when a tab is switched. */
+  --console-top: 28px;
+}
+
+/* The surface: a page's content in the column, the gutter at both its sides and its first box --console-top under the
+   tabs' line. */
+.console__content {
+  width: 100%;
+  max-width: var(--console-frame);
+  margin-inline: auto;
+  padding: var(--console-top) calc(var(--console-gutter) + env(safe-area-inset-right)) 80px var(--console-gutter);
+}
+
+/* A view that fills its area (registry.ts's `fill`) has the whole of it, with no padding and no scroll of the
+   surface's: a map, a canvas, a page with panes of its own, an embedded page. */
+.console__content--fill {
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.console__view {
+  display: grid;
+  gap: var(--console-gap);
+}
+
+.console__view--fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* A page that fills its area and is a page to read all the same (the calendar, an open table) takes the column
+   itself, on its own root, and lays its side room inside it with the gutter: its edges are then every other tab's, so
+   nothing moves from one tab to the next. One whose root scrolls by itself (the list of tables) keeps the whole
+   width, its scroll bar at the window's edge, and takes --console-side for its side room. */
+.console__column {
+  width: 100%;
+  max-width: var(--console-frame);
+  margin-inline: auto;
+}
+
+/* The tabs' row starts on the column's left edge at every width, so a page's tabs and its content share one line; the
+   row's inset scrolls with it, so a tab goes all the way to the surface's edge before it fades. */
+.console__tabs [data-part="strip-view"] {
+  padding: 0 calc(var(--console-gutter) + env(safe-area-inset-right)) 0 var(--console-side);
+}
+
+/* The grid: a row of boxes on the twelve columns, a gap apart, each the whole row unless it says how many columns it
+   spans (8 and 4 for a main column and a side one, 6 and 6 for halves, 4, 4 and 4 for thirds), so every page's columns
+   split at the same places and a row's boxes end level. A page whose layout needs rows and places of its own takes the
+   same columns in its own sheet (`grid-template-columns: var(--console-columns)`, `gap: var(--console-gap)`). On a
+   phone every box is the whole row. */
+.c-grid {
+  display: grid;
+  grid-template-columns: var(--console-columns);
+  gap: var(--console-gap);
+}
+
+.c-grid > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .c-grid > .c-span-3 { grid-column: span 3; }
+  .c-grid > .c-span-4 { grid-column: span 4; }
+  .c-grid > .c-span-6 { grid-column: span 6; }
+  .c-grid > .c-span-8 { grid-column: span 8; }
+  .c-grid > .c-span-9 { grid-column: span 9; }
+}
+
+@media (max-width: 899px) {
+  .console {
+    --console-top: 20px;
+  }
+
+  .console__content {
+    padding: var(--console-top) var(--console-gutter) 40px;
+  }
+
+  .console__content--fill {
+    padding: 0;
+  }
+}

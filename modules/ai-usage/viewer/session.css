@@ -1,0 +1,111 @@
+/* A session behind an LLM row (Session.tsx), in the core's frame (sdk/viewer.ts's ContentDialog, its look viewer.css's
+   conversation parts): his prompts as his bubbles at the right in the accent's tint, the model's replies as plain text
+   at the left, each run of tool calls folded. These rules were the core's (viewer.css) until the module took the
+   drawing; this sheet loads with the module's page half, before the console's, and every rule holds by its own classes
+   (turn, none of them the core's), never by coming later. The pictures' count was the chat's chip (msg__chip) and is
+   the session's own now, drawn the same. */
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 10px 0;
+}
+
+.turn--prompt {
+  align-items: flex-end;
+}
+
+.turn--focus .turn__body {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+}
+
+.turn__who {
+  margin: 0 4px 4px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.turn__body {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.turn--prompt .turn__body {
+  max-width: min(85%, 600px);
+  padding: 8px 12px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-accent-soft);
+}
+
+.turn__text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.turn__text:last-child {
+  margin-bottom: 0;
+}
+
+.turn__code {
+  max-width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  font: var(--c-size-sm)/1.45 var(--c-mono);
+  white-space: pre;
+}
+
+.turn__tools {
+  margin: 0 0 8px;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.turn__tools summary {
+  cursor: pointer;
+}
+
+.turn__tools ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+
+.turn__tools li {
+  margin: 3px 0;
+}
+
+.turn__tools code {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 9em;
+  overflow: auto;
+  vertical-align: top;
+  color: var(--c-text);
+  font: var(--c-size-sm)/1.45 var(--c-mono);
+  white-space: pre-wrap;
+}
+
+/* The pictures a prompt held, by count: a chip, as a chat's attachment is named. */
+.turn__chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-pill);
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+/* A phone: his prompts wider. */
+@media (max-width: 560px) {
+  .turn--prompt .turn__body {
+    max-width: 92%;
+  }
+}

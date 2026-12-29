@@ -1,0 +1,59 @@
+/* The seam's disclosure (disclosure.tsx), by its parts' own names: the whole (`disclosure`), its toggle
+   (`disclosure-toggle`) with its mark (`disclosure-mark`), and what it opens (`disclosure-panel`), each `data-open`
+   while it is open. The toggle is as quiet as a line's small print, words in the muted colour after a small chevron that
+   turns down as it opens; the panel takes its room under it, plain, its look the page's. Over the skin's tokens
+   (docs/skins.md); the focus ring is the console's (`.console :focus-visible`). */
+
+/* The toggle: a button drawn as its words, the browser's own look taken off. Words longer than their line (a phone's)
+   wrap under themselves, from the line's start, the mark staying beside the first line. */
+[data-part="disclosure-toggle"] {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-xs);
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: var(--c-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  [data-part="disclosure-toggle"]:hover {
+    color: var(--c-text);
+  }
+}
+
+/* The mark: a chevron drawn by two edges of a small box, pointing at the words, and down once open. */
+[data-part="disclosure-mark"] {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  /* At the middle of the words' first line, a pixel up for the chevron's point. */
+  margin: calc((1lh - 5px) / 2 - 1px) 1px 0 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+}
+
+[data-part="disclosure-toggle"][data-open] > [data-part="disclosure-mark"] {
+  margin-top: calc((1lh - 5px) / 2 - 2px);
+  rotate: 45deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-part="disclosure-mark"] {
+    transition: rotate var(--c-dur) var(--c-ease);
+  }
+}
+
+/* What it opens: under the toggle, a little apart. */
+[data-part="disclosure-panel"] {
+  margin-top: 6px;
+}

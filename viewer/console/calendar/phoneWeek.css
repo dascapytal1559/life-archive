@@ -1,0 +1,165 @@
+/* The phone's week (PhoneWeek.tsx), in the console's tokens: the week's seven days a box each in a row, then the day
+   picked under them, scrolling on its own: its summaries, its events (a day's column at a phone's width is week.css's)
+   and what the modules draw beside the day; and the panel a kind brings beside the day, opened from its chip among the
+   kinds' (Kinds.tsx's PanelChip, at the end). Only a phone draws it, so nothing here waits on the phone's break.
+   Nothing in it is wider than the screen: a long event wraps (week.css), never the day. */
+
+/* On the surface, as the week's and the day's boxes are: what its rows and its icons' rings are drawn on. */
+.cal-pweek {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-surface);
+}
+
+/* The seven boxes: the seam's segmented control under the calendar's own name (so none of its sheet's look), seven
+   equal columns from the page's gutter to its gutter, the day picked raised as a chosen segment is. */
+[data-part="cal-pweek-days"] {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px var(--console-gutter) 7px;
+  border-bottom: 1px solid var(--c-line);
+  /* Each box's touch area (../../ui/touch.css) stops at its edges: half the gap is its own. */
+  --touch-inline: 1px;
+}
+
+/* A box: the weekday's short name over its date, and its dots under them (the month's cell on a phone). */
+[data-part="cal-pweek-days"] > [data-part="segment"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--c-radius-lg);
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--c-dur-fast) var(--c-ease), border-color var(--c-dur-fast) var(--c-ease);
+}
+
+[data-part="cal-pweek-days"] > [data-part="segment"][data-checked] {
+  background: var(--c-accent-soft);
+  border-color: color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+[data-part="cal-pweek-days"] > [data-part="segment"]:focus-visible {
+  outline-offset: -2px;
+}
+
+.cal-pweek__name {
+  font-size: var(--c-size-2xs);
+  color: var(--c-faint);
+}
+
+.cal-pweek__num {
+  position: relative;
+  font-size: var(--c-size-lg);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Today underlined, as the week's heads and the month's cells have it. */
+.cal-pweek__num.is-today {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.cal-pweek__num.is-today::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--c-text);
+  border-radius: var(--c-radius-2xs);
+}
+
+/* The day picked in the accent, as the month's. */
+[data-checked] :is(.cal-pweek__name, .cal-pweek__num) {
+  color: var(--c-accent);
+}
+
+/* A dot of each kind of card the day has, its colour its kind's (month.css's .cal-mdot), wrapping; room for one row
+   kept on a day with none, so the boxes stand level. */
+.cal-pweek__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  min-height: 5px;
+  max-width: 100%;
+  margin-top: 3px;
+}
+
+/* The day picked, under the boxes: it scrolls, the boxes stay. */
+.cal-pweek__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* A kind's summary of the day (the week's row: whom he messaged, the agents) is a line of its own over the events, as
+   tall as what it holds, and none on a day it has nothing to say; a kind may name it before what it holds (its
+   ::before: "Messaged"). */
+.cal-pweek .cal-wrow {
+  position: static;
+  height: auto;
+  padding: 6px var(--console-gutter) 0;
+  border: 0;
+}
+
+.cal-pweek .cal-wrow:empty {
+  display: none;
+}
+
+/* A summary is as wide as its words, its icon on the day's timeline's line: the events' icons start at the console's
+   gutter (week.css), so its box, drawn only when it is pointed at, starts its own edge and inset before the gutter. On
+   a touch screen its area (../../ui/touch.css) goes up into its row's own room and no further down than its own foot,
+   where the next row begins. */
+.cal-pweek .cal-wsum {
+  width: auto;
+  margin-left: calc(-1px - var(--cal-row-inset));
+  --touch-block-start: 6px;
+  --touch-block-end: 0px;
+}
+
+/* Nothing is sticky over the day: what the keyboard reaches is scrolled just clear of the boxes. */
+.cal-pweek :is(.cal-wev, .cal-face, .cal-wsum) {
+  scroll-margin-top: 6px;
+  scroll-margin-left: 0;
+}
+
+/* What the modules draw beside the day (alongside.tsx: the photos attached to it); nothing drawn, no box. */
+.cal-pweek__alongside {
+  padding: 0 var(--console-gutter) 16px;
+  border-top: 1px solid var(--c-line);
+}
+
+.cal-pweek__alongside:empty {
+  display: none;
+}
+
+/* The panel a kind brings beside the day, opened from its chip (the seam's popover, against the chips' row): as wide as
+   the row but for the gutters, as tall as what it holds up to the screen's foot, scrolling inside itself. What is in it
+   is the kind's to draw (friend map's dayPeople.css, by the box's `cal-dayv__side--<kind>`). */
+.cal-panel-pop {
+  width: calc(var(--anchor-width) - 2 * var(--console-gutter));
+  max-height: calc(var(--available-height) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 12px;
+  border-color: var(--c-line);
+  border-radius: var(--c-radius-xl);
+}

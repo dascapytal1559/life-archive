@@ -1,0 +1,25 @@
+{
+  "name": "life-archive-entry-photos",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's attached photos: photos the owner's agents attach to a day of the journal or to any entry of the calendar (a run, a meal logged, a hangout), each kept whole at its full quality, shown under the day and in the entry's drawer. Agents attach them and read their facts, and never see a picture back.",
+  "dependencies": {
+    "sharp": "^0.35.5"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.48.0",
+    "mark": "unfinished",
+    "name": "Attached photos",
+    "tracks": "Photos attached to their days and to anything on their calendar (a meal on the journal's day, a run, a hangout), each the original file at full quality, sent through their agents.",
+    "suggestWhen": [
+      "attach photos to a day or a journal entry",
+      "keep the photos of a run, a meal or a day out with what they logged"
+    ],
+    "needs": [
+      "an agent with a key that may write to it (write:entry-photos)"
+    ],
+    "pages": []
+  }
+}

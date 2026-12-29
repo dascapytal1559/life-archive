@@ -1,0 +1,21 @@
+{
+  "name": "life-archive-media",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's media module: the films the owner watched and the books he read or listened to, each looked up (poster, cover, ids, an audiobook's narrator and length), with the Letterboxd diary and Audible's export as copies beside his own entries; its own database, its connectors, its Films and Books tables on the Events page.",
+  "lifeArchive": {
+    "sdk": ">=5.47.0",
+    "mark": "unfinished",
+    "name": "Media",
+    "tracks": "Films they watched and books they read or listened to, each looked up with its poster or cover, with a Letterboxd diary and Audible's listening as copies.",
+    "suggestWhen": [
+      "log the films they watch",
+      "keep track of the books they read or listen to",
+      "bring in their Letterboxd diary or Audible history"
+    ],
+    "needs": [],
+    "pages": []
+  }
+}

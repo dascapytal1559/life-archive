@@ -1,0 +1,5 @@
+{
+  "llmSessions": { "projects": ["/home/sample/Projects/firstmate"] },
+  "ownConversations": { "assistant": ["/home/sample/Projects/assistant"] },
+  "infinitaryWork": { "folders": { "Tooling": ["/home/sample/Projects/conductor"] }, "firstMate": "Coordination" }
+}

@@ -1,0 +1,100 @@
+/* The seam's finder (find.tsx), by its parts' own names: the box, and the list it opens in the browser's top layer,
+   still inside the page's elements, so the skin's tokens reach it (docs/skins.md), holding the options and the notes
+   after them. States are the library's attributes (data-open on the box, data-highlighted on an option, data-modality
+   on the list, data-starting-style and data-ending-style). A finder under a part name of the page's is styled by the
+   page. */
+
+[data-part="find-input"] {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+[data-part="find-input"]:focus {
+  border-color: var(--c-accent);
+}
+
+/* The list: under the box at the gap find.tsx is given, at least as wide as it, coming and going by the skin's popup
+   tokens. */
+[data-part="find-list"] {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: max(240px, var(--anchor-width, 0px));
+  max-width: min(360px, calc(100vw - 32px));
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="find-list"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The options themselves scroll (the list, which the arrow keys move through), not the popup around them. */
+[data-part="find-options"] {
+  max-height: min(312px, calc(50vh - 8px));
+  overflow: auto;
+}
+
+[data-part="find-option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: var(--c-radius-sm);
+  cursor: pointer;
+}
+
+[data-part="find-option"][data-highlighted] {
+  background: var(--c-surface-2);
+}
+
+/* The option Enter picks, while the keyboard moves the highlight (the focus stays in the box): a ring, drawn inside it.
+   The highlight's tint alone is too faint to tell a state by (WCAG 1.4.11); a pointer's hover keeps the tint alone. */
+[data-part="find-list"][data-modality="keyboard"] [data-part="find-option"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+/* A note says something of the list (none found, more than shown): it is read, not picked. */
+[data-part="find-note"] {
+  padding: 5px 8px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the box. */
+  [data-part="find-input"] {
+    font-size: var(--c-size-xl);
+  }
+
+  [data-part="find-option"] {
+    min-height: 36px;
+  }
+}
+
+/* The notes said to a screen reader (find.tsx), under any finder's part name: a live region on the page from the
+   first, so a note arriving with the list is read out; unseen, the list showing the notes to the eye. */
+[data-part$="-said"][aria-live] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,0 +1,67 @@
+/* The composer under the chat. The draft box's failed state, set later, is in calls.css. */
+
+/* The composer under the chat: the draft box (DraftBox.tsx), which holds its classes */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.composer__label {
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+}
+
+.composer__state {
+  font-weight: normal;
+}
+
+.composer__state--ok {
+  color: var(--c-accent);
+}
+
+.composer__text {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: var(--c-size-base) var(--c-sans);
+}
+
+.composer__text:disabled {
+  background: var(--c-surface-2);
+}
+
+.composer__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.composer__row .button {
+  align-self: auto;
+}
+
+.composer__result {
+  min-width: 0;
+  font-size: var(--c-size-md);
+  color: var(--c-muted);
+  overflow-wrap: anywhere;
+}
+
+.composer__result--sent {
+  color: var(--c-accent);
+}
+
+.composer__result--failed,
+.composer__result--unconfirmed {
+  color: var(--c-out);
+}
+

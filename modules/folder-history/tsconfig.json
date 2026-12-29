@@ -1,0 +1,5 @@
+{
+  "extends": "life-archive/sdk/module.tsconfig.json",
+  "include": ["."],
+  "exclude": ["**/node_modules"]
+}

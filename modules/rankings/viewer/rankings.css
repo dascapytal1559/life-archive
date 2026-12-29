@@ -1,0 +1,344 @@
+/* The Rankings page's own look (RankingsView.tsx, Board.tsx, Editor.tsx): the choice of board, the board as one grid
+   (the tiers' marks in a column at the left, a column for each ranking), each tier's mark a dot matrix of particles lit
+   in the accent at the top and fading tier by tier to the muted text, each item a chip, the items not ranked yet under
+   a label of their own; and the sheet's editor, its choices the seam's own segmented look (viewer/ui/segmented.css).
+   The console's tokens and the module's (rankings.tokens.css) throughout. Every rule holds by its own classes (rk-*,
+   none of them the console's), never by coming later.
+
+   The console's design rules of December 2026, one set of parts for every page: the accent green means "good" and
+   nothing else here (the best tier), so a lit chip, a hover and a choice are drawn in ink; words are in the text face,
+   the number face for none of them (a tier is a letter, a day has words); one label style (the console's
+   `.kpi__label`); running text stops at about 72 characters (the console's measure); 20px between blocks. */
+
+.rk-boards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.rk-button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-family: var(--c-sans);
+  font-size: var(--c-size-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color var(--c-dur-fast) var(--c-ease),
+    color var(--c-dur-fast) var(--c-ease),
+    scale var(--c-dur-press) var(--c-ease);
+}
+
+@media (hover: hover) {
+  .rk-button:hover {
+    border-color: var(--c-muted);
+  }
+}
+
+.rk-button:disabled,
+.rk-button[aria-disabled="true"] {
+  color: var(--c-faint);
+  border-color: var(--c-line);
+  cursor: default;
+}
+
+.rk-empty {
+  max-width: var(--console-measure);
+  margin: 0;
+  color: var(--c-muted);
+}
+
+/* The board: one grid, its rows sharing its columns (the marks' as wide as the widest mark, then a column a ranking). */
+.rk-board {
+  display: grid;
+  grid-template-columns: max-content repeat(var(--rk-rankings), minmax(0, 1fr));
+  column-gap: 20px;
+}
+
+.rk-board__head,
+.rk-tier,
+.rk-board__caption {
+  grid-column: 1 / -1;
+}
+
+.rk-board__head,
+.rk-tier {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.rk-board__head {
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.rk-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.rk-who__name {
+  font-size: var(--c-size-base);
+  font-weight: 600;
+}
+
+.rk-who__day {
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-who__edit {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* A tier: its mark, then each ranking's items in it. The accent green at the best tier (green is "good"), fading to
+   the muted text at the worst (--rk-step, 0 to 1, from Board.tsx). */
+.rk-tier {
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-text);
+}
+
+.rk-tier:last-child {
+  border-bottom: 0;
+}
+
+.rk-tier__mark {
+  display: flex;
+  align-items: center;
+  min-height: var(--rk-mark-height);
+  color: color-mix(in srgb, var(--c-accent) calc(100% - var(--rk-step, 1) * 100%), var(--c-muted));
+}
+
+.rk-mark {
+  display: block;
+  height: var(--rk-mark-height);
+  width: auto;
+  overflow: visible;
+}
+
+.rk-mark--text {
+  height: auto;
+  font-size: var(--c-size-xl);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.rk-dot {
+  fill: currentColor;
+  opacity: var(--rk-dot-faint);
+}
+
+.rk-dot--lit {
+  opacity: 1;
+}
+
+.rk-tier__cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--rk-mark-height);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An item: its name, the two tiers it was torn between, and its few words. Lit in ink in every column while the pointer
+   is on it in one, so where each put it is seen at a glance. */
+.rk-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-pill);
+  background: var(--c-surface-2);
+  font-size: var(--c-size-sm);
+  line-height: 1.25;
+  transition:
+    border-color var(--c-dur-fast) var(--c-ease),
+    background var(--c-dur-fast) var(--c-ease);
+}
+
+.rk-chip[data-lit] {
+  border-color: var(--c-text);
+  background: var(--c-surface);
+}
+
+/* A name breaks only where it must, never shrunk to a letter a line: its torn mark and note go under it instead. */
+.rk-chip__name {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.rk-chip__torn {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--c-radius-xs);
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}
+
+.rk-chip__note {
+  min-width: 0;
+  color: var(--c-faint);
+  font-size: var(--c-size-xs);
+}
+
+/* The items not ranked yet: under the label that says so (the console's one label style), their chips drawn as
+   outlines. */
+.rk-board__caption {
+  padding: 14px 0 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+}
+
+.rk-tier--unranked {
+  border-bottom: 0;
+}
+
+.rk-tier--unranked .rk-chip {
+  border-style: dashed;
+  background: none;
+  color: var(--c-muted);
+}
+
+/* The sheet's editor: an item a row, its name over its tier's choice, what it was torn with and its note under them
+   once it has a tier; the field that adds an item at the foot. */
+[data-part="rk-sheet"] {
+  width: min(440px, 100vw);
+}
+
+/* The sheet's body as the page fills it (sheet.css leaves its padding to the page, as Habits' does): it scrolls inside. */
+.rk-edit {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+}
+
+.rk-edit__lead,
+.rk-edit__problem {
+  max-width: var(--console-measure);
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.rk-edit__problem {
+  color: var(--c-out);
+}
+
+.rk-edit__items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rk-edit__item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.rk-edit__item > [data-part="segmented"] {
+  justify-self: start;
+}
+
+.rk-edit__name {
+  font-size: var(--c-size-md);
+  font-weight: 600;
+}
+
+.rk-edit__item:not([data-ranked]) .rk-edit__name {
+  color: var(--c-muted);
+  font-weight: 400;
+}
+
+.rk-edit__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rk-edit__note,
+.rk-edit__field {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--c-size-sm);
+}
+
+.rk-edit__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+.rk-edit__add .rk-edit__problem {
+  flex-basis: 100%;
+}
+
+/* A phone reads alone: the marks smaller, the columns closer, each ranking's day under its name. */
+@media (max-width: 899px) {
+  .rk-board {
+    column-gap: 12px;
+  }
+
+  .rk-tier__mark,
+  .rk-tier__cell {
+    min-height: var(--rk-mark-height-phone);
+  }
+
+  .rk-mark {
+    height: var(--rk-mark-height-phone);
+  }
+
+  .rk-who {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .rk-chip {
+    padding: 4px 8px;
+    border-radius: var(--c-radius);
+    font-size: var(--c-size-xs);
+  }
+
+  .rk-chip__note {
+    flex-basis: 100%;
+  }
+}

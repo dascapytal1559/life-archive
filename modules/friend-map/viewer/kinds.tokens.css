@@ -1,0 +1,13 @@
+/* Friend map's own palette on the Events calendar (calendar.css), beside the console's tokens
+   (viewer/skin/console.tokens.css): Calls' colour, a sky blue, its own hue, apart from every judgement's (the in-range
+   green, the mildly-out amber), the accent's and every other kind's (the messages' and books' blue, the logbook's teal,
+   sleep's indigo, the AI usage's violet); at least 3:1 on a card in each look. Hangouts take the skin's second series
+   colour, an orange, which needs no value of its own. */
+
+[data-skin="console"] {
+  --fm-kind-call: #0284c7;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --fm-kind-call: #38bdf8;
+}

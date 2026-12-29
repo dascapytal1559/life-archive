@@ -1,0 +1,6 @@
+{
+  "modules/friend-map/cli.test.ts": "The friend map module's command words, each reaching its own file, the command run as a process of its own",
+  "modules/friend-map/jobs": "Friend Map's import jobs (the Mac's exports and imports, the iPhone top-up, the export browser's and the site host's exports), with their rounds' processes",
+  "modules/friend-map/server/cli.test.ts": "Friend Map's commands through the archive's command line, a fresh process for each",
+  "server/manager": "The module manager: listing, checking, switching and making modules, in copies of the core"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "life-archive-sample",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A module of the life archive: made-up entries, each something on a day, on the Events calendar and in a table of its own.",
+  "lifeArchive": {
+    "sdk": ">=5.7.0",
+    "name": "Sample",
+    "tracks": "Made-up entries, each what it was, its day and time, and how many, on the Events calendar.",
+    "pages": []
+  },
+  "scripts": {
+    "demo": "life-archive-module demo --open events/sample"
+  }
+}

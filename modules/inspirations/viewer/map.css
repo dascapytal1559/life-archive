@@ -1,0 +1,713 @@
+/* The Map tab's look (InspirationsMap.tsx), on the console's tokens (--c-*), light and dark alike: a bar (the view, Map or Patches,
+   and in the demo only the set and the made-up mark), the status line, the feeling search, the chips (the feeling words and the
+   clusters), then the map the whole width, edge to edge, a search's hits beside it; an item opens as a card at the right, from the
+   bottom on a phone. Each row of chips is one line that scrolls sideways (the seam's strip), however many clusters there are, so the
+   map keeps its room. On a phone everything stacks, the map goes taller than wide, and Make again is left to the desktop. */
+
+/* The Map tab fills the console's area edge to edge (its view is `fill`, as friend map's): the page scrolls by itself
+   inside it, and the map runs the whole width to the bottom. What stands over the map (the bar, the search, the
+   chips) is where every other tab's content is: the console's gutter in from the sides, the first of it
+   28px under the tabs, and on a window wider than the console's frame no wider than its column, in the middle
+   (viewer/console/frame.css), so nothing moves from one tab to the next. On a desk the map takes the rest of the
+   height, at least 400px (the page scrolls when the window is shorter); on a phone it keeps its height and the page
+   scrolls past it. Its rule names .insp twice to stay over the bridge's `.console .insp` (inspirations.css, loaded
+   after this file). */
+.console .insp.insp--fill {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 28px calc(var(--console-gutter) + env(safe-area-inset-right)) 0 var(--console-gutter);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Each block keeps its own height: none is squeezed to fit the area, which scrolls instead. */
+.insp--fill > * {
+  flex-shrink: 0;
+}
+
+/* The column, for everything but the map. */
+.insp--fill > :not(.imap),
+.insp--fill .imap > :not(.imap__body) {
+  width: 100%;
+  max-width: var(--console-column);
+  margin-inline: auto;
+}
+
+.insp--fill .imap__body {
+  margin: 0 calc(-1 * (var(--console-gutter) + env(safe-area-inset-right))) 0 calc(-1 * var(--console-gutter));
+}
+
+.insp--fill .imap__canvas.card {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+/* A search's hits keep their card beside the map, inset from the screen's edge. */
+.insp--fill .imap__side {
+  padding: 0 calc(var(--console-gutter) + env(safe-area-inset-right)) 12px 0;
+}
+
+@media (min-width: 900px) {
+  .insp--fill .imap {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .insp--fill .imap__body {
+    flex: 1 0 400px;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .insp--fill .imap__canvas {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .insp--fill .imap__stage {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  /* Over the stage rather than in its flow, so the size the scene gives the canvas never feeds back into the stage's. */
+  .insp--fill .imap__plane {
+    position: absolute;
+    inset: 0;
+  }
+
+  .insp--fill .imap__side {
+    max-height: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .console .insp.insp--fill {
+    padding-top: 20px;
+  }
+
+  .insp--fill .imap__side {
+    padding-left: var(--console-gutter);
+  }
+}
+
+.imap {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.imap__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* The view, and the demo's set: each the seam's segmented control under the page's name, `imap-sets`. */
+[data-part="imap-sets"] {
+  display: inline-flex;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  overflow: hidden;
+}
+
+[data-part="imap-sets"] > [data-part="segment"] {
+  font: 500 var(--c-size-md)/1 var(--c-sans);
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+[data-part="imap-sets"] > [data-part="segment"][data-checked] {
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+}
+
+.imap__madeup {
+  font: 500 var(--c-size-xs)/1 var(--c-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 5px 8px;
+  border-radius: var(--c-radius-sm);
+  border: 1px dashed var(--c-line-2);
+  color: var(--c-muted);
+}
+
+.imap__madeup {
+  border: 1px solid var(--c-mild);
+  color: var(--c-mild);
+  background: var(--c-mild-soft);
+  justify-self: start;
+  width: fit-content;
+  margin: 0;
+}
+
+.imap__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.imap__status > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: var(--c-faint);
+}
+
+.imap__warn {
+  color: var(--c-mild);
+}
+
+.imap__again {
+  margin-left: 12px;
+  font-size: var(--c-size-sm);
+}
+
+.imap__search {
+  display: flex;
+  gap: 8px;
+}
+
+/* Find is as tall as the field beside it. */
+.imap__search .insp__button {
+  height: auto;
+  padding: 0 16px;
+}
+
+.imap__search input {
+  flex: 1;
+  min-width: 0;
+  font: 400 var(--c-size-xl)/1.3 var(--c-sans);
+  padding: 10px 12px;
+  border-radius: var(--c-radius);
+  border: 1px solid var(--c-line-2);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+.imap__search input:focus {
+  outline: 2px solid var(--c-accent-line);
+  outline-offset: 0;
+}
+
+/* The chips over the map, two labelled rows: the feeling words (his tags' look) and the clusters (each its
+   colour's dot); the chosen cluster's blurb is the line under them. */
+.imap__chips {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: start;
+}
+
+.imap__chips-label {
+  font: 500 var(--c-size-xs)/22px var(--c-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-faint);
+}
+
+/* A row of chips: the seam's toolbar under the page's name, `imap-row`, one line however long, in the seam's strip
+   (`imap-strip`), which scrolls it sideways and says where more lies. The strip's scroller has room all round, laid
+   over the page's, for a chip's focus ring, which a scroller would clip. */
+[data-part="imap-strip"] {
+  min-width: 0;
+}
+
+[data-part="imap-strip"] > [data-part="strip-view"] {
+  margin: -4px;
+  padding: 4px;
+}
+
+[data-part="imap-row"] {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: max-content;
+}
+
+.console .imap__cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-pill);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 400 var(--c-size-sm)/1 var(--c-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.console .imap__cluster .imap__dot {
+  width: 8px;
+  height: 8px;
+  background: var(--dot);
+}
+
+/* Outlined while the pointer is on it, or on its cluster on the map (the pointer link, mapScene.ts). */
+.console .imap__cluster:hover,
+.console .imap__cluster[data-preview] {
+  border-color: var(--dot);
+}
+
+.console .imap__cluster[aria-pressed="true"] {
+  border-color: var(--dot);
+  background: color-mix(in srgb, var(--dot) 22%, var(--c-surface));
+}
+
+.imap__blurb {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--c-size-sm);
+  line-height: 1.45;
+  color: var(--c-muted);
+}
+
+.imap__blurb strong {
+  color: var(--c-text);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.imap__blurb--hint {
+  color: var(--c-faint);
+}
+
+.imap__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+/* While a search is shown its hits are listed beside the map. */
+.imap__body--side {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+}
+
+.imap__canvas.card {
+  padding: 0;
+  overflow: hidden;
+  min-height: 200px;
+}
+
+/* The map's canvas (mapScene.ts) fills a stage most of the screen tall; it takes every touch itself (pan, pinch). */
+.imap__stage {
+  position: relative;
+  height: clamp(440px, calc(100vh - 240px), 1100px);
+  background:
+    radial-gradient(circle at 1px 1px, var(--c-line) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    var(--c-surface);
+}
+
+.imap__plane {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-family: var(--c-sans);
+  cursor: grab;
+}
+
+.imap__plane:active {
+  cursor: grabbing;
+}
+
+.imap__plane:focus-visible {
+  outline: 2px solid var(--c-accent-line);
+  outline-offset: -2px;
+}
+
+.imap__zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  overflow: hidden;
+  background: var(--c-surface);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+
+.imap__zoom button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: 500 var(--c-size-xl)/1 var(--c-sans);
+  cursor: pointer;
+}
+
+.imap__zoom button + button {
+  border-top: 1px solid var(--c-line);
+}
+
+@media (hover: hover) {
+  .imap__zoom button:hover {
+    background: var(--c-accent-soft);
+  }
+}
+
+.imap__empty {
+  padding: 40px 20px;
+  margin: 0;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.imap__side {
+  min-width: 0;
+  max-height: clamp(440px, calc(100vh - 240px), 1100px);
+  overflow: auto;
+}
+
+.imap__dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--c-radius-round);
+  flex: none;
+  vertical-align: 0;
+}
+
+.imap__count {
+  font: 400 var(--c-size-sm)/1 var(--c-mono);
+  color: var(--c-muted);
+}
+
+.imap__results.card {
+  padding: 10px 10px 4px;
+}
+
+.imap__results-head {
+  margin: 2px 4px 8px;
+  font-size: var(--c-size-md);
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.imap__results-head strong {
+  color: var(--c-text);
+}
+
+.imap__results ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.imap__results button {
+  display: grid;
+  grid-template-columns: 22px 44px minmax(0, 1fr) 54px;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-top: 1px solid var(--c-line);
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.imap__results button[aria-current="true"] {
+  background: var(--c-accent-soft);
+}
+
+.imap__hit-rank {
+  font: 600 var(--c-size-sm)/1 var(--c-mono);
+  color: var(--c-muted);
+  text-align: right;
+  margin-right: 6px;
+}
+
+.imap__thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--c-radius-sm);
+  object-fit: cover;
+  display: block;
+  background: var(--c-surface-2);
+}
+
+.imap__hit-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.imap__hit-name,
+.imap__hit-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imap__hit-name {
+  font-size: var(--c-size-md);
+  font-weight: 600;
+}
+
+.imap__hit-meta,
+.imap__hit-caption {
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.imap__score {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+}
+
+.imap__score span {
+  display: block;
+  height: 4px;
+  border-radius: var(--c-radius-2xs);
+  background: var(--c-accent);
+  justify-self: stretch;
+  max-width: 100%;
+}
+
+.imap__score em {
+  font: 400 var(--c-size-xs)/1 var(--c-mono);
+  font-style: normal;
+  color: var(--c-muted);
+}
+
+/* The item's card: the seam's sheet under the page's name, `imap-card` (InspirationsMap.tsx), a floating card rather
+   than a sheet edge to edge, laid out over the sheet's own rules (which weigh nothing). Its header and body take no box
+   of their own (display: contents), so the ✕ and what the card holds are the card's grid's items, as they were; the
+   sheet's title, "The item", names it unseen. Inside the page's view now, it sets the console's own line height again
+   (the page's is 1.45). */
+[data-part="imap-card"] {
+  position: fixed;
+  inset: 72px 16px 16px auto;
+  width: min(380px, calc(100vw - 32px));
+  max-height: none;
+  overflow: auto;
+  z-index: 40;
+  padding: 16px;
+  border-radius: var(--c-radius-lg);
+  border: 1px solid var(--c-line-2);
+  background: var(--c-surface);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  line-height: 1.5;
+}
+
+/* Taking the focus as it opens (the sheet's), it keeps its corners. */
+[data-part="imap-card"][data-sheet][data-side]:focus:focus-visible {
+  border-radius: var(--c-radius-lg);
+}
+
+[data-part="imap-card"] > [data-part="sheet-header"],
+[data-part="imap-card"] > [data-part="sheet-body"] {
+  display: contents;
+}
+
+[data-part="imap-card"] [data-part="sheet-title"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The card's buttons, as the console's reset of buttons outside its views left them, the card's look over it. */
+[data-part="imap-card"] [data-part="sheet-close"] {
+  justify-self: end;
+  width: auto;
+  height: auto;
+  margin-bottom: -4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: var(--c-size-lg);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-part="imap-card"] [data-part="sheet-close"]:hover {
+  color: var(--c-muted);
+}
+
+.console .imap__action {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: 500 var(--c-size-md)/1 var(--c-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .console .imap__action:hover {
+    border-color: var(--c-accent-line);
+  }
+}
+
+.imap__card-actions a {
+  color: var(--c-accent);
+}
+
+.imap__picture {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: var(--c-radius);
+  display: block;
+  background: var(--c-surface-2);
+}
+
+.imap__swatch.imap__picture {
+  height: 140px;
+}
+
+.imap__card-name {
+  margin: 0;
+  font-size: var(--c-size-xl);
+  line-height: 1.3;
+}
+
+.imap__card-meta,
+.imap__card-cluster {
+  margin: 0;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.imap__card-cluster {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+[data-part="imap-card"] h4 {
+  margin: 8px 0 0;
+  font: 500 var(--c-size-xs)/1 var(--c-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.imap__words,
+.imap__none {
+  margin: 0;
+  font-size: var(--c-size-base);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.imap__none {
+  color: var(--c-faint);
+}
+
+[data-part="imap-card"] details summary {
+  cursor: pointer;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+  margin-top: 6px;
+}
+
+.imap__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 0;
+  font-size: var(--c-size-md);
+}
+
+@media (max-width: 899px) {
+  .imap__body--side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .imap__side {
+    max-height: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .imap__again {
+    display: none;
+  }
+
+  .imap__status {
+    display: grid;
+    gap: 2px;
+  }
+
+  .imap__status > span + span::before {
+    content: none;
+  }
+
+  /* Each row of chips under its label. Edge to edge, the page's inset its scroller's own, so a chip goes all the way
+     to the edge before it fades. */
+  .imap__chips {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  [data-part="imap-strip"] {
+    margin: 0 calc(-1 * var(--console-gutter)) 4px;
+  }
+
+  [data-part="imap-strip"] > [data-part="strip-view"] {
+    margin: -4px 0;
+    padding: 4px var(--console-gutter);
+  }
+
+  .imap__blurb {
+    grid-column: 1;
+  }
+
+  /* Short enough that a finger on the page above or below it still scrolls the page. */
+  .imap__stage {
+    height: 62svh;
+    min-height: 340px;
+  }
+
+  [data-part="imap-card"] {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 78vh;
+    border-radius: var(--c-radius-xl) var(--c-radius-xl) 0 0;
+  }
+
+  [data-part="imap-card"][data-sheet][data-side]:focus:focus-visible {
+    border-radius: var(--c-radius-xl) var(--c-radius-xl) 0 0;
+  }
+}

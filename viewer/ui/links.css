@@ -1,0 +1,129 @@
+/* The seam's links (links.tsx), by their parts' own names: the group (`links`, or the name a page gives it; data-slot
+   marks it whatever its name), each `link`, the `link-slot` a dragged link would land in, the `link-mark` of the
+   current link when the page asks for one, and on an iPhone the `link-haptic` over each link, holding its
+   `link-haptic-switch`. States are attributes:
+   data-current (the page shown, with aria-current), data-sortable, data-orientation, data-grabbed (picked up, by a key
+   or a pointer), data-dragging (a pointer drags it; on the group while one does), data-out (it opens in a new tab),
+   data-sliding (sliding to its place
+   after the order changed) and data-dropping (the one let go, settling from the pointer to its place). The look of a
+   link is the page's; this sheet holds what moves, over the skin's motion tokens (docs/skins.md). */
+
+/* The slot is placed by the links' own offsets, so the group is what it is placed in. */
+:where([data-part][data-slot="links"]) {
+  position: relative;
+}
+
+/* While a pointer drags, the group and its links say so; what a link holds inherits it, unless its page says otherwise. */
+[data-part][data-slot="links"][data-dragging],
+[data-part][data-slot="links"][data-dragging] :is([data-part="link"], [data-part="link-haptic"]) {
+  cursor: grabbing;
+}
+
+/* A sortable link sits over the slot; the one dragged, or settling, over the others. */
+[data-part="link"][data-sortable] {
+  position: relative;
+  z-index: 1;
+}
+
+[data-part="link"]:is([data-dragging], [data-dropping]) {
+  z-index: 2;
+}
+
+/* The dragged link follows the pointer along the group's one direction (the library's --drag-x and --drag-y). */
+[data-part="link"][data-dragging][data-orientation="vertical"] {
+  transform: translate(0, var(--drag-y, 0));
+}
+
+[data-part="link"][data-dragging][data-orientation="horizontal"] {
+  transform: translate(var(--drag-x, 0), 0);
+}
+
+/* A link the order moved, sliding home from where it was drawn: a drop or a key's move settling; the others making way
+   for a dragged one, quicker. */
+[data-part="link"][data-sliding] {
+  transition: translate var(--c-dur-settle) var(--c-ease-slide);
+}
+
+[data-part][data-dragging] > [data-part="link"][data-sliding] {
+  transition-duration: var(--c-dur-slide);
+}
+
+/* Where the dragged link would land: gone at once from where it was, and shown where it is once the others have mostly
+   made way, so it never sweeps across them. */
+[data-part="link-slot"] {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  border: 1px dashed var(--c-accent-line);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-accent-soft);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-part="link-slot"][data-placed] {
+  opacity: 1;
+  transition: opacity var(--c-dur) var(--c-ease) calc(var(--c-dur-slide) * 0.6);
+}
+
+/* The mark of the current link (links.tsx's `mark`): one element laid over the current link's own box (its four
+   edges from the group's: --mark-x, --mark-y, --mark-r, --mark-b), which the page draws as it likes (a line under a
+   tab, a fill behind a row) by its own box inside that one. It goes to another link in the skin's own time while
+   `data-moving`, and is put there at once otherwise (the first placing, a resize); none while no link is current.
+   `data-moving` says which way it goes ("on", toward the row's end or foot; "back"): the edge that leads takes the
+   mark's time and the one that trails takes the skin's lag longer, so a skin with a lag stretches the mark as it
+   travels and gathers it as it lands. */
+[data-part="link-mark"] {
+  position: absolute;
+  inset: var(--mark-y, 0) var(--mark-r, 0) var(--mark-b, 0) var(--mark-x, 0);
+  pointer-events: none;
+}
+
+[data-part="link-mark"][data-moving] {
+  transition-property: top, right, bottom, left;
+  transition-timing-function: var(--c-ease-mark);
+  transition-duration: var(--c-dur-mark);
+}
+
+[data-part="link-mark"][data-moving="on"] {
+  transition-duration: calc(var(--c-dur-mark) + var(--c-mark-lag)), var(--c-dur-mark), var(--c-dur-mark), calc(var(--c-dur-mark) + var(--c-mark-lag));
+}
+
+[data-part="link-mark"][data-moving="back"] {
+  transition-duration: var(--c-dur-mark), calc(var(--c-dur-mark) + var(--c-mark-lag)), calc(var(--c-dur-mark) + var(--c-mark-lag)), var(--c-dur-mark);
+}
+
+[data-part="link-mark"][data-none] {
+  display: none;
+}
+
+/* An iPhone's haptic (links.tsx, feel.ts's hapticBy): an unseen switch's label laid over the whole link, so the tap
+   that opens the link is also the tap that flips the switch, which is what makes Safari give the phone's small tap.
+   Nothing of it shows. */
+[data-part="link"]:has(> [data-part="link-haptic"]) {
+  position: relative;
+}
+
+[data-part="link-haptic"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-part="link-haptic-switch"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-part="link"][data-sliding],
+  [data-part="link-slot"][data-placed],
+  [data-part="link-mark"][data-moving] {
+    transition: none;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "life-archive-garden",
+  "private": true,
+  "description": "The made-up module the core's tests install in place of the real modules (module.ts).",
+  "lifeArchive": true
+}

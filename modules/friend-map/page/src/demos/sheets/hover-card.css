@@ -1,0 +1,99 @@
+/* The map's legend and its swatches, and the hover card (.demo-tip) over a person. */
+
+.demo-legend {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 14px;
+  border-radius: var(--c-radius-lg);
+  background: color-mix(in srgb, var(--fm-float) 66%, transparent);
+  border: 1px solid var(--c-line);
+  backdrop-filter: blur(6px);
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.demo-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-swatch {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border-radius: var(--c-radius-round);
+  flex: none;
+}
+
+.demo-tip {
+  position: absolute;
+  z-index: 5;
+  width: 250px;
+  padding: 12px 14px 10px;
+  border-radius: var(--c-radius-lg);
+  background: var(--fm-tip-ground);
+  border: 1px solid color-mix(in srgb, var(--fm-haze) 16%, transparent);
+  box-shadow: var(--fm-shadow-tip);
+  pointer-events: none;
+  font-size: var(--c-size-sm);
+}
+
+.demo-tip strong {
+  display: block;
+  font: 500 var(--c-size-xl)/1.25 var(--fm-serif);
+}
+
+.demo-tip__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.demo-tip .tag-chips {
+  margin-top: 4px;
+  /* The tags keep the old light app's look over the map, as today, until the owner rules. */
+  --c-text: var(--fm-app-ink);
+  --c-muted: var(--fm-app-muted);
+  --c-surface: var(--fm-app-paper);
+  --c-accent: var(--fm-app-accent);
+}
+
+/* The second name keeps the old light app's grey, as today, until the owner rules. */
+.demo-tip .muted {
+  --c-muted: var(--fm-app-muted);
+}
+
+.demo-tip dl {
+  margin: 8px 0 6px;
+  display: grid;
+  gap: 3px;
+}
+
+.demo-tip dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.demo-tip dt {
+  flex: none;
+  color: var(--c-muted);
+}
+
+.demo-tip dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-tip__hint {
+  color: var(--c-faint);
+  font-size: var(--c-size-xs);
+}
+

@@ -1,0 +1,37 @@
+/* The compass in the bottom-left corner of a view with a camera (Compass.tsx): a needle on a leaning disc; pressing
+   it puts the camera back. Colours come from the skin's tokens (friendMap.tokens.css). On a touch screen the button
+   holds the seam's touch area (data-touch, viewer/ui/touch.css), a finger's size round it, and stays as it is drawn. */
+.compass {
+  /* The disc he sees (--compass-disc: Compass.tsx's circle, 14 px of radius and its 1 px line) is smaller than the
+     button round it, so the button is set back by the room between them: the disc, not the button's unseen box, sits on
+     the page's gutter, where the header starts, and 16 px off the bottom, where everything else pinned there sits. */
+  --compass-size: 42px;
+  --compass-disc: 29px;
+  --compass-room: calc((var(--compass-size) - var(--compass-disc)) / 2);
+  position: absolute;
+  left: calc(var(--page-gutter) - var(--compass-room));
+  bottom: calc(16px - var(--compass-room));
+  width: var(--compass-size);
+  height: var(--compass-size);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--c-radius-round);
+  background: transparent;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+.compass:hover {
+  color: inherit;
+}
+
+.compass--home {
+  opacity: 0.6;
+}
+
+.compass--home:hover {
+  opacity: 1;
+}

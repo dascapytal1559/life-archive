@@ -1,0 +1,111 @@
+/* Add and Delete, for a table of the captain's own rows (AddRow.tsx, RowDrawer.tsx, Rows.tsx): the Add button in the
+   table's head, the drawer that asks a new row's fields, and a row's Delete at the foot of its drawer. In the console's
+   tokens (viewer/skin/console.tokens.css). */
+
+/* The head's Add: a quiet button beside the count, the accent on hovering. */
+.rows__add {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--c-size-md);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rows__add[aria-expanded="true"] {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+@media (hover: hover) {
+  .rows__add:hover {
+    border-color: var(--c-accent);
+    color: var(--c-accent);
+  }
+}
+
+/* The new row's drawer: its fields as a row's are listed, each control the field editor's. */
+.add__form .drawer__field dd {
+  min-width: 0;
+}
+
+.add__form .edit__box--people {
+  width: 100%;
+}
+
+.add__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0 0;
+}
+
+.add__go {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--c-accent);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-accent);
+  color: var(--c-page);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add__go:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.add__actions .add__cancel {
+  margin-left: 0;
+  height: 30px;
+}
+
+.add__hint {
+  padding-top: 10px;
+}
+
+/* A row's Delete, at the foot of its drawer: asked once more before it goes; a row that is never deleted says why. */
+.drawer__delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line-2);
+  font-size: var(--c-size-md);
+}
+
+.drawer__delete-button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.drawer__delete-button--sure {
+  border-color: var(--c-out);
+  color: var(--c-out);
+}
+
+@media (hover: hover) {
+  .drawer__delete-button:hover {
+    border-color: var(--c-out);
+    color: var(--c-out);
+  }
+}
+
+.drawer__delete-why {
+  color: var(--c-muted);
+}

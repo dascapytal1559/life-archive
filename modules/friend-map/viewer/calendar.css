@@ -1,0 +1,111 @@
+/* Friend map's kinds on the Events calendar (../calendarKinds.ts, messagesView.tsx): their colours, and the Messaged
+   row's faces. Loaded with the module's page half, before the calendar's own sheets (it came after them while it was
+   the core's): every rule here holds by its own weight against theirs, as it did, none of theirs of the same weight
+   setting what it sets (the night's edge of a face is set by a rule of its own, below, over calendar.css's). */
+
+/* Messages: blue. */
+[aria-pressed="true"] > .cal-kind__face.cal-card--messages .icon { color: var(--c-blue); }
+/* Its panel's chip on a phone's week (People), never off, in its colour too. */
+.cal-kind--panel > .cal-kind__face.cal-card--messages .icon { color: var(--c-blue); }
+.cal-card--messages .icon { color: var(--c-blue); }
+
+/* Whom the captain messaged each day: a row of faces under the day's head, no times (his word); a face opens them in
+   Friend Map. On a phone the row is a line of the day picked, named (below). */
+/* On a desk its first face is centred on the icon line, the middle of a summary's 13px icon (calendar.css's .cal-wsum,
+   its inset alone: week.css takes its side edges there) and of every event's under it (week.css's --wtl-x); the
+   captain: "line up the messaged icon with the red line for the first icon". The row is as tall as AI usage's
+   (messagesView.tsx). */
+.cal-wrow--messages {
+  --cal-face-size: 22px;
+}
+
+@media (min-width: 900px) {
+  .cal-wlist .cal-wrow.cal-wrow--messages {
+    padding-inline: calc(var(--cal-row-inset) + 6.5px - var(--cal-face-size) / 2);
+  }
+}
+
+.cal-wrow--messages .cal-faces {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.cal-wrow--messages .cal-face {
+  width: var(--cal-face-size);
+  height: var(--cal-face-size);
+  font-size: var(--c-size-2xs);
+  line-height: 19px;
+  margin-left: -6px;
+  border-color: var(--c-surface);
+  transition: transform var(--c-dur-fast) var(--c-ease);
+}
+
+/* At night the face's edge is the night's own (calendar.css's [data-theme="dark"] .cal-face), as it was when these
+   rules came before that one in calendar.css. */
+[data-theme="dark"] .cal-wrow--messages .cal-face {
+  border-color: var(--c-surface-2);
+}
+
+.cal-wrow--messages .cal-face:first-child {
+  margin-left: 0;
+}
+
+.cal-wrow--messages button.cal-face {
+  cursor: pointer;
+}
+
+.cal-wrow--messages button.cal-face:hover {
+  transform: translateY(-1px);
+  z-index: 1;
+  position: relative;
+}
+
+/* A face the keyboard is on is over the next one, so its ring is whole, and stays round. */
+.cal-wrow--messages button.cal-face:focus-visible {
+  z-index: 1;
+  position: relative;
+}
+
+.cal-wrow--messages button.cal-face:focus:focus-visible {
+  border-radius: var(--c-radius-round);
+}
+
+/* On a phone (the phone's week, the calendar's PhoneWeek.tsx: only a phone draws it) the row is a line of the day
+   picked, named. */
+.cal-pweek .cal-wrow--messages::before {
+  content: "Messaged";
+  margin-right: 8px;
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}
+
+/* On a phone the faces stand apart, where one over the next left a finger 16px for each: 6px between two, so each
+   has the least a finger is given (the skin's --c-touch-small, 28px; a face is a side trip, so the small area):
+   half the gap each way, and up over its row's own 6px of room, never down, where the next row begins (each
+   counted from inside the face's own 1.5px edge, the seam's touch.css). */
+.cal-pweek .cal-wrow--messages .cal-face {
+  margin-left: 6px;
+  /* Its letters fit it (two at most, or a count), and a clip would cut its touch area too. */
+  overflow: visible;
+  --touch-inline: 4.5px;
+  --touch-block-start: 7.5px;
+  --touch-block-end: 0px;
+}
+
+.cal-pweek .cal-wrow--messages .cal-face:first-child {
+  margin-left: 0;
+}
+
+/* A kind's colour means that kind alone: never the accent (what is chosen, today) nor a judgement's (in range, mildly
+   out), so green says one thing (the captain's taste: "less like green as in good"; Apple: "Avoid using the same color
+   to mean different things"). */
+
+/* Calls: sky (kinds.tokens.css). */
+[aria-pressed="true"] > .cal-kind__face.cal-card--calls .icon { color: var(--fm-kind-call); }
+.cal-card--calls .icon { color: var(--fm-kind-call); }
+.cal-mdot.cal-mdot--calls { background: var(--fm-kind-call); }
+
+/* Hangouts: the skin's orange. */
+[aria-pressed="true"] > .cal-kind__face.cal-card--hangouts .icon { color: var(--c-series-2); }
+.cal-card--hangouts .icon { color: var(--c-series-2); }
+.cal-mdot.cal-mdot--hangouts { background: var(--c-series-2); }

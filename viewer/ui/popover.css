@@ -1,0 +1,32 @@
+/* The seam's popover (popover.tsx), by its parts' own names: the button (`popover-button`, or the name a page gives it,
+   which the page draws and lays out: nothing here styles it), and the panel it opens in the browser's top layer, still
+   inside the page's elements, so the skin's tokens reach it (docs/skins.md). States are the library's attributes
+   (data-open on the button and the panel, data-side and data-align on the panel where it landed, data-starting-style
+   and data-ending-style while it comes and goes).
+
+   The panel's look is written at no weight (:where), so a page's rule for the class it gives the panel wins every
+   declaration here, whatever order the sheets load in; what the page leaves unsaid is this plain look, over the tokens. */
+
+/* The panel: beside its button (popover.tsx places it, 6 px off), coming and going by the skin's popup tokens. */
+:where([data-part="popover"]) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  font-size: var(--c-size-md);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+:where([data-part="popover"][data-starting-style], [data-part="popover"][data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The panel takes the focus only when a touch opens it (so no on-screen keyboard comes up), and is no control to ring. */
+[data-part="popover"]:focus:focus-visible {
+  outline: none;
+}

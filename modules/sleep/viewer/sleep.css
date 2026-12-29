@@ -1,0 +1,297 @@
+/* The Sleep page's own look: the Trends tab's choice of weeks or months, the Nights tab's chart of the newest nights
+   (NightsChart.tsx: a row a night, its day beside a track from the evening to the next morning, the stages laid on it,
+   the hours above), the Trends tab's particles of bed and wake times (TimesChart.tsx) and the key under each. The
+   console's tokens and the module's (sleep.tokens.css) throughout. Every rule holds by its own classes (sleep-*, none of
+   them the console's), never by coming later. */
+
+.sleep-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+/* The stages' colours, on the chart's spans and the key's swatches alike. */
+.sleep-stage--light {
+  background: var(--sleep-light);
+}
+
+.sleep-stage--deep {
+  background: var(--sleep-deep);
+}
+
+.sleep-stage--rem {
+  background: var(--sleep-rem);
+}
+
+.sleep-stage--awake {
+  background: var(--sleep-awake);
+}
+
+.sleep-stage--out {
+  background: var(--sleep-out);
+}
+
+/* The chart of the nights: the day's column, then the track; the hours above sit over the track alone. One grid for
+   all of it, its rows sharing its two columns: the day's is as wide as the longest day written in it and no wider,
+   whatever the size of its type, with one gap to the track, so no day's name runs into the bars. */
+.sleep-nights {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 24px;
+}
+
+/* The hours over the nights, the nights' names beside them and the hours beside the times' chart are axis labels,
+   every chart's one style (the core's blocks.css's .c-axis, which each carries). */
+.sleep-nights__hours {
+  position: relative;
+  grid-column: 2;
+  height: 16px;
+}
+
+.sleep-nights__hours span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* The hour at the scale's end ends on the track's edge, inside the card, where one centred on it would run past. */
+.sleep-nights__hours span[data-at="end"] {
+  transform: translateX(-100%);
+}
+
+.sleep-nights__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: 3px;
+}
+
+.sleep-nights__night {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+/* The key is as wide as the chart, under both columns. */
+.sleep-nights > .sleep-key {
+  grid-column: 1 / -1;
+}
+
+.sleep-nights__day {
+  white-space: nowrap;
+}
+
+.sleep-nights__track {
+  position: relative;
+  height: 12px;
+}
+
+.sleep-nights__hour {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--c-line);
+}
+
+.sleep-nights__stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* What he did in sleep, on a flagged night: a tick through its line, a workout a frame as wide as it lasted, in the
+   text's own colour with the card's round it, so it stands out from every stage's colour in either look. */
+.sleep-nights__did {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  min-width: 2px;
+  margin-left: -1px;
+  background: var(--c-text);
+  box-shadow: 0 0 0 1px var(--c-surface);
+}
+
+.sleep-nights__did--lasting {
+  box-sizing: border-box;
+  margin-left: 0;
+  background: none;
+  border: 2px solid var(--c-text);
+}
+
+/* The key under a chart: a swatch and its words each. */
+.sleep-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.sleep-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sleep-key i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--c-radius-2xs);
+}
+
+.sleep-key .sleep-nights__did {
+  position: static;
+  width: 2px;
+  height: 12px;
+  margin: 0 4px;
+  border-radius: 0;
+}
+
+.sleep-key .sleep-times__dot--bed,
+.sleep-key .sleep-times__dot--woke {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--c-radius-round);
+}
+
+.sleep-key__mean {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  background: var(--c-text);
+}
+
+/* What a flagged night was flagged for, under its day in the table: one line, which at a desk runs on under the four
+   times beside the day (a line each, so nothing is there), where the day's own column would break it in three. */
+.sleep-flag {
+  display: block;
+  white-space: nowrap;
+  font-size: var(--c-size-sm);
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+/* A phone's table stacks a row (the core's blocks.css, under this width), the day alone on its line: the words have the
+   row's whole width, and wrap at its end. */
+@media (max-width: 899px) {
+  .sleep-flag {
+    white-space: normal;
+  }
+}
+
+/* What a starred figure is, under a chart; in a flush card it is over the table, whose end may be hundreds of rows
+   down, and keeps the card's own inset. */
+.sleep-note {
+  margin: 10px 0 0;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.card--flush > .sleep-note {
+  margin: 0;
+  padding: 10px var(--console-inset);
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* The particles of bed and wake times: the hours across as faint lines, labelled at the left. */
+.sleep-times__plot {
+  position: relative;
+  height: 240px;
+  margin: 8px 0 4px 56px;
+}
+
+.sleep-times__hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--c-line);
+}
+
+.sleep-times__hour span {
+  position: absolute;
+  right: 100%;
+  margin-right: 8px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+/* The first and the last period, under the plot's two ends. */
+.sleep-times__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0 56px;
+}
+
+.sleep-times__dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: var(--c-radius-round);
+  opacity: 0.7;
+}
+
+.sleep-times__dot--bed {
+  background: var(--sleep-night);
+}
+
+.sleep-times__dot--woke {
+  background: var(--sleep-woke);
+}
+
+/* A stray: a time past the chart's first or last hour, drawn on that edge as a small arrow pointing the way it lies,
+   in its kind's colour, whole (the rest are a little faint, being many). */
+.sleep-times__dot--stray {
+  width: 8px;
+  height: 7px;
+  margin: -7px 0 0 -4px;
+  border-radius: 0;
+  opacity: 1;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.sleep-times__dot--late {
+  margin-top: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.sleep-times__mean {
+  position: absolute;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--c-text);
+  border-radius: var(--c-radius-2xs);
+}
+
+/* A phone: a narrower gap, and a track too narrow to name every second hour ("10 pm" and "midnight" would touch), so
+   every other mark is named; the marks themselves all stay. */
+@media (max-width: 640px) {
+  .sleep-nights {
+    column-gap: 8px;
+  }
+
+  /* The end's own name always stays (it is the one that says where the night's scale stops), and the one before it
+     goes, so the two never touch. */
+  .sleep-nights__hours span:nth-child(even):not([data-at="end"]),
+  .sleep-nights__hours span:has(+ [data-at="end"]) {
+    display: none;
+  }
+
+  .sleep-times__plot,
+  .sleep-times__ends {
+    margin-left: 48px;
+  }
+}

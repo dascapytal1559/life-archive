@@ -1,0 +1,59 @@
+/* A chat as a plain list (ChatLines.tsx), in the console's tokens: one message a line, when, who and what; his own
+   lines "You" in the accent. What a message says is drawn by the chat's own parts (.msg__chip and the rest, chat.css),
+   which load before these, so each rule here outweighs them by its own classes, as it did. */
+
+.chat-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chat-line {
+  display: grid;
+  grid-template-columns: 58px 48px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 2.5px 0;
+  font-size: var(--c-size-sm);
+  line-height: 1.45;
+}
+
+.chat-line__time {
+  color: var(--c-faint);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-line__who {
+  color: var(--c-muted);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-line.is-self .chat-line__who {
+  color: var(--c-accent);
+}
+
+.chat-line__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-line__where {
+  color: var(--c-faint);
+}
+
+.chat-line .msg__chips {
+  display: inline-flex;
+  margin: 0;
+}
+
+.chat-line .msg__reactions {
+  display: inline;
+  margin: 0 0 0 6px;
+  font-size: var(--c-size-sm);
+}

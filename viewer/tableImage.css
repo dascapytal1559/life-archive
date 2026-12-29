@@ -1,0 +1,17 @@
+/* A poster or a cover (a column of kind image, VirtualTable.tsx's CellView): a small upright card in its row, its
+   corners as soft as the chips', and larger in the row's drawer. */
+.table__image {
+  display: block;
+  width: auto;
+  height: 26px;
+  max-width: 40px;
+  border-radius: var(--c-radius-2xs);
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--c-line-2);
+}
+
+.drawer__fields .table__image {
+  height: 180px;
+  max-width: 100%;
+  border-radius: var(--c-radius-xs);
+}

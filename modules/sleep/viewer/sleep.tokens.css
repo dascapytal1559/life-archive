@@ -1,0 +1,25 @@
+/* Sleep's own palette, beside the console's tokens (viewer/skin/console.tokens.css): a colour for each stage of a night
+   (NightsChart.tsx's lines and the key), deep sleep the darkest by day and the brightest of the blues by night, being
+   awake an amber and out of bed a faint grey; and the two particles of the Trends tab's times (TimesChart.tsx), going to
+   bed in the night's indigo and waking in the morning's amber. The night's indigo is the Sleep kind's on the Events
+   calendar too (calendar.css). */
+
+[data-skin="console"] {
+  --sleep-light: #a5b4fc;
+  --sleep-deep: #3730a3;
+  --sleep-rem: #0891b2;
+  --sleep-awake: #f59e0b;
+  --sleep-out: rgba(15, 15, 15, 0.1);
+  --sleep-night: #4f46e5;
+  --sleep-woke: #d97706;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --sleep-light: #4f46e5;
+  --sleep-deep: #a5b4fc;
+  --sleep-rem: #22d3ee;
+  --sleep-awake: #fbbf24;
+  --sleep-out: rgba(255, 255, 255, 0.12);
+  --sleep-night: #929dff;
+  --sleep-woke: #fbbf24;
+}

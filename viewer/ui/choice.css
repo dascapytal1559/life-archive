@@ -1,0 +1,97 @@
+/* The seam's choice (choice.tsx), by its parts' own names: the button saying what is chosen, and the list it opens in
+   the browser's top layer, still inside the page's elements, so the skin's tokens reach it (docs/skins.md). States are
+   the library's attributes (data-open, data-highlighted, data-selected, data-starting-style, data-ending-style). */
+
+[data-part="choice-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 30px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* A page's focus ring may round what it rings to its own corners (the console's does, from a later sheet); the
+   button keeps its own. */
+[data-part="choice-trigger"]:focus:focus-visible {
+  border-radius: var(--c-radius);
+}
+
+[data-part="choice-trigger"]:hover,
+[data-part="choice-trigger"][data-open] {
+  border-color: var(--c-faint);
+}
+
+[data-part="choice-value"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-part="choice-caret"] {
+  color: var(--c-muted);
+}
+
+/* The list: 4 px under its button (choice.tsx places it), coming and going by the skin's popup tokens. */
+[data-part="choice-list"] {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 160px;
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="choice-list"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The options themselves scroll (the list, which the arrow keys move through), not the popup around them. */
+[data-part="choice-options"] {
+  max-height: min(308px, calc(50vh - 12px));
+  overflow: auto;
+}
+
+[data-part="choice-option"] {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--c-radius-sm);
+  cursor: pointer;
+}
+
+[data-part="choice-option"][data-highlighted] {
+  background: var(--c-surface-2);
+}
+
+[data-part="choice-option"][data-selected] {
+  background: var(--c-accent-soft);
+}
+
+/* The option the keyboard is on (it holds the focus): a ring, drawn inside it, where the list's edge does not cut it
+   off. The highlight's tint alone is too faint to tell a state by (WCAG 1.4.11). */
+[data-part="choice-option"]:focus:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  [data-part="choice-option"] {
+    min-height: 36px;
+  }
+}

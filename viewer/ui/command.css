@@ -1,0 +1,110 @@
+/* The seam's command list (command.tsx), by its parts' own names: the panel (`command`, or the name a page gives it:
+   Jump to's `jump`; it is the seam's dialog, data-dialog marking it, its scrim dialog.css's `dialog-scrim`), what holds
+   the rest (`command-body`), the field (`command-field`: the page's icon, the box `command-input`, the page's hint), the
+   list (`command-list`) of entries (`command-item`: `command-label`, `command-detail`), and what is said when nothing
+   matches (`command-none`). States are the library's attributes: data-highlighted on the entry Enter picks (the focus
+   stays in the box), data-empty on command-none while nothing matches. The panel's rules weigh nothing (:where), and
+   come after dialog.css's (command.tsx imports the dialog first), so a page's own lays it out for its place over them. */
+
+/* A box near the window's top, at a reading width, as tall as its list needs up to most of the window. */
+:where([data-part][data-dialog]:has(> [data-part="command-body"])) {
+  inset: 12vh 16px auto;
+  max-width: 560px;
+  max-height: 60vh;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+/* The panel takes the focus only if the box cannot; it keeps its corners then (dialog.css squares a dialog's). */
+[data-part][data-dialog]:has(> [data-part="command-body"]):focus:focus-visible {
+  border-radius: var(--c-radius-xl);
+}
+
+/* The library's root holds the rest; the panel lays out its field, list and note itself. */
+[data-part="command-body"] {
+  display: contents;
+}
+
+[data-part="command-field"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-faint);
+}
+
+[data-part="command-input"] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  /* 16 px, so a phone does not zoom in on the box. */
+  font-size: var(--c-size-xl);
+}
+
+/* The box is the one thing in the dialog that takes the focus, and its caret says so: no ring round it (a page's own,
+   the console's, would be cut off by the panel's edge above it). */
+[data-part="command-input"]:focus:focus-visible {
+  outline: none;
+}
+
+[data-part="command-input"]::placeholder {
+  color: var(--c-faint);
+}
+
+/* The entries scroll, under the field. Emptied by what is typed, it gives its room to what is said instead. */
+[data-part="command-list"] {
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+}
+
+[data-part="command-list"]:has(+ [data-part="command-none"][data-empty]) {
+  padding: 0;
+}
+
+[data-part="command-item"] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: var(--c-radius);
+  cursor: pointer;
+}
+
+/* The entry Enter picks, by the keyboard, the pointer or typing: the accent's tint, and a ring drawn inside it, where
+   the list's edge does not cut it off. The tint alone is too faint to tell a state by (WCAG 1.4.11). */
+[data-part="command-item"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+  background: var(--c-accent-soft);
+}
+
+[data-part="command-label"] {
+  font-weight: 500;
+}
+
+[data-part="command-detail"] {
+  color: var(--c-faint);
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+}
+
+/* Said only while nothing matches; an empty note takes no room (it stays on the page, a live region, to be heard). */
+[data-part="command-none"][data-empty] {
+  margin: 6px;
+  padding: 12px 10px;
+  color: var(--c-faint);
+  font-size: var(--c-size-md);
+}

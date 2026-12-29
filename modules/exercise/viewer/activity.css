@@ -1,0 +1,424 @@
+/* An activity's page (ExerciseSection.tsx's ActivityPage, Drawings.tsx): its layout on twelve columns, its time in
+   zones and its splits, in the console's tokens (console.tokens.css) and the page's own (exercise.tokens.css). Its
+   charts are chart.css's; the zones' colours and the feed's one line of them are exercise.css's. */
+
+/* An activity's page, on twelve columns (a container of its own, so its width decides, rail open or closed): the
+   head, six numbers two columns each, then rows of a drawing eight columns wide beside what the record says four
+   wide. Every row's cards end level: the route's map and the zones' list take the height their row has, so no card
+   stands short of its neighbour. Under 880px wide it is one column, the numbers three to a row, and two on a phone.
+   A workout only logged in Rituals is laid out alike: what it logged at the left, where it came from at the right. */
+.ex__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  text-decoration: none;
+}
+
+.ex__back:hover {
+  color: var(--c-text);
+}
+
+.ex__back .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ex-page {
+  container: ex-page / inline-size;
+  display: grid;
+  gap: var(--console-gap);
+}
+
+.ex-page__head {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.ex-page__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ex-page__head .ex-play {
+  margin: 0;
+}
+
+.ex-page__title {
+  margin: 2px 0 0;
+  font-size: var(--c-size-5xl);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+/* The numbers' strip drawn by its outline, inside its box, so its columns share the cards' edges to the pixel; a
+   number's words start where a card's do, past the card's border. */
+.ex-page__numbers--six .kpis,
+.ex-page__numbers--two .kpis {
+  border: 0;
+  outline: 1px solid var(--c-line);
+  outline-offset: -1px;
+}
+
+.ex-page__numbers--six .kpi,
+.ex-page__numbers--two .kpi {
+  padding-inline: calc(var(--console-inset) + 1px);
+}
+
+.ex-page__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--console-gap);
+}
+
+/* Where it came from: its facts, then its Delete at the card's foot, past a line, at the facts' left edge. */
+.ex-page__source {
+  display: flex;
+  flex-direction: column;
+}
+
+.ex-page__source .ex-delete {
+  justify-content: flex-start;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* Its last fact keeps the room under it every fact has, so the Delete's line reads as one more of the facts' lines. */
+.ex-page__source .facts li:last-child {
+  padding-bottom: 9px;
+}
+
+.ex-page__source .ex-delete__cannot {
+  text-align: left;
+}
+
+/* A note under the zones' list stands off it as the rows stand off each other. */
+.zones + .ex__message {
+  margin-top: 12px;
+}
+
+/* Time in zones, its list as tall as its card. */
+.ex-page__zones {
+  display: flex;
+  flex-direction: column;
+}
+
+.ex-page__zones .zones {
+  flex: 1 1 auto;
+  align-content: space-between;
+}
+
+@container ex-page (min-width: 560px) {
+  .ex-page__numbers--six .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container ex-page (min-width: 880px) {
+  .ex-page__body {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  /* The route at the left beside the splits and where it came from (and the Rituals log between them, when there is
+     one), the heart rate beside its time in zones under them, the two copies compared across the foot. */
+  .ex-page__route {
+    grid-column: 1 / 9;
+    grid-row: 1 / span 2;
+  }
+
+  .ex-page__splits,
+  .ex-page__log,
+  .ex-page__body .ex-page__source,
+  .ex-page__zones {
+    grid-column: 9 / 13;
+  }
+
+  .ex-page__splits {
+    grid-row: 1;
+  }
+
+  .ex-page__body .ex-page__source {
+    grid-row: 2;
+  }
+
+  .ex-page__hr {
+    grid-column: 1 / 9;
+    grid-row: 3;
+  }
+
+  .ex-page__zones {
+    grid-row: 3;
+  }
+
+  .ex-page__compare {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  /* The copies compared, across the foot on the page's own columns (Compare.tsx): each chart on the eight of the
+     drawings above it, its facts beside it on the four of what the record says, so their words start and end where
+     Time in zones' do, and a name stands no further from its value than in Where it came from. The first fact's line
+     is level with the scale's top number (both centred on the plot's top line) and the facts end with the times; where
+     they run longer, the plot grows to their height, as the route's map grows to its row's, so neither column stands
+     short of the other. */
+  .ex-page__compare,
+  .ex-page__compare > .cmp,
+  .ex-page__compare .cmp__row {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  .ex-page__compare > .card,
+  .ex-page__compare > .cmp > * {
+    grid-column: 1 / -1;
+  }
+
+  .ex-page__compare .cmp__row > :first-child {
+    grid-column: 1 / 9;
+    margin-right: calc(var(--console-inset) + 1px);
+  }
+
+  .ex-page__compare .cmp__row > .facts {
+    grid-column: 9 / 13;
+    /* Its lines' size, so half a line (lh) is half of a fact's first line. */
+    font-size: var(--c-size-md);
+    margin: calc(var(--cmp-chart-above) - 0.5lh) 0 var(--cmp-chart-below) calc(var(--console-inset) + 1px);
+  }
+
+  .ex-page__compare .cmp__chart {
+    grid-template-rows: minmax(var(--chart-plot), 1fr) auto;
+  }
+
+  .ex-page__compare .cmp__chart .ex-chart__plot svg {
+    height: 100%;
+  }
+
+  .ex-page__body--logged .ex-page__route {
+    grid-row: 1 / span 3;
+  }
+
+  .ex-page__body--logged .ex-page__log {
+    grid-row: 2;
+  }
+
+  .ex-page__body--logged .ex-page__source {
+    grid-row: 3;
+  }
+
+  .ex-page__body--logged .ex-page__hr,
+  .ex-page__body--logged .ex-page__zones {
+    grid-row: 4;
+  }
+
+  .ex-page__body--logged .ex-page__compare {
+    grid-row: 5;
+  }
+
+  /* Only logged in Rituals: its zones as logged (when it logged them) over its log at the left, where it came from
+     beside them as tall as both. */
+  .ex-page__body--log-only .ex-page__log-zones,
+  .ex-page__body--log-only .ex-page__log {
+    grid-column: 1 / 9;
+  }
+
+  .ex-page__body--log-only .ex-page__log-zones {
+    grid-row: 1;
+  }
+
+  .ex-page__body--log-only .ex-page__source {
+    grid-row: 1;
+  }
+
+  .ex-page__body--log-zones .ex-page__log {
+    grid-row: 2;
+  }
+
+  .ex-page__body--log-zones .ex-page__source {
+    grid-row: 1 / span 2;
+  }
+
+  .ex-page__numbers--six .kpis {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: var(--console-gap);
+  }
+
+  /* Logged only in Rituals: its two numbers over the eight columns of what it logged and the four of where it came from. */
+  .ex-page__numbers--two .kpis {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--console-gap);
+  }
+
+  .ex-page__numbers--two .kpi:first-child {
+    grid-column: 1 / 9;
+  }
+
+  .ex-page__numbers--two .kpi:last-child {
+    grid-column: 9 / 13;
+  }
+
+  /* The route's map takes the card's height past its head: as tall as the column beside it, and no shorter than this. */
+  .ex-page__route {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ex-page__route .ex-page__map {
+    flex: 1 1 auto;
+    min-height: 320px;
+    aspect-ratio: auto;
+  }
+}
+
+/* On a phone the title keeps its line beside the sport's mark, and the Play button goes under it, its left edge at
+   the title's. */
+@container ex-page (max-width: 559px) {
+  .ex-page__heading {
+    flex-basis: calc(100% - 52px - 12px);
+  }
+
+  .ex-page__head .ex-play {
+    margin-left: calc(52px + 12px);
+  }
+}
+
+/* Time in each zone, the hardest at the top: its name and heart rates, its time at the right, and under them its
+   share as a bar of the whole, the percent at the right. */
+.zones {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zones__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name bpm time"
+    "track track share";
+  align-items: baseline;
+  gap: 6px 8px;
+  font-size: var(--c-size-md);
+}
+
+.zones__name {
+  grid-area: name;
+}
+
+.zones__name b {
+  color: var(--zone);
+  font-weight: 650;
+}
+
+.zones__bpm {
+  grid-area: bpm;
+}
+
+.zones__time {
+  grid-area: time;
+  color: var(--c-text);
+}
+
+.zones__share {
+  grid-area: share;
+}
+
+.zones__bpm,
+.zones__share,
+.zones__time {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-sm);
+}
+
+.zones__bpm,
+.zones__share {
+  color: var(--c-muted);
+}
+
+.zones__share,
+.zones__time {
+  text-align: right;
+}
+
+.zones__track {
+  grid-area: track;
+  align-self: center;
+  height: 6px;
+  border-radius: var(--c-radius-2xs);
+  background: var(--c-surface-2);
+  overflow: hidden;
+}
+
+.zones__track i {
+  display: block;
+  height: 100%;
+  border-radius: var(--c-radius-2xs);
+  background: var(--zone);
+}
+
+.zones__row--none .zones__name,
+.zones__row--none .zones__time {
+  color: var(--c-faint);
+}
+
+/* Splits: a kilometre a row, a bar as long as how fast, in the text's colour so the zones' colours stay the zones';
+   its heart rate marked with its zone. */
+.splits {
+  display: grid;
+  font-size: var(--c-size-md);
+}
+
+.splits__row {
+  display: grid;
+  grid-template-columns: 40px 56px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.splits__row > span:nth-child(2),
+.splits__row > span:nth-child(4) {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-sm);
+}
+
+.splits__row > span:nth-child(4) {
+  text-align: right;
+}
+
+.splits__hr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.splits__zone {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--c-radius-round);
+  background: var(--zone);
+}
+
+.splits__row--head {
+  border-top: 0;
+  padding-top: 0;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-faint);
+}
+
+.splits__track i {
+  display: block;
+  height: 12px;
+  border-radius: var(--c-radius-2xs);
+  background: var(--c-text);
+  opacity: 0.18;
+}

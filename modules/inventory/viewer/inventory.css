@@ -1,0 +1,169 @@
+/* The Inventory page (InventoryView.tsx, Tile.tsx): a line of what it holds, then a heading a status and its tiles in a
+   grid that fills the column, as many across as fit at no less than 240 px, one across on a narrow phone, the console's
+   gap apart. A tile is the console's card (its line and corners; the core's blocks.css), flush: its stage, 4:3, running
+   to the card's edges, and its name and domain under it at the card's inset. The stage is a light ground
+   (inventory.tokens.css) with the item's picture on it, whole and centred, never cropped; with none, the pale sweep of
+   a waiting stage with its ring of dots. */
+
+.inv {
+  display: grid;
+  gap: 28px;
+}
+
+.inv__lede {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.inv__group {
+  display: grid;
+  gap: 12px;
+}
+
+/* The Wish list, set apart from what he owns: a line across, and twice the gap over it that sections have. */
+.inv__wanted {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--c-line);
+}
+
+.inv__heading {
+  margin: 0;
+  font-size: var(--c-size-lg);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.inv__count {
+  margin-left: 6px;
+  font-family: var(--c-mono);
+  font-weight: 400;
+  color: var(--c-faint);
+}
+
+.inv__tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--console-gap);
+}
+
+.inv-tile {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.inv-tile__stage {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 4 / 3;
+  border-bottom: 1px solid var(--c-line);
+  background: linear-gradient(to bottom, var(--inv-stage-top) 0%, var(--inv-stage-top) 38%, var(--inv-stage-floor) 100%);
+  overflow: hidden;
+}
+
+.inv-tile__stage--picture {
+  background: var(--inv-picture-ground);
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+/* The picture whole inside the tile, its own colours, never cropped. */
+.inv-tile__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  user-select: none;
+}
+
+.inv-tile__stage--empty {
+  display: grid;
+  place-items: center;
+}
+
+.inv-tile__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--inv-placeholder-dot);
+}
+
+.inv-tile__none {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  text-align: center;
+  font-size: var(--c-size-sm);
+  color: var(--c-faint);
+  pointer-events: none;
+}
+
+/* The words start at the card's inset, as every card's do, with as much room under them as over. */
+.inv-tile__words {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px var(--console-inset);
+}
+
+/* A name runs to two lines before it is cut, so two things of one make and model ("... ONE EE 600 small" and
+   "... ONE EE 600 large") do not read the same; the whole name is on its title. */
+.inv-tile__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--c-size-md);
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.inv-tile__place {
+  flex: none;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.inv-tile[data-status="gone"] .inv-tile__stage {
+  opacity: 0.72;
+}
+
+@media (max-width: 520px) {
+  .inv__tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Setups tab's lists (SetupTiles.tsx) stay side by side on a phone, two across, where the Things tab goes to one:
+   their words under the name rather than beside it, and a narrower inset, so two fit. */
+@media (max-width: 520px) {
+  .inv__tiles--setup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .inv__tiles--setup .inv-tile__stage--picture {
+    padding: 8px;
+  }
+
+  .inv__tiles--setup .inv-tile__words {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 10px;
+  }
+}

@@ -1,0 +1,21 @@
+/* Jump to (Jump.tsx), laid out for its place over the seam's command list (viewer/ui/command.css, which draws its field,
+   entries and note), in the console's tokens (viewer/skin/console.tokens.css's --c-*). The panel is the part `jump`;
+   the dimmed page behind it is the seam dialog's `dialog-scrim`, just before it. */
+
+/* The whole window dimmed, the rail too. */
+[data-part="dialog-scrim"]:has(+ [data-part="jump"]) {
+  inset: 0;
+  /* A dim of its own, left as it is for now (the seam's scrim is the page's colour, faded). */
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* 560 px wide at most, 16 px off the window's sides, its top a little way down. */
+[data-part="jump"] {
+  inset: max(12vh, 40px) 16px auto;
+  max-width: 560px;
+  max-height: min(60vh, 520px);
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-xl);
+  /* A deeper shadow than a popup's, left as it is for now. */
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}

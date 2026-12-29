@@ -1,0 +1,3 @@
+{
+  "maps": { "regions": { "sample-city": { "name": "Sampletown", "bbox": [10, 50, 11, 51] } } }
+}

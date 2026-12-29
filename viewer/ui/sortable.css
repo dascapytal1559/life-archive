@@ -1,0 +1,83 @@
+/* The seam's sortable (sortable.tsx), by its parts' own names: the set (`sortable`, or the name a page gives it;
+   data-slot marks it whatever its name), each `sortable-item`, and the `sortable-slot` a dragged item would land in.
+   States are attributes: data-sortable, data-orientation (vertical, horizontal, rows), data-grabbed (picked up, by a key
+   or a pointer), data-dragging (a pointer drags it; on the set while one does), data-editing (written again in place),
+   data-sliding (sliding to its place after the order changed) and data-dropping (the one let go, settling from the
+   pointer to its place). The look of an item is the page's; this sheet holds what moves, over the skin's motion tokens
+   (docs/skins.md). */
+
+/* The slot is placed by the items' own offsets, so the set is what it is placed in. */
+:where([data-part][data-slot="sortable"]) {
+  position: relative;
+}
+
+/* While a pointer drags, the set and its items say so; what an item holds inherits it, unless its page says otherwise. */
+[data-part][data-slot="sortable"][data-dragging],
+[data-part][data-slot="sortable"][data-dragging] [data-part="sortable-item"] {
+  cursor: grabbing;
+}
+
+/* A sortable item sits over the slot; a drag on it, a touch's too, moves the item and never the page under it. */
+[data-part="sortable-item"][data-sortable] {
+  position: relative;
+  z-index: 1;
+  touch-action: none;
+}
+
+/* Written again in place, its field takes a touch as any field does. */
+[data-part="sortable-item"][data-sortable][data-editing] {
+  touch-action: auto;
+}
+
+/* The one dragged, or settling, over the others. */
+[data-part="sortable-item"]:is([data-dragging], [data-dropping]) {
+  z-index: 2;
+}
+
+/* The dragged item follows the pointer along the set's way, or anywhere in rows (the library's --drag-x and --drag-y). */
+[data-part="sortable-item"][data-dragging][data-orientation="vertical"] {
+  transform: translate(0, var(--drag-y, 0));
+}
+
+[data-part="sortable-item"][data-dragging][data-orientation="horizontal"] {
+  transform: translate(var(--drag-x, 0), 0);
+}
+
+[data-part="sortable-item"][data-dragging][data-orientation="rows"] {
+  transform: translate(var(--drag-x, 0), var(--drag-y, 0));
+}
+
+/* An item the order moved, sliding home from where it was drawn: a drop or a key's move settling; the others making
+   way for a dragged one, quicker. */
+[data-part="sortable-item"][data-sliding] {
+  transition: translate var(--c-dur-settle) var(--c-ease-slide);
+}
+
+[data-part][data-dragging] > [data-part="sortable-item"][data-sliding] {
+  transition-duration: var(--c-dur-slide);
+}
+
+/* Where the dragged item would land: gone at once from where it was, and shown where it is once the others have mostly
+   made way, so it never sweeps across them. */
+[data-part="sortable-slot"] {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  border: 1px dashed var(--c-accent-line);
+  border-radius: var(--c-radius);
+  background: var(--c-accent-soft);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-part="sortable-slot"][data-placed] {
+  opacity: 1;
+  transition: opacity var(--c-dur) var(--c-ease) calc(var(--c-dur-slide) * 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-part="sortable-item"][data-sliding],
+  [data-part="sortable-slot"][data-placed] {
+    transition: none;
+  }
+}

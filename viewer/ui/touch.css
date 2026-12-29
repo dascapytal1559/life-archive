@@ -1,0 +1,129 @@
+/* The seam's touch areas, on a touch screen (pointer: coarse). A control keeps the size, the place and the look its
+   page gives it at a desk; what a finger needs is the area it can press, and that grows unseen, to one of the skin's
+   two sizes (the captain, 3 December 2026: "Common actions 44 sounds fine, but rare actions can be small"):
+
+     --c-touch        44px each way, a common action's (Apple's 44 x 44 pt): the default, and what an action is when
+                      in doubt.
+     --c-touch-small  28px each way, a rare action's (Apple's minimum; it clears WCAG 2.2's 24 x 24 with no sums), and
+                      never more: a rare control leaves the room round it to what is common. It is also how tall a
+                      common control's area is at least where room up and down is scarce (the captain, the same day:
+                      "Rare controls and vertical scarcity gets 28").
+
+   Common or rare is what the action is, so it is said where the control is written: `touch="rare"` on a control of
+   the seam's (docs/skins.md's "Touch" has the tests: an option or a filter set and left, a tip, a credit, a second
+   way to what a full-size control beside it does, upkeep on a phone). The seam's tip is always rare. A button, a
+   toolbar's button, a segment, the button of a menu, a popover, a choice or a pick list, a link of a row of links, a
+   fold's line, a chip's ✕, a sheet's ✕ and a confirmation's two buttons (these last three common always: closing, and
+   the action it asks for) hold an area as they are; anything else of a page's own that is pressed (a link, a stop, a label round a field) holds one once it says
+   `data-touch="common"` or `data-touch="rare"`.
+
+   The area is the control's ::before, placed absolutely on it: as much larger than the control as the control falls
+   short of its size, half on each side. This sheet alone owns that: no page's sheet sizes a control by the pointer,
+   and none gives an area a size of its own (tools/checks/touchLint.ts holds every sheet to both, docs/skins.md's
+   "Touch"), since a control grown to 44px looks right on the page it was tried on and breaks the others (the Habits
+   page's check boxes became 44px squares, 3 December 2026).
+
+   How far the area reaches is the page's to narrow, never to widen, where its controls sit closer than their areas: a
+   control's area must not lie over a neighbour (it would take the presses meant for the neighbour's edge: of two that
+   overlap, what is painted on top takes them, which is the later of two that are both positioned, and a seam control's
+   area, positioned on a touch screen, over a neighbour that is not, whichever comes first). `--touch-inline` (side to side) and `--touch-block` (up and down) say how far past the control's own edge the
+   area may go that way, and every control in what says it inherits it: a group whose controls sit a gap apart says
+   half the gap, so two areas meet in the middle of it, and one whose controls touch says `0px`. Each has a word for
+   one side alone (`--touch-inline-start`, `--touch-inline-end`, `--touch-block-start`, `--touch-block-end`), and what
+   one side may not take the other takes where it may: of two buttons that touch, the first says `--touch-inline-end:
+   0px` and grows to its left, the second `--touch-inline-start: 0px` and grows to its right. A reach is counted from
+   inside the control's own border, where the area is placed: a control with a 1px edge that says `3px` reaches 2px
+   past it. The seam says it for its own groups below.
+
+   An area stays in its own row: a later row that is positioned lies over an area that reaches down into it, and takes
+   its presses. Such a row's control goes up over the room that is its own row's, and down no further than where the
+   next begins (`--touch-block-end`).
+
+   A sheet that says a reach up or down has said that room that way is scarce: its control's area is then --c-touch-small
+   tall at least, where a common one's is --c-touch otherwise (rows that touch, a bar, a strip). Side to side there is
+   no such leave: a common control left under --c-touch wide is given room by its page's layout at the phone's width,
+   never a size by the pointer. What a finger meets is measured on the pages (the browsers' lane, docs/browsers.md).
+
+   The rules weigh nothing (:where), so a page's own sheet wins wherever it says otherwise: a control its page places
+   itself (absolute, sticky) keeps its place and still holds the area. Two things a page must know:
+   - the area is the control's ::before: a page that draws a control's ::before itself has drawn over the area (its
+     own `inset` wins, and the area is then what it draws); a mark or a fill of a control goes in its ::after, or in an
+     element of its own;
+   - on a touch screen each control is `position: relative`, so what a page places absolutely inside one is placed in
+     the control: a control that stretches a pseudo-element over a card round it (`inset: 0` from a static button) says
+     `position: static` itself, and is then pressed over the whole card.
+   A control that cannot act (disabled) has no area beyond itself, so it takes no press meant for what is beside it; one
+   that clips what it holds (`overflow: hidden`, for an ellipsis) clips its area too, and is as big as it is drawn.
+
+   An option of a list (chips.css, pick.css) is a row of its own popup, with a floor by its own sheet. Brought in by
+   touch.ts, which the file of each control that draws one that holds an area imports (touch.test.tsx holds every such
+   file to it); a page that marks something of its own has the sheet with the first control of
+   the seam's it draws. */
+
+@media (pointer: coarse) {
+  /* What holds an area, and how big its action's is: a common one's unless it says rare. */
+  :where(
+      [data-part][data-slot="button"],
+      [data-part][data-slot="toolbar-button"],
+      [data-part][data-slot="segmented-control-item"],
+      [data-part][data-slot="menu-trigger"],
+      [data-part][data-slot="links-item"],
+      [data-part][data-slot="collapsible-trigger"],
+      [data-part][data-slot="tooltip-trigger"],
+      [data-part][data-slot="popover-trigger"],
+      [data-part][data-slot="select-trigger"],
+      [data-part][data-slot="combobox-chip-remove"],
+      [data-part][data-slot="dialog-close"],
+      [data-part][data-slot="alert-dialog-close"],
+      [data-touch="common"],
+      [data-touch="rare"]
+    ) {
+    position: relative;
+    --touch-size: var(--c-touch);
+  }
+
+  :where([data-touch="rare"], [data-part][data-slot="tooltip-trigger"]) {
+    --touch-size: var(--c-touch-small);
+  }
+
+  /* The area: `--_short` is how far the control falls short of its size, along whichever line it is read on; each
+     side takes half of it, or all that the other side's reach leaves, and never more than its own reach. */
+  :where(
+      [data-part][data-slot="button"],
+      [data-part][data-slot="toolbar-button"],
+      [data-part][data-slot="segmented-control-item"],
+      [data-part][data-slot="menu-trigger"],
+      [data-part][data-slot="links-item"],
+      [data-part][data-slot="collapsible-trigger"],
+      [data-part][data-slot="tooltip-trigger"],
+      [data-part][data-slot="popover-trigger"],
+      [data-part][data-slot="select-trigger"],
+      [data-part][data-slot="combobox-chip-remove"],
+      [data-part][data-slot="dialog-close"],
+      [data-part][data-slot="alert-dialog-close"],
+      [data-touch="common"],
+      [data-touch="rare"]
+    ):where(:not(:disabled, [aria-disabled="true"], [data-disabled]))::before {
+    content: "";
+    position: absolute;
+    --_short: max(0px, var(--touch-size) - 100%);
+    --_block-start: var(--touch-block-start, var(--touch-block, var(--touch-size)));
+    --_block-end: var(--touch-block-end, var(--touch-block, var(--touch-size)));
+    --_inline-start: var(--touch-inline-start, var(--touch-inline, var(--touch-size)));
+    --_inline-end: var(--touch-inline-end, var(--touch-inline, var(--touch-size)));
+    inset-block-start: calc(-1 * min(var(--_block-start), max(var(--_short) / 2, var(--_short) - var(--_block-end))));
+    inset-block-end: calc(-1 * min(var(--_block-end), max(var(--_short) / 2, var(--_short) - var(--_block-start))));
+    inset-inline-start: calc(-1 * min(var(--_inline-start), max(var(--_short) / 2, var(--_short) - var(--_inline-end))));
+    inset-inline-end: calc(-1 * min(var(--_inline-end), max(var(--_short) / 2, var(--_short) - var(--_inline-start))));
+  }
+
+  /* Segments touch side by side, and so do the links of a row: an area stops at its control's edge that way. */
+  :where([data-part][data-slot="segmented-control"], [data-part][data-slot="links"]:not([data-orientation="vertical"])) {
+    --touch-inline: 0px;
+  }
+
+  /* The links of a column touch one over the other. */
+  :where([data-part][data-slot="links"][data-orientation="vertical"]) {
+    --touch-block: 0px;
+  }
+}

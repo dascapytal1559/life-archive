@@ -1,0 +1,26 @@
+{
+  "name": "life-archive-places",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's places: where each thing on the owner's calendar happened (its Where), from one place book of his, each place with its name, suburb, pin and an Open in Google Maps link; set only by his word or an entry's own record, looked up in Overture's open places list kept on his Mac.",
+  "dependencies": {
+    "hyparquet": "1.34.1"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.48.0",
+    "mark": "unfinished",
+    "name": "Places",
+    "tracks": "Where each thing on their calendar happened, from one place book of theirs: a meal, a coffee, a hangout, each with its place's name, suburb, pin and an Open in Google Maps link, set only when they say.",
+    "suggestWhen": [
+      "say where something happened, or keep the place of a meal, a coffee or a hangout",
+      "open a place of something logged in Google Maps"
+    ],
+    "needs": [
+      "an agent with a key that may write to it (write:places), or a desk to set places on the page",
+      "a region in settings.json's places.regions, and `npm run module -- places overture` to keep Overture's open places list on the machine"
+    ],
+    "pages": []
+  }
+}

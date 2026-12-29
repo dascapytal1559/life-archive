@@ -1,0 +1,27 @@
+{
+  "name": "life-archive-reconcile",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "sharp": "^0.35.5"
+  },
+  "description": "The life archive's day reconcile: once the owner's journal for a day is filed, and at 06:00 as a backstop, the day's photos, journal, logged entries, workouts, plans, location and sleep are worked into one account of the day, each event with its sources, and what disagrees asked of the owner.",
+  "lifeArchive": {
+    "sdk": ">=5.52.0",
+    "mark": "unfinished",
+    "name": "Reconcile",
+    "tracks": "Each day's events worked out from their photos, journal, logged entries, workouts, plans, location and sleep, with the evidence behind each, and what disagrees asked of them.",
+    "suggestWhen": [
+      "have their photos joined to the meals and events they show",
+      "have their journal's meals and plans filed by themselves"
+    ],
+    "needs": [
+      "an AI model named for the archive (LIFE_ARCHIVE_MODEL), which reads their journal; it never sees a photo",
+      "SigLIP2 and Gemma 4 12B with llama.cpp on the machine itself (PHOTO_LOOK_PYTHON, PHOTO_LOOK_SIGLIP, PHOTO_LOOK_MODEL, LLAMA_CPP_HOME), which look at their photos; without them a day runs and leaves its photos unjoined",
+      "the journal, logbook and photos modules, for the most of it; each other module it reads (exercise, plans, sleep) adds to a day"
+    ],
+    "pages": []
+  }
+}

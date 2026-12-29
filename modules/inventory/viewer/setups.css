@@ -1,0 +1,319 @@
+/* The Setups tab (SetupsView.tsx, Desk.tsx, SetupList.tsx): each setup under its heading, Arrange beside it on a desk-
+   sized screen, then its desk seen from his chair. The desk is dots: its edges, a faint field on its surface, and the
+   cables lying on it, all under the things (inventory.tokens.css's desk colours), the plugs and a wireless link's arc
+   over them. Each thing is the Things tab's card (inventory.css), placed and sized by desk.ts, its name in a strip under
+   its stage on a desk-sized screen; a lit thing and its cable take the accent. On a phone, the list of what plugs into
+   what follows the desk. */
+
+.inv-desk__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inv-desk__tools {
+  display: flex;
+  gap: 8px;
+}
+
+.inv-desk__tool {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--c-size-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.inv-desk__tool[aria-disabled="true"],
+.inv-desk__tool:disabled {
+  color: var(--c-disabled);
+  cursor: default;
+}
+
+.inv-desk__how,
+.inv-desk__problem {
+  margin: 0;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.inv-desk__problem {
+  color: var(--c-out);
+}
+
+.inv-desk__room {
+  min-width: 0;
+}
+
+.inv-desk__scene {
+  position: relative;
+}
+
+/* While he arranges, a drag on the desk moves a thing, never the page. */
+.inv-desk__scene[data-arranging] {
+  touch-action: none;
+  user-select: none;
+}
+
+.inv-desk__layer {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.inv-desk__layer--top {
+  z-index: 2000;
+}
+
+.inv-desk__edge circle,
+.inv-desk__field circle {
+  fill: var(--inv-desk-dot);
+}
+
+.inv-desk__field circle {
+  opacity: 0.7;
+}
+
+.inv-desk__cable circle,
+.inv-desk__plugs .inv-desk__air {
+  fill: var(--inv-cable);
+}
+
+.inv-desk__plugs circle,
+.inv-desk__was circle {
+  fill: var(--inv-plug);
+}
+
+.inv-desk__cable--lit circle,
+.inv-desk__plugs--lit circle,
+.inv-desk__plugs--lit .inv-desk__air {
+  fill: var(--c-accent);
+}
+
+.inv-desk__cards {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.inv-desk__card {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  pointer-events: auto;
+}
+
+.inv-desk__card[data-lit] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 0;
+}
+
+.inv-desk__card:has(.inv-desk__grip:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+}
+
+/* The thing he is moving, lifted off the desk until he lets it go. */
+.inv-desk__card[data-moving] {
+  box-shadow: var(--c-shadow-pop);
+  outline: 2px solid var(--c-accent);
+  outline-offset: 0;
+  rotate: -2deg;
+}
+
+/* The card's press: the whole card, its stage then its name. */
+.inv-desk__grip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.inv-desk__grip:focus-visible {
+  outline: none;
+}
+
+.inv-desk__scene[data-arranging] .inv-desk__grip {
+  cursor: grab;
+}
+
+.inv-desk__card[data-moving] .inv-desk__grip {
+  cursor: grabbing;
+}
+
+.inv-desk__stage {
+  flex: none;
+  box-sizing: border-box;
+  aspect-ratio: auto;
+}
+
+.inv-desk__stage.inv-tile__stage--picture {
+  padding: 6px;
+}
+
+.inv-desk__card--small .inv-desk__stage {
+  border-bottom: 0;
+}
+
+.inv-desk__card--small .inv-desk__stage.inv-tile__stage--picture {
+  padding: 3px;
+}
+
+/* A card's name, one line of it (desk.ts sized the strip for its lines), or two for a small card's, cut at the second; centred in its strip, with no padding above or below for a third line to show in. */
+.inv-desk__name {
+  flex: none;
+  display: block;
+  min-width: 0;
+  margin-block: auto;
+  padding: 0 9px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--c-size-sm);
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.inv-desk__name--two {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* What a screen reader hears of a card beside its name; nothing on the screen (the cables say it there). */
+.inv-desk__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The corner a card's width is dragged by, while he arranges: its top right, over its picture, clear of its name. */
+.inv-desk__handle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--c-radius-round);
+  background: var(--c-accent);
+  cursor: ew-resize;
+}
+
+.inv-desk__via,
+.inv-desk__waiting {
+  position: absolute;
+  z-index: 2001;
+  white-space: nowrap;
+  font-size: var(--c-size-sm);
+  line-height: 1.2;
+  color: var(--c-muted);
+  pointer-events: none;
+}
+
+.inv-desk__via {
+  transform: translate(-50%, -50%);
+  padding: 2px 6px;
+  border-radius: var(--c-radius-sm);
+  background: var(--c-page);
+}
+
+.inv-desk__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inv-desk__row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: var(--c-radius-sm);
+}
+
+.inv-desk__row--lit {
+  background: var(--c-accent-soft);
+}
+
+.inv-desk__thumb {
+  position: relative;
+  box-sizing: border-box;
+  width: 56px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-lg);
+  background: linear-gradient(to bottom, var(--inv-stage-top) 0%, var(--inv-stage-top) 38%, var(--inv-stage-floor) 100%);
+}
+
+.inv-desk__thumb--picture {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  background: var(--inv-picture-ground);
+}
+
+.inv-desk__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.inv-desk__row-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inv-desk__row-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--c-size-md);
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.inv-desk__pair {
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.inv-desk__row-via {
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}

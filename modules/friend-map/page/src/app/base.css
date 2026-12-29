@@ -1,0 +1,165 @@
+/* The page's base (app.css's first sheet): the root's face and ink, the page's box, the app's error, the chips after a
+   change with their Undo, and the list of problems. */
+
+:root {
+  font-family: var(--c-sans);
+  color: var(--fm-app-ink);
+  /* The room the page's layout leaves, set again for a phone below: the side gutter of the header and what floats over
+     the map, and a panel's inner side room. Layout, not the skin's: the console's --console-gutter and --console-inset
+     (viewer/console/console.css), which this page cannot read from its frame, so the same two numbers. */
+  --page-gutter: 28px;
+  --page-inset: 18px;
+}
+
+/* A phone is short of width: the gutter and the inset are 12px each, as the console's are (viewer/console/console.css). */
+@media (max-width: 560px) {
+  :root {
+    --page-gutter: 12px;
+    --page-inset: 12px;
+  }
+}
+
+/* The page's one focus ring: whatever the keyboard is on, a 2 px ring in the accent (the sun's gold on the stage, the
+   view's glow in the person panel, which sets the accent again), never the browser's own. It is the console's ring
+   (viewer/console/console.css's `.console :focus-visible`), and the seam's parts draw the same (its menus' and lists'
+   items). At no weight beyond the pseudo-class, so a control whose box would cut the ring off moves it inside
+   (`outline-offset`) and a part that takes the focus but is no control to ring (a panel, the stage) turns it off. */
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+.app {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+.app__error {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--c-radius);
+  background: var(--fm-app-danger);
+  color: var(--fm-on-colour);
+  font-size: var(--c-size-base);
+}
+
+/* The chips after changes, with Undo (ChangeChip in demos/page.tsx), stacked with the newest at the bottom, where the refused-change notice shows, under them. */
+.change-chips {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 999;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* Only the chips take the pointer, not the gaps between them. */
+  pointer-events: none;
+}
+
+.change-chips__chip {
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.change-chip {
+  box-sizing: border-box;
+  max-width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--fm-on-colour) 22%, transparent);
+  border-radius: var(--c-radius-xl);
+  /* A slate that stands out over the light panels and the dark map and Table alike. */
+  background: var(--fm-app-chip);
+  color: var(--fm-on-colour);
+  font-size: var(--c-size-base);
+  box-shadow: var(--fm-shadow-chip);
+}
+
+.change-chip--refused {
+  background: var(--fm-app-danger);
+}
+
+.change-chip__undo {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--fm-on-colour) 50%, transparent);
+  border-radius: var(--c-radius-pill);
+  background: none;
+  color: var(--fm-on-colour);
+  font: 600 var(--c-size-md) var(--c-sans);
+  cursor: pointer;
+}
+
+.change-chip__undo:hover {
+  background: color-mix(in srgb, var(--fm-on-colour) 15%, transparent);
+}
+
+.change-chip__dismiss {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: color-mix(in srgb, var(--fm-on-colour) 75%, transparent);
+  font-size: var(--c-size-2xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app__problems {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--fm-app-danger);
+  border-radius: var(--c-radius);
+  background: var(--fm-app-problems);
+  color: var(--fm-app-ink);
+  font-size: var(--c-size-base);
+  box-shadow: var(--fm-shadow-notice);
+}
+
+.app__problems p {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: var(--fm-app-danger);
+}
+
+.app__problems ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.app__problems li + li {
+  margin-top: 4px;
+}
+
+.app__problems code {
+  font-weight: 600;
+}
+

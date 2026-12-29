@@ -1,0 +1,972 @@
+/* The Medical record page (health/HealthView.tsx): one scrolling column under the header. Tests in the order the server gives
+   (out, mildly out, at the edge, in range, under treatment, not judged), each a card with its chart, then heart rate
+   and the physical assessment, then the authority's sources. Three colours for a grade, on the chips, dots and the
+   bands behind a chart: green in range (at the edge too), yellow mildly out, red out (far out folded in, format.ts).
+   The yellow band is bright and half opaque: a faint yellow over the night card mixes to brown. */
+
+
+/* A category's colour, as --cat, for its chip and its heading's dot; one the catalogue does not list stays dim. */
+.cat { --cat: var(--c-muted); }
+.cat--heart { --cat: var(--cat-heart); }
+.cat--sugar { --cat: var(--cat-sugar); }
+.cat--blood { --cat: var(--cat-blood); }
+.cat--iron { --cat: var(--cat-iron); }
+.cat--kidney { --cat: var(--cat-kidney); }
+.cat--liver { --cat: var(--cat-liver); }
+.cat--hormones { --cat: var(--cat-hormones); }
+.cat--metals { --cat: var(--cat-metals); }
+.cat--body { --cat: var(--cat-body); }
+.cat--allergy { --cat: var(--cat-allergy); }
+.cat--infection { --cat: var(--cat-infection); }
+.cat--sample { --cat: var(--cat-sample); }
+
+.cat__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: var(--c-radius-round);
+  background: var(--cat);
+  vertical-align: 1px;
+}
+
+.health {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--console-gap);
+  font-family: var(--c-sans);
+  font-size: var(--c-size-base);
+  line-height: 1.5;
+}
+
+/* The page's running text keeps to the console's measure (viewer/console/frame.css) whatever the column's width: its
+   paragraphs, a test's range, the notes under a chart and the sources at its foot. One class's weight, so a rule
+   further down that gives a paragraph a width of its own still does. */
+.health :where(p, .health__sources li) {
+  max-width: var(--console-measure);
+}
+
+.health__top {
+  display: grid;
+  gap: 10px;
+}
+
+.health__who {
+  margin: 0;
+  color: var(--c-muted);
+}
+
+.health__who a,
+.health a {
+  color: var(--c-text);
+}
+
+/* Group by: a small segmented switch under the line saying who the results are judged for: its visible name, then the
+   seam's segmented control under Health's own name (`health-group-by`), each segment a framed button, the chosen one
+   (data-checked) filled. The library's hidden radio inputs sit absolutely inside the group, so they take no room. */
+.health__group-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.health__group-by > span {
+  margin-right: 4px;
+}
+
+.health__group-by [data-part="health-group-by"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.health__group-by [data-part="segment"] {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: transparent;
+  color: var(--c-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.health__group-by [data-part="segment"]:hover {
+  color: var(--c-text);
+}
+
+.health__group-by [data-part="segment"][data-checked] {
+  background: var(--c-surface-2);
+  border-color: var(--c-line-2);
+  color: var(--c-text);
+  cursor: default;
+}
+
+/* Its own corner when focused too, over the one console.css's focus ring gives (.console :focus-visible). */
+.health__group-by [data-part="segment"]:focus-visible {
+  border-radius: var(--c-radius);
+}
+
+/* A category's heading, by category: its name in its colour. */
+.health .cat > h2 {
+  color: var(--cat);
+}
+
+.health__none {
+  margin: 0;
+  color: var(--c-muted);
+}
+
+.health__warn {
+  margin: 0;
+  color: var(--c-mild);
+}
+
+.dot-key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--c-radius-round);
+  flex: none;
+}
+
+.dot-key--out { background: var(--c-out); }
+.dot-key--mild { background: var(--c-mild); }
+.dot-key--edge,
+.dot-key--in { background: var(--c-in); }
+.dot-key--treated { background: var(--c-treated); }
+.dot-key--unjudged { background: var(--c-unjudged); }
+
+/* A group: its name, then its cards the console's gap apart, the name nearer its first card than the cards are to
+   each other. */
+.health__group {
+  display: grid;
+  gap: var(--console-gap);
+}
+
+
+/* A group's name is the console's label (.c-label), its count beside it in the text's own colour. */
+.health h2 {
+  margin: 0;
+}
+
+.health__count {
+  margin-left: 6px;
+  color: var(--c-text);
+}
+
+.health .health__group > h2 {
+  margin-bottom: -8px;
+}
+
+.health__pointer {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.health__pointer a { color: inherit; }
+
+.health__fold {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  cursor: pointer;
+  border-radius: var(--c-radius-sm);
+  padding: 4px 0;
+  min-height: 24px;
+}
+
+/* Its own ring, over the console's (.console :focus-visible, in a sheet loaded after this one): named under .health to win. */
+.health .health__fold:focus-visible { outline: 2px solid var(--cat, var(--c-muted)); outline-offset: 2px; }
+.health__fold .health__count { margin-left: 0; }
+
+.health__chevron {
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--c-dur);
+}
+
+.health__fold[aria-expanded="false"] .health__chevron { transform: rotate(-45deg); }
+
+.health__hint {
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.health__hint--out { color: var(--c-out); }
+.health__hint--mild { color: var(--c-mild); }
+
+/* A result's card and a measure's are the console's card (blocks.css's .card, which each carries: its line, corners
+   and inset; docs/skins.md's "The console's parts"), with no head of the card's own; what is here is how each lays out
+   what it holds. A result's status is its badge and its group's name, never the card's line. */
+.test,
+.fitness__card {
+  display: grid;
+  gap: 6px;
+}
+
+/* Each result one row: its description, then its graph (a chart, or a screen's results over time) on the line the
+   page splits on above it (the 8 + 4 of its first row, frame.css's twelve columns): the graph is as wide as the
+   page's last four columns less the card's own inset and line, so every graph down the page starts on that one line.
+   With no graph, the description alone across the card. A phone stacks the two. Both start at the card's top, so a
+   result's name is on the same line in every card, however tall its graph. */
+.test {
+  /* Four of the page's twelve columns (a third of its width and one gap), less the gap, the card's inset and its line. */
+  --test-graph: calc((100% + 2 * var(--console-inset) + 2px + var(--console-gap)) / 3 - var(--console-gap) - var(--console-inset) - 1px);
+  grid-template-columns: minmax(0, 1fr) var(--test-graph);
+  column-gap: var(--console-gap);
+  row-gap: 10px;
+  align-items: start;
+}
+
+.test__text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.test--text {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.test__graph {
+  min-width: 0;
+}
+
+/* The modal telling how a range was built (RangeInfo.tsx: the seam's dialog, its panel the part `range-info`):
+   centred, scrolled within itself, the page dimmed and inert behind it. The seam lays a dialog out as a full-height
+   column beside the rail; this is a box in the window's middle, as wide as its words, as the browser's own modal
+   <dialog> drew it before (its side margins, 6 px and 2em, kept), with no shadow. */
+[data-part="range-info"] {
+  position: fixed;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: min(620px, calc(100vw - 24px));
+  max-width: calc(100% - 6px - 2em);
+  height: fit-content;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: none;
+  font-size: var(--c-size-base);
+  line-height: 1.55;
+}
+
+/* The whole window dimmed behind it, the rail too, in a dim of its own: left as it is for now (the seam's scrim is the
+   page's colour, faded), until the owner rules. */
+[data-part="dialog-scrim"]:has(+ [data-part="range-info"]) {
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.range-info__body {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+}
+
+/* On a phone (the seam's own width for one: ../../../viewer/ui/dialog.css) it rises from the foot across the whole
+   screen, as a row's drawer does (the seam's sheet), not a box floating inside the screen with its own side room: the
+   screen's edges are its sides, its top corners alone are round, and its words start at the console's gutter, where
+   the page's own do, so the longest text on the page has the width. It is the seam's dialog still: the page dimmed
+   and inert behind it, a press on the dimmed strip above it closing it. As tall as its words, up to the same 48px
+   short of the screen and clear of a phone's status bar, scrolled within itself, its foot clear of the home bar. */
+@media (max-width: 560px) {
+  [data-part="range-info"] {
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 48px);
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: var(--c-radius-xl) var(--c-radius-xl) 0 0;
+  }
+
+  .range-info__body {
+    padding-inline: var(--console-gutter);
+  }
+}
+
+.range-info__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.health [data-part="range-info"] h2 {
+  margin: 2px 0 0;
+  font: 600 var(--c-size-3xl)/1.2 var(--c-sans);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--c-text);
+}
+
+.range-info__close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-round);
+  background: none;
+  color: var(--c-text);
+  font-size: var(--c-size-3xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.range-info__close:focus-visible {
+  background: var(--c-surface-2);
+}
+
+@media (hover: hover) {
+  .range-info__close:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+[data-part="range-info"] section {
+  display: grid;
+  gap: 6px;
+}
+
+[data-part="range-info"] h3 {
+  margin: 0;
+}
+
+[data-part="range-info"] p {
+  margin: 0;
+}
+
+.range-info__kind {
+  color: var(--c-muted);
+}
+
+.range-kind {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 2px 9px;
+  border-radius: var(--c-radius-lg);
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  color: var(--c-text);
+  background: var(--c-surface-2);
+}
+
+.range-kind--reference-interval { color: var(--c-in); background: var(--c-in-soft); }
+.range-kind--decision-limit { color: var(--c-mild); background: var(--c-mild-soft); }
+.range-kind--lab-interval { color: var(--c-treated); background: var(--c-treated-soft); }
+
+.range-info__label {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.range-info__rungs td {
+  vertical-align: top;
+}
+
+.range-info__rungs td:first-child {
+  white-space: nowrap;
+}
+
+.range-info__here {
+  color: var(--c-muted);
+  font-weight: 400;
+}
+
+.range-info__stars {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: var(--c-size-md);
+  color: var(--c-muted);
+}
+
+.range-info__stars b {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.range-info__grading,
+.range-info__cite {
+  display: grid;
+  gap: 6px;
+}
+
+.range-info__cite + .range-info__cite {
+  padding-top: 10px;
+  border-top: 1px solid var(--c-surface-2);
+}
+
+.range-info__bands {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--c-size-md);
+}
+
+.range-info__bands th {
+  padding: 0 14px 4px 0;
+  color: var(--c-muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+/* Words for a screen reader alone (the bands' last header, which shows none): kept out of sight and of the layout. */
+.range-info__unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.range-info__bands td {
+  padding: 4px 14px 4px 0;
+  border-top: 1px solid var(--c-surface-2);
+  color: var(--c-muted);
+}
+
+.range-info__applied td {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.range-info__source {
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.range-info__link {
+  justify-self: start;
+  padding: 8px 14px;
+  border: 1px solid var(--c-text);
+  border-radius: var(--c-radius);
+  color: var(--c-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.range-info__link:hover,
+.range-info__link:focus-visible {
+  background: var(--c-surface-2);
+}
+
+.range-info__fine {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.range-info__key h4 {
+  margin: 0 0 4px;
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+}
+
+.range-info__key ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.range-info__key li {
+  display: grid;
+  grid-template-columns: 3.6em 1fr;
+}
+
+.test__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.test__name {
+  font-size: var(--c-size-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.test__unit {
+  margin-left: 7px;
+  font-weight: 400;
+  font-size: var(--c-size-md);
+  color: var(--c-muted);
+}
+
+.test__latest {
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
+}
+
+/* The body system: a chip outlined in its category's colour, with its dot, on the neutral fill, so it never reads as a
+   status colour. Its words stand on the baseline of the value and date beside it. */
+.test__system {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--cat) 55%, transparent);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  white-space: nowrap;
+}
+
+.test__latest b {
+  color: var(--c-text);
+  font-size: var(--c-size-xl);
+  letter-spacing: -0.01em;
+}
+
+.test__range {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+
+/* A toggle that slides what it holds open: the panel's one row grows from 0fr to 1fr as it fades in, and shut, it
+   is hidden once it has slid shut (visibility waits out the slide). Reduced motion: at once. */
+.collapse__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: var(--c-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The arrow is drawn 3px inside its 10px box, so the box starts 3px before the column: what is seen sits on the
+   column the words above and below keep, not the box around it. */
+.collapse__toggle svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--c-dur-slow) var(--c-ease);
+}
+
+.collapse__toggle:focus-visible {
+  color: var(--c-text);
+  background: var(--c-surface-2);
+}
+
+@media (hover: hover) {
+  .collapse__toggle:hover {
+    color: var(--c-text);
+    background: var(--c-surface-2);
+  }
+}
+
+.health .collapse__toggle:focus-visible {
+  outline: 2px solid var(--c-text);
+  outline-offset: 0;
+}
+
+.collapse--open .collapse__toggle svg {
+  transform: rotate(90deg);
+}
+
+.collapse__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--c-dur-slow) var(--c-ease), opacity var(--c-dur-slow) var(--c-ease), visibility 0s var(--c-ease-linear) var(--c-dur-slow);
+}
+
+.collapse--open .collapse__panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition: grid-template-rows var(--c-dur-slow) var(--c-ease), opacity var(--c-dur-slow) var(--c-ease) 40ms, visibility 0s;
+}
+
+.collapse__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse__panel,
+  .collapse--open .collapse__panel,
+  .collapse__toggle svg {
+    transition: none;
+  }
+}
+
+.test__evidence {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.test__source {
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+
+.pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--c-radius-lg);
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill--out { color: var(--c-out); background: var(--c-out-soft); }
+.pill--mild { color: var(--c-mild); background: var(--c-mild-soft); }
+.pill--edge,
+.pill--in { color: var(--c-in); background: var(--c-in-soft); }
+.pill--treated { color: var(--c-treated); background: var(--c-treated-soft); }
+.pill--unjudged { color: var(--c-muted); background: var(--c-surface-2); }
+
+.trend {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+
+.band--in { fill: var(--band-in); }
+.band--mild { fill: var(--band-mild); }
+.band--out { fill: var(--band-out); }
+.trend__today { stroke: var(--c-text); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.55; }
+.grid { stroke: var(--c-line-2); stroke-width: 1; opacity: 0.5; }
+.axis { fill: var(--c-muted); font-size: var(--c-size-xs); font-variant-numeric: tabular-nums; }
+/* A limit the chart ends at: labelled brighter than the ticks, so how near the line a result is still reads. */
+.trend__line { fill: none; stroke: var(--c-muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+/* Each step of the line, an arrowhead forward in time, in the line's colour (dots.ts's arrowHeads places it). */
+.trend__arrow { fill: var(--c-muted); }
+.trend__value { fill: var(--c-text); font-size: var(--c-size-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dot { stroke: var(--c-surface); stroke-width: 2; }
+.dot--out { fill: var(--c-out); }
+.dot--mild { fill: var(--c-mild); }
+.dot--edge,
+.dot--in { fill: var(--c-in); }
+.dot--treated { fill: var(--c-treated); }
+.dot--unjudged { fill: var(--c-unjudged); }
+/* A result past the chart's fixed scale, on its edge: hollow. */
+.dot--beyond { fill: var(--c-surface); stroke: currentColor; stroke-width: 2.5; }
+.dot--beyond.dot--out { stroke: var(--c-out); }
+.dot--beyond.dot--mild { stroke: var(--c-mild); }
+.dot--beyond.dot--in,
+.dot--beyond.dot--edge { stroke: var(--c-in); }
+.dot--beyond.dot--treated { stroke: var(--c-treated); }
+
+/* A source's stars: how far to lean on it. Beside each result, those of the rung its latest result falls in, with its
+   grade one button opening how it is judged (RangeInfo.tsx). */
+.stars {
+  color: var(--c-mild);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* A source's stars on Sources, the why of them a note (the seam's Tip, a button keeping the words' look): their colour
+   and spacing over the seam's, which takes the words' around it. */
+.health [data-part="tip-on"].stars {
+  color: var(--c-mild);
+  letter-spacing: 0.06em;
+}
+
+.test__grade {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--c-radius-xl);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  /* Its own fill's, and the seam's press (button.css), which this list would otherwise drop. */
+  transition: background-color var(--c-dur) var(--c-ease), scale var(--c-dur-release) var(--c-ease-release);
+}
+
+.test__grade:active {
+  transition-duration: var(--c-dur), var(--c-dur-press);
+}
+
+.test__grade:focus-visible {
+  background: var(--c-surface-2);
+}
+
+@media (hover: hover) {
+  .test__grade:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+.test__grade:focus-visible .pill {
+  filter: brightness(1.25);
+}
+
+@media (hover: hover) {
+  .test__grade:hover .pill {
+    filter: brightness(1.25);
+  }
+}
+
+.health .test__grade:focus-visible {
+  outline: 2px solid var(--c-text);
+  outline-offset: 0;
+}
+
+/* An earlier assessment, folded: its parts spaced as the open one's, which the card spaces. */
+.fitness__earlier {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.fitness h3 {
+  margin: 0;
+  font-size: var(--c-size-lg);
+}
+
+.fitness h3 span {
+  color: var(--c-muted);
+  font-weight: 400;
+}
+
+.fitness p {
+  margin: 0;
+}
+
+/* The page's one big figure, written as a KPI's is (`Figures display`): its digits in the number face, its unit small. */
+.fitness__big {
+  font-size: var(--c-size-display);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.fitness__estimate {
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--c-radius-sm);
+  font-size: var(--c-size-sm);
+  font-weight: 600;
+  background: var(--c-surface-2);
+}
+
+.tag--measured { color: var(--c-in); }
+.tag--everlab-test { color: var(--c-blue); }
+.tag--wearable { color: var(--c-mild); }
+.tag--everlab-score { color: var(--c-treated); }
+.tag--missing { color: var(--c-out); }
+/* A record read only from someone's transcription of a portal (Records.tsx). */
+.tag--transcribed { color: var(--c-mild); margin-left: 6px; }
+
+/* The Records tab's cards (Records.tsx): each the console's card holding the console's table. What a card says before
+   its table (how to read the bars, which rows were transcribed) starts at the card's inset, as its title and its
+   rows do, and stops at the measure. */
+.records__note {
+  margin: 0;
+  padding: 12px var(--console-inset);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.records__note p {
+  margin: 0;
+  max-width: var(--console-measure);
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.records__note .tag { margin: 0 4px 0 0; }
+
+/* A second line under a cell's own (a vaccine under its dose's date, a brand under its medicine). */
+.records__under {
+  display: block;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  font-weight: 400;
+}
+
+/* What the immunisations protect against (Protection.tsx): each disease's interval as a bar from its latest dose to
+   its end, the part used dim and the part left blue, today a light tick between them. A lifelong protection (or one
+   with no booster set) is a full, softer bar; a course short of its doses is hatched; an ended interval is all dim.
+   Calm colours only, never a status's red. */
+.records__note a,
+.protection__fresh a { color: inherit; }
+.protection__fresh > * + * { margin-top: 3px; }
+
+.fresh {
+  position: relative;
+  height: 8px;
+  border-radius: var(--c-radius-xs);
+  background: var(--c-line-2);
+  overflow: hidden;
+}
+
+.fresh__left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--c-series-1);
+}
+
+.fresh--course .fresh__left {
+  background: repeating-linear-gradient(135deg, var(--c-blue) 0 4px, var(--health-course-hatch) 4px 8px);
+}
+
+.fresh--ended .fresh__left { display: none; }
+.fresh--lasting { background: var(--health-lasting); }
+
+.fresh__today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--c-text);
+}
+
+.fresh--ended .fresh__today { margin-left: -2px; }
+
+.fresh__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}
+
+.health__rubric {
+  white-space: normal;
+}
+
+.provenance {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.provenance h4 {
+  margin: 0;
+}
+
+.provenance__explain {
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.provenance__numbers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+/* A row of the assessment: its name, its value, Everlab's word for it, how this page judges it and the report's
+   page, each in a track of its own, the same down every group: the values start on one line, and the badges and the
+   page numbers each on theirs, whichever of them a row has. */
+.provenance__numbers li {
+  display: grid;
+  grid-template-columns: 14em 10em 8.5em 7em auto;
+  justify-content: start;
+  align-items: baseline;
+  column-gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.provenance__numbers li > span:first-child { grid-column: 1; }
+.provenance__numbers li > b { grid-column: 2; }
+.provenance__numbers .provenance__everlab { grid-column: 3; }
+.provenance__numbers .pill { grid-column: 4; justify-self: start; }
+.provenance__numbers .provenance__page { grid-column: 5; }
+
+.provenance__everlab,
+.provenance__page {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.health__sources {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  display: grid;
+  gap: 8px;
+}
+
+.health__sources p {
+  margin: 0;
+}
+
+.health__sources ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.health__sources b {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .test { grid-template-columns: minmax(0, 1fr); }
+  /* A phone has no room for the tracks: a row's name on a line of its own, the rest after it in a line. */
+  .provenance__numbers li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .provenance__numbers li > span:first-child { flex-basis: 100%; }
+}

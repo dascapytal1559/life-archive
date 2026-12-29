@@ -1,0 +1,109 @@
+/* The AI usage page's own palette, beside the console's tokens (viewer/skin/console.tokens.css): T3 Code's, since the
+   page follows T3's Usage page (usageFormat.ts). Each provider in T3's colour (its usageProviders.ts: Claude Code's
+   clay, Codex in the text's own ink, Grok Build a lighter ink), with DeepSeek's and local models' own, which T3 has not; the apps' two; four for the computers, by name; the breakdowns' parts in T3's split colours (its
+   usageSplitPalette.ts and usageBreakdowns.ts): phone amber and computer blue, each with its direct and orchestrated
+   in neighbouring hues, the processes a rose, a green, a blue and an amber, the kinds of work T3's six (a warm grey,
+   a red, a green, a plum, a teal and a leaf, by a group's place in the captain's order) with Other in the ink at 36,
+   and three shades of each for its members (a member's place among them, from the largest), all a touch lighter at night (T3 adds 0.08 of lightness, `--au-lift`, which a group's own colour takes too); T3's
+   logo on a chart note, its wordmark white on its blue; the directions in T3's greys, ink at so many parts in a hundred; a card's tree, the muted ink at 40
+   parts over the card; the limits' track, the hatched part of a window already used; and a folded card's bar
+   answering the pointer as T3's does, thicker under it and thinner pressed, over T3's 200 ms on its easing
+   (Tailwind's own), and a row's chevron turning over its 300 ms. */
+
+[data-skin="console"] {
+  --au-fold-dur: 0.2s;
+  --au-fold-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --au-chevron-dur: 0.3s;
+  --au-codex: var(--c-text);
+  --au-claude: #d97757;
+  --au-grok: color-mix(in oklab, var(--c-text) 72%, var(--c-page));
+  --au-cursor: #8b8b8b;
+  --au-opencode: #5b9bbd;
+  --au-antigravity: #8c7bd1;
+  --au-deepseek: #4d6bfe;
+  --au-local: #4d9f8a;
+  --au-grok-bot: color-mix(in oklab, var(--c-text) 45%, var(--c-page));
+  --au-phone: oklch(0.74 0.145 66);
+  --au-phone-orchestrated: oklch(0.68 0.17 42);
+  --au-phone-direct: oklch(0.78 0.15 92);
+  --au-computer: oklch(0.58 0.17 264);
+  --au-computer-direct: oklch(0.62 0.14 236);
+  --au-computer-orchestrated: oklch(0.52 0.19 290);
+  --au-app-t3: oklch(0.55 0.2 262);
+  --au-app-infinitary: oklch(0.68 0.14 55);
+  --au-machine-1: oklch(0.62 0.1 215);
+  --au-machine-2: oklch(0.5 0.13 335);
+  --au-machine-3: oklch(0.7 0.13 75);
+  --au-machine-4: oklch(0.62 0.1 145);
+  --au-journal: oklch(0.62 0.16 355);
+  --au-routines: oklch(0.6 0.11 160);
+  --au-incident: oklch(0.58 0.15 250);
+  --au-direct: oklch(0.76 0.14 80);
+  --au-lift: 0;
+  --au-work-1: oklch(0.6 0.02 60);
+  --au-work-2: oklch(0.52 0.17 15);
+  --au-work-3: oklch(0.62 0.08 150);
+  --au-work-4: oklch(0.5 0.13 330);
+  --au-work-5: oklch(0.6 0.1 185);
+  --au-work-6: oklch(0.6 0.1 115);
+  --au-work-other: color-mix(in oklab, var(--c-text) 36%, var(--c-page));
+  /* Each kind of work's three member shades (T3's), lifted at night with the rest. */
+  --au-work-1-m1: oklch(calc(0.48 + var(--au-lift)) 0.035 70);
+  --au-work-1-m2: oklch(calc(0.68 + var(--au-lift)) 0.045 100);
+  --au-work-1-m3: oklch(calc(0.74 + var(--au-lift)) 0.02 60);
+  --au-work-2-m1: oklch(calc(0.46 + var(--au-lift)) 0.16 358);
+  --au-work-2-m2: oklch(calc(0.62 + var(--au-lift)) 0.15 30);
+  --au-work-2-m3: oklch(calc(0.7 + var(--au-lift)) 0.1 10);
+  --au-work-3-m1: oklch(calc(0.54 + var(--au-lift)) 0.11 138);
+  --au-work-3-m2: oklch(calc(0.68 + var(--au-lift)) 0.1 165);
+  --au-work-3-m3: oklch(calc(0.74 + var(--au-lift)) 0.06 150);
+  --au-work-4-m1: oklch(calc(0.44 + var(--au-lift)) 0.14 318);
+  --au-work-4-m2: oklch(calc(0.6 + var(--au-lift)) 0.13 345);
+  --au-work-4-m3: oklch(calc(0.7 + var(--au-lift)) 0.08 330);
+  --au-work-5-m1: oklch(calc(0.52 + var(--au-lift)) 0.12 170);
+  --au-work-5-m2: oklch(calc(0.7 + var(--au-lift)) 0.1 196);
+  --au-work-5-m3: oklch(calc(0.76 + var(--au-lift)) 0.07 185);
+  --au-work-6-m1: oklch(calc(0.5 + var(--au-lift)) 0.12 108);
+  --au-work-6-m2: oklch(calc(0.68 + var(--au-lift)) 0.11 132);
+  --au-work-6-m3: oklch(calc(0.76 + var(--au-lift)) 0.07 118);
+  /* The day under the pointer, shaded as T3 shades it: the ink at 8 parts in a hundred. */
+  --au-hover-day: color-mix(in oklab, var(--c-text) 8%, transparent);
+  /* T3's blue a step darker (Tailwind's blue-600 for its 500), so the badge's white 10px word passes 4.5:1 (5.2:1). */
+  --au-t3-badge: oklch(0.546 0.245 262.881);
+  --au-t3-badge-ring: rgb(255 255 255 / 0.25);
+  --au-t3-badge-text: #fff;
+  --au-type-input: color-mix(in oklab, var(--c-text) 44%, var(--c-page));
+  --au-type-cache-read: color-mix(in oklab, var(--c-text) 30%, var(--c-page));
+  --au-type-cache-write: color-mix(in oklab, var(--c-text) 72%, var(--c-page));
+  --au-type-uncached: color-mix(in oklab, var(--c-text) 60%, var(--c-page));
+  --au-type-output: var(--c-text);
+  --au-tree: color-mix(in oklab, var(--c-muted) 40%, var(--c-surface));
+  --au-track: color-mix(in oklab, var(--c-text) 7%, var(--c-page));
+  --au-hatch: color-mix(in oklab, var(--c-text) 14%, var(--c-page));
+  --au-limit-other: color-mix(in oklab, var(--c-text) 38%, var(--c-page));
+  --au-limit-claude: color-mix(in oklab, #d97757 35%, var(--c-page));
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --au-phone: oklch(0.82 0.145 66);
+  --au-phone-orchestrated: oklch(0.76 0.17 42);
+  --au-phone-direct: oklch(0.86 0.15 92);
+  --au-computer: oklch(0.66 0.17 264);
+  --au-computer-direct: oklch(0.7 0.14 236);
+  --au-computer-orchestrated: oklch(0.6 0.19 290);
+  --au-machine-1: oklch(0.72 0.1 215);
+  --au-machine-2: oklch(0.6 0.13 335);
+  --au-machine-3: oklch(0.78 0.13 75);
+  --au-machine-4: oklch(0.7 0.1 145);
+  --au-journal: oklch(0.7 0.16 355);
+  --au-routines: oklch(0.68 0.11 160);
+  --au-incident: oklch(0.66 0.15 250);
+  --au-direct: oklch(0.84 0.14 80);
+  --au-lift: 0.08;
+  --au-work-1: oklch(0.68 0.02 60);
+  --au-work-2: oklch(0.6 0.17 15);
+  --au-work-3: oklch(0.7 0.08 150);
+  --au-work-4: oklch(0.58 0.13 330);
+  --au-work-5: oklch(0.68 0.1 185);
+  --au-work-6: oklch(0.68 0.1 115);
+}

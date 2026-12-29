@@ -1,0 +1,355 @@
+/* An activity's playback (Playback.tsx): the scene full screen, the title and the moment's readouts over its top,
+   the controls over its foot, each on a dark glass so they read over the light and the dark map and the city.
+   It is the seam's dialog (viewer/ui/dialog.css), its panel the part `pb`, in the browser's top layer: the seam's
+   column at a reading width, beside the rail, is undone here for the whole window, as it was. The seam's dimmed page
+   behind it is hidden under it. */
+
+[data-part="pb"] {
+  position: fixed;
+  inset: 0;
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: var(--pb-stage);
+  color: var(--pb-text);
+}
+
+.pb__wait {
+  display: grid;
+  place-content: center;
+  gap: 16px;
+  height: 100%;
+  padding: 16px;
+  text-align: center;
+}
+
+.pb__player,
+.pb__stage,
+[data-part="pb"] .pb__scene {
+  position: absolute;
+  inset: 0;
+}
+
+[data-part="pb"] .pb__scene {
+  visibility: hidden;
+}
+
+[data-part="pb"] .pb__scene--shown {
+  visibility: visible;
+}
+
+.pb__loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--c-radius-pill);
+  background: var(--pb-glass);
+  font-size: var(--c-size-base);
+}
+
+/* The marker: a dot in the trail's colour, ringed in white, a slow pulse about it. */
+.pb-marker {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.pb-marker__dot {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--c-radius-round);
+  background: var(--pb-trail);
+  box-shadow: 0 0 0 3px var(--pb-marker), var(--pb-marker-shadow);
+}
+
+.pb-marker__pulse {
+  position: absolute;
+  inset: -12px;
+  border-radius: var(--c-radius-round);
+  background: var(--pb-glow);
+  animation: pb-pulse var(--pb-pulse) var(--c-ease-out) infinite;
+}
+
+@keyframes pb-pulse {
+  from { transform: scale(0.4); opacity: 0.9; }
+  to { transform: scale(1.4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-marker__pulse { animation: none; opacity: 0.4; }
+}
+
+.pb__top,
+.pb__stats,
+.pb__controls,
+.pb__note {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--pb-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--pb-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.pb__top {
+  top: 16px;
+  padding: 8px 12px 8px 8px;
+}
+
+[data-part="pb"] .pb__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  /* None, as the console's reset of its own buttons gave it when the playback was drawn outside the page's view. */
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-lg);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-part="pb"] .pb__close:focus-visible {
+  background: var(--pb-hover);
+}
+
+@media (hover: hover) {
+  [data-part="pb"] .pb__close:hover {
+    background: var(--pb-hover);
+  }
+}
+
+.pb__title {
+  min-width: 0;
+  flex: 1;
+}
+
+.pb__title h2 {
+  margin: 0;
+  font-size: var(--c-size-xl);
+  font-weight: 600;
+}
+
+.pb__title span {
+  color: var(--pb-faint);
+  font-size: var(--c-size-sm);
+}
+
+/* What the route is shown over, and the speed: each the seam's segmented control under a name of the page's
+   (viewer/ui/segmented.tsx), drawn here as a row of chips, the chosen one filled. */
+[data-part="pb-kinds"],
+[data-part="pb-speeds"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* At today's weight (two classes' worth), so the console's focus ring (`.console :focus-visible`, a later sheet) still
+   rounds a focused chip as it did. */
+:is([data-part="pb-kinds"], [data-part="pb-speeds"]) > [data-part="segment"],
+[data-part="pb"] .pb__button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--pb-line);
+  border-radius: var(--c-radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--c-size-md);
+  cursor: pointer;
+}
+
+[data-part="pb"] :is([data-part="pb-kinds"], [data-part="pb-speeds"]) > [data-part="segment"][data-checked] {
+  border-color: var(--pb-trail);
+  background: var(--pb-trail);
+  color: var(--pb-ink);
+  font-weight: 600;
+}
+
+/* A kind that failed to load: shown, faint, and cannot be chosen. */
+[data-part="pb"] :is([data-part="pb-kinds"], [data-part="pb-speeds"]) > [data-part="segment"][data-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pb__stats {
+  top: 76px;
+  margin: 0;
+  padding: 10px 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.pb__stat {
+  min-width: 84px;
+}
+
+.pb__stat dt {
+  color: var(--pb-faint);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pb__stat dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-3xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.pb__zone {
+  padding: 1px 6px;
+  border-radius: var(--c-radius-sm);
+  background: var(--zone, var(--c-faint));
+  color: var(--pb-ink);
+  font-size: var(--c-size-sm);
+  font-weight: 700;
+}
+
+.pb__why {
+  max-width: 260px;
+  color: var(--pb-faint);
+  font-family: var(--c-sans);
+  font-size: var(--c-size-sm);
+}
+
+.pb__note {
+  top: 150px;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: var(--c-size-md);
+}
+
+/* The controls, above the scene's credits (OpenStreetMap's and the terrain's, or Google's and Cesium's). */
+.pb__controls {
+  bottom: 40px;
+  padding: 8px 12px 8px 8px;
+}
+
+[data-part="pb"] .pb__play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-round);
+  background: var(--pb-trail);
+  color: var(--pb-ink);
+  cursor: pointer;
+}
+
+/* The playback opens with the focus on Play: it stays round under the console's focus ring, which would square it. */
+[data-part="pb"] .pb__play:focus-visible {
+  border-radius: var(--c-radius-round);
+}
+
+[data-part="pb"] .pb__play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.pb__scrub {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--pb-trail);
+}
+
+/* The scenes' own credits stay readable, and clear of the controls. */
+[data-part="pb"] .maplibregl-ctrl-attrib,
+[data-part="pb"] .cesium-viewer-bottom {
+  font-size: var(--c-size-xs);
+}
+
+[data-part="pb"] .cesium-viewer-bottom {
+  bottom: 4px;
+}
+
+@media (max-width: 640px) {
+  .pb__top {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+  }
+
+  [data-part="pb-kinds"] {
+    width: 100%;
+  }
+
+  .pb__stats {
+    top: auto;
+    bottom: 152px;
+    left: 8px;
+    right: 8px;
+    gap: 8px 12px;
+    padding: 8px 12px;
+  }
+
+  .pb__stat {
+    min-width: 72px;
+  }
+
+  .pb__stat dd {
+    font-size: var(--c-size-xl);
+  }
+
+  .pb__note {
+    top: 104px;
+    left: 8px;
+    right: 8px;
+  }
+
+  .pb__controls {
+    bottom: 36px;
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+  }
+
+  [data-part="pb-speeds"] {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* The activity page's way in, over its route's map. */
+.ex-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  min-height: 34px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: var(--c-radius-pill);
+  background: var(--c-accent);
+  color: var(--c-surface);
+  font: inherit;
+  font-size: var(--c-size-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ex-play svg {
+  width: 18px;
+  height: 18px;
+}

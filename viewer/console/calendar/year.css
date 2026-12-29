@@ -1,0 +1,319 @@
+/* The Calendar's year (YearGrid.tsx), in the console's tokens: a surface of twelve small months,
+   six a row on a wide screen, four, three, then two on a phone (the box's own width decides, a container query); each
+   day a rounded square, nothing in the page's grey and four steps of the calendars' one hue for how much
+   (calendar.tokens.css), as GitHub's graph shades a day; a month a button, opening the month. */
+
+.cal-year-col {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-year-box {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+
+.cal-year {
+  padding: 14px 20px 20px;
+}
+
+.cal-year__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.cal-year__note {
+  min-width: 0;
+}
+
+.cal-year__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  cursor: help;
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}
+
+.cal .cal-year__legend .cal-yday--key {
+  width: 11px;
+  aspect-ratio: 1;
+  border-radius: var(--c-radius-2xs);
+}
+
+.cal-year__legend .cal-yday--key:first-of-type {
+  margin-left: 4px;
+}
+
+.cal-year__legend .cal-yday--key:last-of-type {
+  margin-right: 4px;
+}
+
+.cal-year__months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 18px;
+}
+
+@container (min-width: 520px) {
+  .cal-year__months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 760px) {
+  .cal-year__months {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px 22px;
+  }
+}
+
+@container (min-width: 1180px) {
+  .cal-year__months {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* A month: one button, its name over its days, opening the month; on hovering a soft surface behind it. */
+.cal .cal-ymonth {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  width: calc(100% + 16px);
+  margin: -8px;
+  padding: 8px;
+  border-radius: var(--c-radius-lg);
+  transition: background-color var(--c-dur-fast) var(--c-ease);
+}
+
+.cal .cal-ymonth:hover {
+  background: color-mix(in srgb, var(--c-text) 4%, var(--c-surface));
+}
+
+.cal .cal-ymonth:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 0;
+}
+
+.cal-ymonth__name {
+  display: block;
+  margin: 0 0 6px;
+  padding: 1px 0;
+  font-size: var(--c-size-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+
+.cal-ymonth:hover .cal-ymonth__name {
+  color: var(--c-accent);
+}
+
+.cal-ymonth.is-now .cal-ymonth__name {
+  color: var(--c-accent);
+}
+
+.cal-ymonth__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.cal-ymonth__head {
+  font-size: var(--c-size-2xs);
+  text-align: center;
+  color: var(--c-faint);
+  padding-bottom: 2px;
+}
+
+/* A month keeps six weeks of room whatever it has (YearGrid.tsx's blanks after its last day), so every month's tally
+   starts on one line across a row. */
+.cal-yblank {
+  aspect-ratio: 6 / 5;
+  min-width: 0;
+}
+
+/* A month's own tally under its days: each kind's icon and count, small and muted, wrapping when the month is narrow.
+   Its block is two lines tall whatever it holds (two of its lines and the gap between them), so a busy month that
+   wraps to a second does not stand taller than its neighbours. */
+.cal-ymonth__tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 2px 9px;
+  min-height: calc(2 * 1.3em + 2px);
+  margin-top: 7px;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  line-height: 1.3;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-ymonth__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.cal .cal-ymonth__count .icon {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+
+/* A day: its date small in its square (a little wider than tall, so a year fits a laptop's height), shaded by how
+   much happened. */
+.cal .cal-yday {
+  aspect-ratio: 6 / 5;
+  min-width: 0;
+  border-radius: var(--c-radius-xs);
+  background: var(--c-surface-2);
+  color: var(--c-faint);
+  font-size: var(--c-size-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: box-shadow var(--c-dur-fast) var(--c-ease);
+}
+
+[data-theme="dark"] .cal .cal-yday[data-shade="0"],
+[data-theme="dark"] .cal-yday--key[data-shade="0"] {
+  background: color-mix(in srgb, var(--c-text) 7%, var(--c-surface));
+}
+
+.cal-yday--key {
+  display: inline-block;
+  background: var(--c-surface-2);
+}
+
+.cal .cal-yday[data-shade="1"],
+.cal-yday--key[data-shade="1"] {
+  background: var(--cal-fill-1);
+  color: var(--c-muted);
+}
+
+.cal .cal-yday[data-shade="2"],
+.cal-yday--key[data-shade="2"] {
+  background: var(--cal-fill-2);
+  color: var(--c-text);
+}
+
+.cal .cal-yday[data-shade="3"],
+.cal-yday--key[data-shade="3"] {
+  background: var(--cal-fill-3);
+  color: var(--c-surface);
+}
+
+.cal .cal-yday[data-shade="4"],
+.cal-yday--key[data-shade="4"] {
+  background: var(--cal-fill-4);
+  color: var(--c-surface);
+}
+
+.cal .cal-yday.is-future {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-faint);
+}
+
+.cal .cal-yday:hover {
+  box-shadow: inset 0 0 0 1.5px var(--c-line-2);
+}
+
+.cal .cal-yday.is-today {
+  box-shadow: 0 0 0 1.5px var(--c-surface), 0 0 0 3px var(--c-text);
+  font-weight: 600;
+}
+
+/* The tip over a day (the seam's PointerTip, which places it 8 px above the day's square, or below it where there is no
+   room): its date and counts, each with its kind's icon. It never takes the pointer, so the day under it still shows. */
+.cal-ytip {
+  pointer-events: none;
+  min-width: 140px;
+  max-width: 240px;
+  padding: 8px 11px 9px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--c-shadow), 0 6px 18px rgba(0, 0, 0, 0.12);
+  font-size: var(--c-size-sm);
+  line-height: 1.35;
+}
+
+.cal-ytip strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.cal-ytip__none {
+  color: var(--c-muted);
+}
+
+.cal-ytip__counts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-ytip__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal .cal-ytip__count .icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+@media (max-width: 899px) {
+  /* On a phone the column scrolls, the months' box growing with them, so the months have the screen. */
+  .cal-year-col {
+    gap: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .cal-year-box {
+    flex: none;
+    overflow: visible;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .cal-year {
+    padding: 12px var(--console-gutter) 18px;
+  }
+
+  .cal-year__head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+}

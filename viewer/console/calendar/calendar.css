@@ -1,0 +1,759 @@
+/* The Calendar view (CalendarView.tsx), in the console's tokens (viewer/skin/console.tokens.css's --c-*): the reference's soft week
+   calendar as the console draws it. The bar, the kinds' toggles under it, then the view across the whole width, one
+   surface on a hairline (the day's is day.css's, the week's list week.css's, the year's year.css's); the week is one
+   scroller, the days' heads and the kinds' rows sticky at its top and their labels' gutter sticky at its left. Its
+   rules select by no kind: a kind's own look (its icon's colour, its row's) is its owner's sheet's (a module's, loaded with its page half: modules/<id>/viewer/calendar.css),
+   by its classes (cal-card--<kind>, cal-mdot--<kind>, cal-wrow--<kind>). */
+
+.cal {
+  --cal-gutter: 72px;
+  --cal-head: 58px;
+  /* A row's inset: the room from its box's edge to its icon, and from its icon to its words, the same both sides ("the
+     space left of the icon and the right of the icon is the same") and the same as the room above the icon ("shrink the
+     left and right to match the top"): a week's card's top edge, 1px, its padding, 4px, and half of what its 14px first
+     line has over its 13px icon. Every row of the week (a card, a quiet line, a summary) and of the day (day.css's
+     .cal-tl sets its own) is the same box: one with a card behind it draws the card inside the room a quiet row takes,
+     so no highlight is wider than a row without one and icons and words line up. */
+  --cal-row-inset: 5.5px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* The view's own reset for its buttons (the console's covers the shell alone), at no weight, so every rule below wins. */
+:where(.cal button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cal .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* An event's icon as its timeline's dot, the day's (day.css) and the week's (week.css) alike: the icon, its kind's
+   colour (cal-card--<kind> on the dot), round on the ground it sits on (--tldot-bg, the view's surface unless its row
+   draws a card behind it) and ringed in it, so the line through the dots stops short of each icon. Its size is the
+   view's (--tldot-size, 13px unless a view or a kind sets another). */
+.cal-tldot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tldot-size, 13px);
+  height: var(--tldot-size, 13px);
+  border-radius: var(--c-radius-round);
+  background: var(--tldot-bg, var(--c-surface));
+  box-shadow: 0 0 0 2px var(--tldot-bg, var(--c-surface));
+}
+
+.cal .cal-tldot .icon {
+  width: var(--tldot-size, 13px);
+  height: var(--tldot-size, 13px);
+  stroke-width: 1.9;
+}
+
+/* The bar: the month, the span and the count; Today, previous and next, its first line the frame's --console-top under
+   the tabs as every page's is. The buttons, the title, the chips and the calendar one step apart as drawn, 12px from
+   the buttons to the title's capitals, from its last line to the chips and from the chips to the calendar: the title's
+   lines carry the rest of that room themselves. */
+.cal__bar {
+  flex: none;
+  /* The views, Today and the arrows first, left-aligned under the page's tabs, then the title beneath them. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: var(--console-top) var(--console-gutter) 7px;
+}
+
+.cal__title h2 {
+  margin: 0;
+  font-size: var(--c-size-3xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.cal__span {
+  display: block;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal__nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.cal__nav button {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--c-size-md);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--c-shadow);
+}
+
+@media (hover: hover) {
+  .cal__nav button:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+/* Today, on today: it stays a Tab stop (aria-disabled), and does nothing. */
+.cal__nav button[aria-disabled="true"] {
+  color: var(--c-disabled);
+  cursor: default;
+  background: var(--c-surface);
+}
+
+.cal__nav .cal__today {
+  padding: 0 12px;
+}
+
+/* On a touch screen (../../ui/touch.css) the two arrows are narrower than a finger and the nav's gap apart, from each
+   other and from Today: the first takes the gap before it, which Today's area never enters, and the gap after it (a
+   reach is counted from inside the button's own 1px edge); the second takes none of that gap, and all it needs from
+   the free room after it. */
+.cal__nav > button:nth-last-child(2) {
+  --touch-inline-start: 6px;
+  --touch-inline-end: 7px;
+}
+
+.cal__nav > button:last-child {
+  --touch-inline-start: 0px;
+}
+
+.cal__nav .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.cal__error {
+  margin: 0 var(--console-gutter) 10px;
+}
+
+/* The kinds' toggles, a pill each in its kind's colour when on. Longer than the page's column is wide, the row scrolls
+   sideways inside the seam's strip (../../ui/strip.tsx), which fades an edge only while more lies that way and gives a
+   mouse a button there; the page itself never scrolls sideways. The row is the column's: it starts and ends on the
+   frame's edges, where the view under it does, so its fade and its button are inside the frame, never in the gutter. */
+.cal__filters {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 var(--console-gutter);
+  padding: 0 0 12px;
+  min-width: 0;
+}
+
+[data-part="cal-kinds-strip"] {
+  flex: 1;
+}
+
+/* Room round the row, laid over the page's, for a chip's shadow and the focus ring, which a scroller would clip. The
+   strip itself is the frame's width, and its buttons stand in from its edges, so from the frame's. */
+[data-part="cal-kinds-strip"] > [data-part="strip-view"] {
+  margin: -4px;
+  padding: 4px;
+}
+
+/* The seam's toolbar (Kinds.tsx): each chip a toggle button (`cal-kind`, pressed while its kind is shown), but Calls,
+   a pill of its own (`.cal-kind--split`) round its toggle (`cal-kind-main`) and its menu's button (`cal-kind-caret`).
+   What a chip shows sits in a box of no box of its own (`.cal-kind__face`), which carries its kind's colour. */
+[data-part="cal-kinds"] {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  /* On a touch screen a chip's area (../../ui/touch.css; a filter's, so the small one) goes half the gap past its
+     edge at most, where its neighbour's begins. */
+  --touch-inline: 3px;
+}
+
+:is([data-part="cal-kind"], .cal-kind--split) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-pill);
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+  color: var(--c-faint);
+  white-space: nowrap;
+  transition: background-color var(--c-dur-fast) var(--c-ease), border-color var(--c-dur-fast) var(--c-ease), color var(--c-dur-fast) var(--c-ease);
+}
+
+.cal-kind__face {
+  display: contents;
+}
+
+/* The name and the count, one line of text: the browser sets the count's smaller figures on the name's baseline, and
+   the chip centres the line. */
+.cal-kind__name:not(:last-child) {
+  margin-inline-end: 6px;
+}
+
+.cal .cal-kind__face .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--c-faint);
+}
+
+:is([data-part="cal-kind"], .cal-kind--split):hover {
+  border-color: var(--c-line-2);
+  color: var(--c-muted);
+}
+
+:is([data-part="cal-kind"][aria-pressed="true"], .cal-kind--split.is-on, .cal-kind--panel) {
+  background: var(--c-surface);
+  border-color: var(--c-line-2);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow);
+}
+
+/* A panel's chip (a phone's week's People: Kinds.tsx's PanelChip) is never off, and is lit while its panel is open. */
+.cal-kind--panel[aria-expanded="true"] {
+  background: var(--c-line);
+}
+
+/* The Calls toggle, split: its name toggles, its caret opens the menu of which calls (Unknown calls, Missed calls). */
+.cal-kind--split {
+  position: relative;
+  gap: 0;
+  padding: 0;
+}
+
+/* Its two buttons touch: neither's area goes over the other, and the caret's, narrower than its size, grows away from
+   the toggle. */
+.cal-kind--split > [data-part="cal-kind-main"] {
+  --touch-inline-end: 0px;
+}
+
+.cal-kind--split > [data-part="cal-kind-caret"] {
+  --touch-inline-start: 0px;
+}
+
+.cal-kind--split > :is([data-part="cal-kind-main"], [data-part="cal-kind-caret"]) {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+[data-part="cal-kind-main"] {
+  gap: 6px;
+  padding: 0 6px 0 9px;
+  border-radius: var(--c-radius-pill) 0 0 var(--c-radius-pill);
+}
+
+/* After the rule above, which it outweighs by coming later. */
+.cal-kind--split > [data-part="cal-kind-caret"] {
+  padding: 0 8px 0 5px;
+  border-left: 1px solid var(--c-line);
+  border-radius: 0 var(--c-radius-pill) var(--c-radius-pill) 0;
+  color: var(--c-muted);
+}
+
+/* Its icon takes the caret's colour, so the caret at work hides it with its words (../../ui/atWork.css). */
+.cal .cal-kind--split [data-part="cal-kind-caret"] .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.cal-kind--split > [data-part="cal-kind-caret"]:is(:hover, [aria-expanded="true"]) {
+  background: var(--c-line);
+}
+
+/* The seam's menu the caret opens (menu.css), as the chip's own menu was drawn: in the chip's words' size, a little
+   narrower, its items a little closer, its shadow the surface's. */
+.cal-kind--split [data-part="menu"] {
+  min-width: 160px;
+  font-size: var(--c-size-sm);
+  box-shadow: var(--c-shadow);
+}
+
+.cal-kind--split [data-part="menu-item"] {
+  padding: 6px 8px;
+}
+
+/* The body: the view, the whole width. */
+.cal__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 var(--console-gutter) 20px;
+  position: relative;
+}
+
+.cal-group__count {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}
+
+.cal-group__none {
+  padding: 3px 0 5px 24px;
+  font-size: var(--c-size-sm);
+  color: var(--c-faint);
+}
+
+.cal-person__words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.cal-person__note {
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 5px 6px;
+  margin: 0 -6px;
+  width: calc(100% + 12px);
+  border-radius: var(--c-radius);
+  font-size: var(--c-size-md);
+}
+
+@media (hover: hover) {
+  .cal-person:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+.cal-person__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The week's box (WeekList.tsx). */
+.cal-grid-box {
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  overflow: hidden;
+}
+
+.cal-scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cal-grid {
+  display: grid;
+  min-width: 100%;
+  position: relative;
+}
+
+.cal-corner,
+.cal-dayhead {
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.cal-corner {
+  padding: 0 8px;
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--c-line);
+}
+
+.cal-corner {
+  top: 0;
+  z-index: 5;
+  height: var(--cal-head);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-zone {
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+  background: var(--c-surface-2);
+  border-radius: var(--c-radius-pill);
+  padding: 3px 7px;
+}
+
+.cal-dayhead {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--cal-head);
+  border-right: 1px solid var(--c-line);
+}
+
+.cal-dayhead.is-last {
+  border-right: 0;
+}
+
+.cal-day {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  position: relative;
+  color: var(--c-muted);
+}
+
+.cal-day:hover {
+  color: var(--c-text);
+}
+
+.cal-day__num {
+  font-size: var(--c-size-3xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A day's name is words: the text face, written as words are (the number face is for its date beside it). */
+.cal-day__name {
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}
+
+.cal-dayhead.is-today .cal-day {
+  color: var(--c-text);
+}
+
+.cal-dayhead.is-today .cal-day__name {
+  color: var(--c-text);
+}
+
+.cal-dayhead.is-today .cal-day::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--c-text);
+  border-radius: var(--c-radius-2xs);
+}
+
+.cal-dayhead.is-picked .cal-day__num {
+  color: var(--c-accent);
+}
+
+/* The kinds' rows over the week's lanes (WeekList.tsx draws their boxes, a kind what is in them): each sticky under the
+   days' heads and the rows before it, in the kinds' order, its place and height set on its boxes (--cal-row-top,
+   --cal-row-h), so a kind's row needs no line here; its label in the gutter at the left. A day's summary in a row
+   that opens the day (WeekSum: the agents', the rituals') is a quiet line with its kind's icon. */
+.cal-wrow-label,
+.cal-wrow {
+  position: sticky;
+  top: calc(var(--cal-head) + var(--cal-row-top));
+  height: var(--cal-row-h);
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+  border-right: 1px solid var(--c-line);
+}
+
+.cal-wrow-label {
+  left: 0;
+  z-index: 3;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+}
+
+.cal-wrow {
+  z-index: 2;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cal-wrow.is-last {
+  border-right: 0;
+}
+
+/* A summary is a row of the week's (week.css's .cal-wev): its box, border and inset the same, so its icon and words sit
+   where a card's do in the lane under it. */
+.cal-wsum {
+  display: flex;
+  align-items: center;
+  gap: var(--cal-row-inset);
+  width: 100%;
+  min-width: 0;
+  padding: 3px var(--cal-row-inset);
+  border: 1px solid transparent;
+  border-radius: var(--c-radius-sm);
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+}
+
+.cal-wsum:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+.cal-wsum span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As big as a card's (week.css's .cal-wev__head .icon), so their words start level too. */
+.cal-wsum .icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.cal-faces {
+  display: flex;
+  margin-top: auto;
+  padding-top: 3px;
+}
+
+.cal-face {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--c-radius-round);
+  margin-left: -5px;
+  border: 1.5px solid var(--c-surface-2);
+  background: oklch(var(--cal-face-lightness) var(--cal-face-chroma) var(--face-h, 200));
+  color: var(--c-text);
+  font: 500 var(--c-size-2xs)/15px var(--c-sans);
+  font-style: normal;
+  text-align: center;
+  letter-spacing: 0.02em;
+  flex: none;
+  overflow: hidden;
+}
+
+.cal-face:first-child {
+  margin-left: 0;
+}
+
+.cal-face--more {
+  background: var(--c-surface);
+  border-color: var(--c-line-2);
+  color: var(--c-muted);
+}
+
+/* The tint is the same rule as by day, its tokens taking their night values (calendar.tokens.css); it is set again here
+   only for this rule's weight: at night it puts the tint over the "more" face's own ground (.cal-face--more), and,
+   loaded after friend map's dayPeople.css (a module's sheets load before the console's), over a group's
+   (.cal .cal-face--group), as it always has. */
+[data-theme="dark"] .cal-face {
+  background: oklch(var(--cal-face-lightness) var(--cal-face-chroma) var(--face-h, 200));
+  border-color: var(--c-surface-2);
+}
+
+.cal-person .cal-face {
+  width: 22px;
+  height: 22px;
+  margin-left: 0;
+  border-color: var(--c-surface);
+  font-size: var(--c-size-2xs);
+  line-height: 19px;
+}
+
+@media (max-width: 899px) {
+  .cal {
+    /* The room above a phone's card's icon: its edge, 1px, its padding, 5px, and half of what its 20px line has over
+       its 13px icon; less the 1px edge a summary has at its side. An event has none there: its icon is the console's
+       gutter from the screen's edge (week.css's --wev-side), and this is the room on from it to its words. */
+    --cal-row-inset: 8.5px;
+  }
+
+  .cal__bar {
+    padding-bottom: 8px;
+  }
+
+  .cal__title h2 {
+    font-size: var(--c-size-xl);
+  }
+
+  .cal__nav button {
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .cal__error {
+    margin: 0 var(--console-gutter) 8px;
+  }
+
+  /* The kinds' toggles are their icons alone (their names in their titles), as far over the day as the title is over
+     them: one line that scrolls under a finger, from the screen's edge to its edge, the gutter the scroller's own so
+     a chip goes all the way to the edge before it fades. */
+  .cal__filters {
+    margin: 0;
+    padding: 0 0 12px;
+    gap: 8px;
+  }
+
+  [data-part="cal-kinds-strip"] > [data-part="strip-view"] {
+    margin: -4px 0;
+    padding: 4px calc(var(--console-gutter) + env(safe-area-inset-right)) 4px var(--console-gutter);
+  }
+
+  [data-part="cal-kind"] {
+    padding: 0 8px;
+  }
+
+  .cal-kind__name {
+    display: none;
+  }
+
+  /* With no count either, the chip's words hold nothing it shows, and take no room (no gap after the icon). */
+  .cal-kind__words:not(:has(> .cal-kind__count)) {
+    display: none;
+  }
+
+  .cal__body {
+    padding: 0;
+  }
+}
+
+/* Day, Week, Month and Year (a phone's Week, Month and Year), in the bar: the seam's segmented control under the
+   calendar's own name (`cal-modes`), its segments joined, the one shown (data-checked) filled. Its segments are buttons, so `.cal__nav button` above
+   reaches them too: these outweigh it where they differ. */
+.cal__nav [data-part="cal-modes"] {
+  display: inline-flex;
+  margin-right: 6px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  padding: 2px;
+  background: var(--c-surface-2);
+}
+
+.cal__nav [data-part="cal-modes"] > [data-part="segment"] {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  box-shadow: none;
+  color: var(--c-muted);
+}
+
+.cal__nav [data-part="cal-modes"] > [data-part="segment"]:hover {
+  background: none;
+  color: var(--c-text);
+}
+
+/* The segments touch, so their areas stop at their edges (../../ui/touch.css), but the first's, narrower than a finger
+   on a phone ("Week"), has the group's own edge and the bar's inset before it, and the last's ("Year") half the nav's
+   room before Today after it. */
+.cal__nav [data-part="cal-modes"] > [data-part="segment"]:first-of-type {
+  --touch-inline-start: 8px;
+}
+
+/* (The last button: each segment has the library's hidden input after it.) */
+.cal__nav [data-part="cal-modes"] > [data-part="segment"]:last-of-type {
+  --touch-inline-end: 7px;
+}
+
+.cal__nav [data-part="cal-modes"] > [data-part="segment"][data-checked] {
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: 0 0 0 1px var(--c-line), var(--c-shadow);
+}
+
+@media (max-width: 899px) {
+  .cal__bar {
+    row-gap: 8px;
+  }
+
+  .cal__title {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .cal__nav [data-part="cal-modes"] > [data-part="segment"] {
+    height: 24px;
+    padding: 0 8px;
+  }
+}
+
+/* The kinds' counts (the captain: "we can just combine the count. Into the filter chips"): on the day and the year,
+   each toggle on carries its kind's count after its name. */
+/* An inline block, so the space its words begin with (Kinds.tsx's KindCount) starts its line and is never drawn. */
+.cal-kind__count {
+  display: inline-block;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
+}
+
+@media (max-width: 899px) {
+  /* On a phone the toggles are their icons and counts, on the one line (above): an area goes half the gap each way. */
+  [data-part="cal-kinds"] {
+    gap: 5px;
+    --touch-inline: 2.5px;
+  }
+
+  :is([data-part="cal-kind"], .cal-kind--split) {
+    gap: 5px;
+  }
+}
+
+/* While another view is read and the wait has outlasted an instant (CalendarView.tsx's `cal--slow`, ../../ui/slow.ts),
+   the view drawn and the chips stay as they were, disabled and drawn faint alike, their counts too: out of date, and
+   said to be by being disabled (the captain, 6 December 2026: "we're just accepting information is out of date but
+   we've disabled it to hint to the user"). A chip keeps its box, so its width changes once, straight to its new
+   number; a kind's menu (its caret) is not faint, still opening. The control pressed is at work (../../ui/atWork.css).
+   The faintness fades in, and the new view comes at once, at full strength. */
+.cal--slow .cal__body,
+.cal--slow .cal-kind__face > * {
+  opacity: var(--c-wait-opacity);
+  transition: opacity var(--c-dur) var(--c-ease);
+}

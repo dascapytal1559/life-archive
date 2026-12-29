@@ -1,0 +1,51 @@
+/* A demo's settings menu (SettingsMenu.tsx): its gear in the map's bottom-left corner, on the page's gutter and 16 px
+   off the bottom, where everything else pinned there sits, looking as the header's square buttons do (Hide's); its
+   panel, above it, is the switcher's (viewSwitcher.css's .view-switcher__menu). It is placed in the map (Demos.tsx),
+   so it slides with it as the person panel docks beside it. */
+
+.demos {
+  /* The gear's side, which a compass beside it lines up with (below). */
+  --settings-size: 34px;
+}
+
+.settings-menu__button {
+  position: absolute;
+  left: var(--page-gutter);
+  bottom: 16px;
+  box-sizing: border-box;
+  width: var(--settings-size);
+  height: var(--settings-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: color-mix(in srgb, var(--fm-float) 66%, transparent);
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+.settings-menu__button:hover,
+.settings-menu__button[data-open] {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+/* The menu opens up from the corner, so it is never taller than the window above the gear. */
+.view-switcher__menu.settings-menu {
+  max-height: calc(100dvh - 16px - var(--settings-size) - 30px);
+}
+
+/* The view's settings end the menu: their section runs to its bottom edge, with no line of its own above that edge. */
+.settings-menu > .view-switcher__settings:last-child {
+  margin-bottom: -6px;
+  border-bottom: 0;
+}
+
+/* A view with a camera (Orbits 3D) has its compass (compass.css) in the same corner: in a demo it stands beside the
+   gear, its disc's middle level with the gear's. */
+.demos:has(.settings-menu__button) .compass {
+  left: calc(var(--page-gutter) + var(--settings-size) + 10px - var(--compass-room));
+  bottom: calc(16px + (var(--settings-size) - var(--compass-disc)) / 2 - var(--compass-room));
+}

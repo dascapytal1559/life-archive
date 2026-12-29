@@ -1,0 +1,176 @@
+/* The seam's pick list (pick.tsx), by its parts' own names: the button, and the list it opens in the browser's top
+   layer, still inside the page's elements, so the skin's tokens reach it (docs/skins.md). States are the library's
+   attributes (data-open, data-highlighted, data-selected, data-starting-style, data-ending-style), and data-on on the
+   button while something is chosen, data-any on the option standing for no choice. */
+
+[data-part="pick-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 30px;
+  max-width: 260px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* A page's focus ring may round what it rings to its own corners (the console's does, from a later sheet); the
+   button keeps its own. */
+[data-part="pick-trigger"]:focus:focus-visible {
+  border-radius: var(--c-radius);
+}
+
+[data-part="pick-trigger"]:hover,
+[data-part="pick-trigger"][data-open] {
+  border-color: var(--c-faint);
+}
+
+[data-part="pick-trigger"][data-on] {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+}
+
+[data-part="pick-label"],
+[data-part="pick-caret"] {
+  color: var(--c-muted);
+}
+
+/* The label and what is chosen, one run of text (pick.tsx says why), cut short at its end on a narrow button. */
+[data-part="pick-face"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* As far from what is chosen as the button's gap: a space's width and the rest. */
+[data-part="pick-label"] {
+  margin-inline-end: calc(6px - 0.27em);
+}
+
+[data-part="pick-trigger"][data-on] [data-part="pick-summary"] {
+  color: var(--c-accent);
+}
+
+/* The list: 6 px under its button (pick.tsx places it), coming and going by the skin's popup tokens. */
+[data-part="pick-list"] {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="pick-list"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+[data-part="pick-search"] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface-2);
+}
+
+[data-part="pick-search"]:focus {
+  border-color: var(--c-accent);
+}
+
+[data-part="pick-options"] {
+  max-height: min(320px, 50vh);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+[data-part="pick-option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--c-radius-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-part="pick-option"][data-highlighted] {
+  background: var(--c-surface-2);
+}
+
+[data-part="pick-option"][data-selected] {
+  background: var(--c-accent-soft);
+}
+
+/* The option the keyboard is on (its own focus; or the highlighted one while the search field holds the focus, which
+   is what Enter takes): a ring, drawn inside the option, where the list's edge does not cut it off. The highlight's
+   tint alone is too faint to tell a state by (WCAG 1.4.11); a pointer's hover keeps the tint alone. */
+[data-part="pick-option"]:focus:focus-visible,
+[data-part="pick-list"]:has([data-part="pick-search"]:focus) [data-part="pick-option"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+[data-part="pick-option"][data-any] {
+  color: var(--c-muted);
+}
+
+[data-part="pick-check"] {
+  flex: none;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--c-muted);
+  border-radius: var(--c-radius-2xs);
+}
+
+[data-part="pick-check"][data-selected] {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+}
+
+[data-part="pick-name"] {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-part="pick-detail"] {
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-part="pick-note"] {
+  padding: 6px 8px;
+  color: var(--c-muted);
+  font-style: italic;
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the box. */
+  [data-part="pick-search"] {
+    font-size: var(--c-size-xl);
+  }
+
+  [data-part="pick-option"] {
+    min-height: var(--c-touch);
+  }
+}

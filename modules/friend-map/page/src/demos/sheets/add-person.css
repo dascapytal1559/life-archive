@@ -1,0 +1,66 @@
+/* Add an aspiring friend: its fold and its form. */
+
+/* The aspiring friend's form (AddAspiring.tsx): a label over each box. */
+.add-person__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Add an aspiring friend, folded in the menu at the top left. */
+.add-aspiring {
+  padding: 4px 2px 0;
+}
+
+.add-aspiring label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.add-person__form label span {
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}
+
+.add-person__form input,
+.add-person__form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--fm-haze) 28%, transparent);
+  border-radius: var(--c-radius-sm);
+  background: color-mix(in srgb, var(--c-page) 80%, transparent);
+  color: var(--c-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.add-person__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.add-person__add:not(:disabled) {
+  border-color: var(--c-accent);
+}
+
+/* While an Add is sent, Add and Add anyway look as a disabled button does (changes.css's), but keep the focus
+   (aria-disabled, not disabled). */
+.add-person__form .tag-manager__button[aria-disabled="true"],
+.add-person__form .tag-manager__button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--c-muted);
+  cursor: default;
+}
+
+.add-person__add[aria-disabled="true"] {
+  border-color: var(--c-line-2);
+}
+
+.add-person__same {
+  margin: 2px 0 0;
+}
+

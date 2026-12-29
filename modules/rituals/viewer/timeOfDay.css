@@ -1,0 +1,82 @@
+/* A habit's time of day (TimeOfDay.tsx), in the sheet a habit's name opens on the Daily tab, in the console's tokens
+   (console.tokens.css's --c-*), so it reads the same by day and at night. Colour only where it means something: a time
+   is the console's green (--c-in), as a done day is on the run; the middle half of the times its soft tint; after
+   midnight the faint panel the run's today sits on; a due-by time the mild amber, dashed. The plot scales to the
+   sheet's width, a phone's too. */
+
+.tod {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+}
+
+/* From a phone's foot, the sheet's own sides are 16px (sheet.css). */
+:where([data-side="bottom"]) .tod {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.tod__usually {
+  margin: 0;
+  font-size: var(--c-size-2xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+
+.tod__count {
+  margin: 2px 0 12px;
+  font-size: var(--c-size-xs);
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.tod [data-part="segmented"] {
+  margin-bottom: 12px;
+}
+
+.tod__plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tod__bin {
+  fill: var(--c-accent-line);
+}
+
+.tod__night {
+  fill: var(--c-surface-2);
+}
+
+.tod__band {
+  fill: var(--c-accent-soft);
+}
+
+.tod__grid {
+  stroke: var(--c-line);
+  stroke-width: 1;
+}
+
+.tod__week {
+  stroke: var(--c-line);
+  stroke-dasharray: 2 3;
+}
+
+.tod__due {
+  stroke: var(--c-mild);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.tod__dot {
+  fill: var(--c-in);
+}
+
+.tod__key {
+  margin: 8px 0 0;
+  font-size: var(--c-size-xs);
+  color: var(--c-faint);
+}

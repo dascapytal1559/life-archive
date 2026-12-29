@@ -1,0 +1,10 @@
+/* The AI usage kind on the Events calendar (../calendarKind.ts, agentsView.tsx): its colour, the treated violet. Its
+   row's summary is the calendar's (calendar.css's .cal-wsum). It loads with the module's page half, before the
+   calendar's own sheets, so each rule holds by its own weight, as it did when it came after them: the pressed chip's
+   icon outweighs the calendar's grey for a chip's (.cal .cal-kind__face .icon, which the unpressed chip keeps), and
+   the icon's colour on a card, a day's line and a summary, and its dot's, meet no rule of the calendar's that sets
+   them. */
+
+[aria-pressed="true"] > .cal-kind__face.cal-card--llm .icon { color: var(--c-treated); }
+.cal-card--llm .icon { color: var(--c-treated); }
+.cal-mdot.cal-mdot--llm { background: var(--c-treated); }

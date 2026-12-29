@@ -1,0 +1,75 @@
+/* The map views on a touch screen (pointer: coarse); demos.css's last sheet. */
+
+/* A touch screen. Fields at 16 px, below which an iPhone zooms the page in on
+   focus (and leaves it zoomed), and the header's controls and the map's zoom
+   buttons big enough for a finger: what a finger reaches round each button is
+   the skin's --c-touch each way at least (44 px), through a box in its middle
+   with nothing to see, so the target grows and the drawing does not. The Query
+   bar's two buttons hold the seam's touch area instead, narrowed where they sit
+   close (query-bar.css). */
+@media (pointer: coarse) {
+  .demos__find,
+  .query-bar__transcript,
+  .add-person__form input,
+  .add-person__form textarea {
+    font-size: var(--c-size-xl);
+  }
+
+  .demos__header {
+    --control-h: 38px;
+  }
+
+  .demos__people {
+    min-height: 36px;
+  }
+
+  .query-bar__transcript {
+    line-height: 1.5;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+
+  .query-bar__transcript {
+    padding-right: 80px;
+  }
+
+  .query-bar__transcript:placeholder-shown {
+    padding-right: 46px;
+  }
+
+  .query-bar__buttons {
+    bottom: 3px;
+  }
+
+  .query-bar__clear,
+  .query-bar__go {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* A finger's reach round each of the header's buttons (Methodology, Hide and Changes, People): never smaller than
+     the button, never under --c-touch. */
+  .demos__method,
+  .demos__people {
+    position: relative;
+  }
+
+  .demos__method::after,
+  .demos__people::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--c-touch));
+    height: max(100%, var(--c-touch));
+    translate: -50% -50%;
+  }
+
+  .tag-filter__panel label {
+    min-height: 36px;
+  }
+
+  [data-part="find-box-option"] {
+    min-height: 40px;
+  }
+}

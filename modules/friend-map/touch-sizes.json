@@ -1,0 +1,96 @@
+{
+  "page/src/app/group-chats.css": {
+    "why": "Friend Map's own page, from before the rule (3 December 2026): its sheets grew its controls for a finger themselves. It may only shrink: a control here that is next changed takes the page's phone layout or an unseen area instead.",
+    "sets": [
+      ".person-groups__link { width }",
+      ".person-groups__link { height }"
+    ]
+  },
+  "page/src/app/touch.css": {
+    "why": "Friend Map's own page, whose controls are its own and not the seam's: the panel's sheet for a touch screen gives them a finger's room itself, by padding its margins take back and by boxes that show nothing, so the drawing does not grow (its fixes of 3 December 2026). Listed so that one added is seen: it may not grow what is drawn. One of those boxes has a length of its own, a fold's row's reach of 7 px up and down (half the panel's step): from before the areas were held to the two tiers; under the seam's rule it would say data-touch and a --touch-block.",
+    "sets": [
+      ".side-panel input[type=\"checkbox\"] { width }",
+      ".side-panel input[type=\"checkbox\"] { height }",
+      ".timeline__marketplace, .show-groups, .reach-out { min-height }",
+      ".timeline__marketplace, .show-groups, .reach-out { gap }",
+      ".side-panel__close, .side-panel__back { display }",
+      ".side-panel__close, .side-panel__back { min-width }",
+      ".side-panel__close, .side-panel__back { min-height }",
+      ".side-panel__close, .side-panel__back { margin-block }",
+      ".side-panel__close { --close-room }",
+      ".side-panel__close { font-size }",
+      ".side-panel__back { margin-left }",
+      ".account-list__open, .account-list__detach { width }",
+      ".account-list__open, .account-list__detach { height }",
+      ".account-list__open, .account-list__detach { margin-block }",
+      ".link-button, .place-editor__clear { padding-block }",
+      ".link-button, .place-editor__clear { margin-block }",
+      ".place-editor__clear { padding-inline }",
+      ".tag-chip button, .tag-editor [data-part=\"tag-chip\"] > [data-part=\"chip-off\"] { padding }",
+      ".tag-chip button, .tag-editor [data-part=\"tag-chip\"] > [data-part=\"chip-off\"] { margin }",
+      ".group-chat__member { padding }",
+      ".group-chat__member { font-size }",
+      ".button, .timeline__more { min-height }",
+      ".change-chip__undo { min-height }",
+      "[data-part=\"people-add-option\"] { min-height }",
+      ".change-chip__dismiss { min-width }",
+      ".change-chip__dismiss { min-height }",
+      ".filter-chip { min-height }",
+      ".field__toggle::after { inset }"
+    ]
+  },
+  "page/src/demos/city.css": {
+    "why": "Friend Map's own page, from before the rule (3 December 2026). It may only shrink.",
+    "sets": [
+      ".city-legend__toggle { min-height }"
+    ]
+  },
+  "page/src/demos/orbits.css": {
+    "why": "Friend Map's own page, from before the rule (3 December 2026). It may only shrink.",
+    "sets": [
+      ".orbits-me__add { width }",
+      ".orbits-me__add { height }",
+      ".orbits-me__remove { width }",
+      ".orbits-me__remove { height }"
+    ]
+  },
+  "page/src/demos/sheets/phone.css": {
+    "why": "The map views' layout for a phone: its condition asks the pointer only to tell a phone held sideways (short and touched) from a short window at a desk, and what it sets is that layout, not a control's size for a finger.",
+    "sets": [
+      ".demos { --dock }",
+      ".demos--docked .demos__map, .demos--docked .demos__room { right }",
+      ".demos__header { column-gap }",
+      ".demos__header > .view-switcher { min-width }",
+      ".demos__controls { column-gap }",
+      ".demos__drawer.side-panel { inset }",
+      ".demos__drawer.side-panel { width }",
+      ".method { position }",
+      ".method { inset }",
+      ".method { width }",
+      ".method { max-height }",
+      ".method { padding }",
+      ".method { border }",
+      ".method .method__rows--example td { white-space }",
+      ".method__header { position }",
+      ".method__header { top }",
+      ".method__header { padding }"
+    ]
+  },
+  "page/src/demos/sheets/touch.css": {
+    "why": "Friend Map's own page, whose controls are its own and not the seam's: the map views' sheet for a touch screen, which gives them a finger's room itself. Listed so that one added is seen: it may not grow what is drawn.",
+    "sets": [
+      ".demos__header { --control-h }",
+      ".demos__people { min-height }",
+      ".query-bar__transcript { line-height }",
+      ".query-bar__transcript { padding-top }",
+      ".query-bar__transcript { padding-bottom }",
+      ".query-bar__transcript { padding-right }",
+      ".query-bar__transcript:placeholder-shown { padding-right }",
+      ".query-bar__buttons { bottom }",
+      ".query-bar__clear, .query-bar__go { width }",
+      ".query-bar__clear, .query-bar__go { height }",
+      ".tag-filter__panel label { min-height }",
+      "[data-part=\"find-box-option\"] { min-height }"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "life-archive-sleep",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's sleep module: every night a sleep tracker recorded, from Eight Sleep's connector each morning and its data export, and a Sleep page of the recent nights and the trends over weeks and months.",
+  "lifeArchive": {
+    "sdk": ">=5.54.0",
+    "mark": "unfinished",
+    "name": "Sleep",
+    "tracks": "Every night a sleep tracker recorded: when they went to bed, fell asleep, woke and got up, the stages, heart rate, HRV and breathing, night by night and over weeks and months.",
+    "suggestWhen": [
+      "keep their sleep tracker's nights",
+      "see when they went to bed and woke",
+      "see how their sleep has changed over the months"
+    ],
+    "needs": [
+      "Eight Sleep's connector added in ChatGPT, with the Codex CLI signed in to the same account, for last night's sleep each morning",
+      "Eight Sleep's data export, asked for in the Eight Sleep app now and then, for every reading of heart rate and HRV, the temperatures and the older nights"
+    ],
+    "pages": [
+      { "key": "sleep", "order": 4.5 }
+    ]
+  }
+}

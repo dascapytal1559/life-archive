@@ -1,0 +1,19 @@
+{
+  "b7780f8ad4365015f56c180ba13992b287bfdf379d9db8e74d9e17244cd2e057": "docs/media/console-events.png: the Events page over the testing data, every person in it made up",
+  "0bb3beca5f4676bfc449cc1aac39ab6209e290a7ddac15e9c48fa5e39afc70d6": "modules/exercise/viewer/pillar-stone-bal.webp: artwork: a carved stone reading Balance",
+  "599e618153e1964bf1ad890a289553049d2f00eac2053b97d1faf4cf85fcadfb": "modules/exercise/viewer/pillar-stone-hiit.webp: artwork: a carved stone reading High intensity cardio",
+  "651350c3535466e9740145246a17b4c1720306c8bb2b6fef16e32a9294fbad2b": "modules/exercise/viewer/pillar-stone-lift.webp: artwork: a carved stone reading Strength",
+  "3b53a869dbdb78e21b1e68166c90e1ee57f55d2a4ca5914e621a2ef53959f422": "modules/exercise/viewer/pillar-stone-mob.webp: artwork: a carved stone reading Mobility and flexibility",
+  "69075254469098bb2d889b6b79a9aa6d0f3b4193fcf8fc8b80425268feaf7bb0": "modules/exercise/viewer/pillar-stone-z2.webp: artwork: a carved stone reading Low intensity cardio",
+  "c111217f2238d3f76d05f43ef88267061d794163d407edd7b5cb881699116c1b": "modules/friend-map/page/src/icon/apple-touch-icon.png: the page's icon, three drawn figures",
+  "6b8d22486281cdaf4b0a5c2465cc1066469c5127a11d475923b22d301c602faf": "modules/friend-map/page/src/icon/favicon-32.png: the page's icon, three drawn figures",
+  "101e08aa6a78b5587304d7f463f7d0c9e36aaa021cae1f58340e6439f571ce86": "modules/gift-cards/vault/web/public/apple-touch-icon.png: the page's icon, a drawn card on green",
+  "723171e27890b350c5e90da5dc4c8e1f6602bd4e652377cb72eeee0c2f533d9d": "modules/gift-cards/vault/web/public/icon-192.png: the page's icon, a drawn card on green",
+  "aec4478832915cc193975d8e51fb5efc21f5346c323c0d217bda7b2c1d7a35b8": "modules/gift-cards/vault/web/public/icon-512.png: the page's icon, a drawn card on green",
+  "def674b1cc4e0bfc09e719d61363d3d88e205c10d3859a88489f7e55e5d796c7": "modules/inventory/fixtures/pictures/frying-pan.png: a drawn frying pan, for the testing data",
+  "a9f09ad1dfbdf184ec960c0780d8aaab1eb900a8cf16a3bc040fbb39e3198af4": "modules/inventory/fixtures/pictures/rice-cooker.png: a drawn rice cooker, for the testing data",
+  "72a0927c4d7456f380bc42a2041c03154c96d6cf1bacf4a2d8675cb2c967a854": "viewer/apple-touch-icon.png: the archive's icon, a white square on black",
+  "18efb6da299bfacbab6974be5bd71ba00a0f80fce8e7dac5cf634c6be4f60507": "viewer/favicon-32.png: the archive's icon, a white square on black",
+  "0a3ae03e45863d7b3146261fd6344dd3509b9e4461647ce9e00a7285f60ab641": "viewer/icon-192.png: the archive's icon, a white square on black",
+  "7ac19c61614363f3fb8a6187d901d47b430131ca7863f856f6fbedd487bfd2a1": "viewer/icon-512.png: the archive's icon, a white square on black"
+}

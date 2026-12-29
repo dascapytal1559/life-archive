@@ -1,0 +1,158 @@
+/* The people list (filter chips, a person's row), the person view, and Join person. */
+
+/*
+ * The panel takes the focus from code alone (tabIndex -1), when a press inside it puts someone else in it; it is a
+ * region then, not a control, and shows no ring round itself.
+ */
+.people-panel:focus {
+  outline: none;
+}
+
+/* Everyone */
+
+.people-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.people-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The filters: the seam's toolbar (PeoplePanel.tsx), its chips toggle buttons, the one shown pressed. */
+[data-part="filter-chips"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: 500 var(--c-size-sm) var(--c-sans);
+  cursor: pointer;
+}
+
+/* Pressed, at the weight the class it replaces had (:where adds none), so every rule over it still wins as before. */
+.filter-chip:where([aria-pressed="true"]) {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+  color: var(--fm-on-colour);
+}
+
+.filter-chip:where([aria-pressed="true"]) .count {
+  background: color-mix(in srgb, var(--fm-on-colour) 25%, transparent);
+  color: var(--fm-on-colour);
+}
+
+.person-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-text);
+  font: var(--c-size-base)/1.3 var(--c-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-row:hover {
+  background: var(--c-surface);
+}
+
+.person-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.person-row__meta {
+  flex-basis: 100%;
+  font-size: var(--c-size-sm);
+}
+
+.people-list__me {
+  font-size: var(--c-size-sm);
+}
+
+.person-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.person-view__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A field's label with something at its right: Accounts, with Join person. */
+.field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Join person: a small link in the label's type; open, a borderless field in the same type, its question just below (its
+   matches are the seam's Finder's list, panel.css). */
+.join-person {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.join-person--open {
+  flex: 1;
+}
+
+.join-person__open {
+  font-size: var(--c-size-sm);
+}
+
+.side-panel .join-person input {
+  width: 100%;
+  /* Overhanging the label's line by its underline, so opening it moves nothing. */
+  height: 17px;
+  margin-block: -1px;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid var(--c-line);
+  border-radius: 0;
+  background: none;
+  color: var(--c-text);
+  font: 600 var(--c-size-sm) var(--c-sans);
+}
+
+.join-person__below {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 36px);
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  box-shadow: var(--fm-shadow-panel-pop);
+  color: var(--c-text);
+  font: var(--c-size-md) var(--c-sans);
+}

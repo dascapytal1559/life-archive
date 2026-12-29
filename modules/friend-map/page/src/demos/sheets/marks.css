@@ -1,0 +1,64 @@
+/* The views' shared marks (a person, a label, an axis, the placeholder), and the problems under the header. */
+
+/* Shared marks */
+
+.demo-person {
+  cursor: pointer;
+}
+
+.demo-label {
+  fill: var(--c-text);
+  font-size: var(--c-size-xs);
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--c-page) 85%, transparent);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.demo-axis {
+  fill: var(--c-muted);
+  font-size: var(--c-size-xs);
+  letter-spacing: 0.06em;
+}
+
+.demo-fade {
+  transition: opacity var(--c-dur-slow) var(--c-ease);
+}
+
+.demo-placeholder {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 22px;
+  border-radius: var(--c-radius-lg);
+  background: color-mix(in srgb, var(--fm-float) 72%, transparent);
+  border: 1px solid var(--c-line);
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  text-align: center;
+  pointer-events: none;
+}
+
+.demo-placeholder strong {
+  color: var(--c-text);
+  font: italic 400 var(--c-size-3xl)/1.2 var(--fm-serif);
+}
+
+.app__problems.demos__problems {
+  position: absolute;
+  top: auto;
+  bottom: 64px;
+}
+
+/* What is wrong in data/settings.json, under the header. */
+.app__problems.demos__settings-problems {
+  position: absolute;
+  top: 152px;
+}
+

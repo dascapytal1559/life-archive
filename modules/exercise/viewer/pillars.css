@@ -1,0 +1,164 @@
+/* The Fitness page's Bryan Johnson tab (Pillars.tsx): five cards in the zone 2 card's frame (exercise.css's .z2), each
+   named by its own carved stone laid on its side above this week's value, beside a bar chart of its weeks
+   (WeekChart.tsx), the bars in the pillar's own colour: gym green, zone 2 blue, zones 4 and 5 red, as the rest of the
+   page colours them. */
+
+.pl-card[data-pillar="lift"] { --pl: var(--c-accent); }
+.pl-card[data-pillar="z2"] { --pl: var(--c-blue); }
+.pl-card[data-pillar="hiit"] { --pl: var(--c-out); }
+.pl-card[data-pillar="mob"] { --pl: var(--c-treated); }
+.pl-card[data-pillar="bal"] { --pl: var(--c-mild); }
+
+.pl-head__credit {
+  margin: 0;
+  max-width: var(--console-measure);
+  font-size: var(--c-size-md);
+  color: var(--c-muted);
+}
+
+.pl-head__credit a {
+  color: inherit;
+}
+
+.z2.pl-card {
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr);
+}
+
+/* The card's name is its stone: all five cut one size with the heading level at its centre, shown at one height, so the
+   cards' figures start level, never wider than the column (a narrower column trims both sides alike). Framed as the cards are, smaller (the
+   console's corners and hairline); the stones are cut with the night sky about them, so a faint inner light line keeps
+   the plate's edge crisp against the console's black at night. */
+.pl-card__name {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+  margin: 0;
+  line-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-lg);
+}
+
+.pl-card__name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--ex-stone-edge);
+  pointer-events: none;
+}
+
+.pl-card__stone {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 76px;
+  object-fit: cover;
+  object-position: center;
+}
+
+.pl-card .z2__value {
+  color: var(--pl);
+}
+
+.pl-card .z2__value--none {
+  color: var(--c-text);
+}
+
+.pl-card__when {
+  margin-top: 4px;
+  font-size: var(--c-size-sm);
+  color: var(--c-faint);
+}
+
+/* The weeks: as wide as the card, a week's column at most 44px, this week at the right edge, so the five charts' weeks
+   line up; a history longer than the card holds at 6px a week (--weeks) scrolls, and opens at its end, this week: the
+   scroller lays its one child out from the right (row-reverse), which is where such a scroller starts.
+   It reaches into the card's padding at its right, so this month's label, drawn rightwards from its first week and
+   wider than a narrow week, is not cut off there. */
+.pl-card__scroll {
+  display: flex;
+  flex-direction: row-reverse;
+  min-width: 0;
+  margin-right: -16px;
+  padding-right: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* This week's own label (its Monday the month's first) ends with the chart, drawn leftwards from its column, where a
+   thin column's would run to the card's edge. */
+.pl-card__scroll .wk__axis span:last-child {
+  direction: rtl;
+  text-align: right;
+}
+
+/* The heading (and the week pointed at) stays in view while the weeks scroll under it. */
+.pl-card__scroll .wk__head {
+  position: sticky;
+  left: 0;
+  justify-self: start;
+  max-width: 80vw;
+}
+
+.pl-card__scroll .z2__weeks {
+  flex: none;
+  width: 100%;
+  min-width: calc(var(--weeks, 1) * 6px);
+}
+
+/* A short history's few weeks stand at the right, under this week's place in every card. */
+.pl-card__scroll .wk__chart,
+.pl-card__scroll .wk__axis {
+  justify-content: flex-end;
+  gap: clamp(1px, calc(160px / var(--weeks, 1)), 5px);
+}
+
+.pl-card__scroll .wk__col,
+.pl-card__scroll .wk__axis span {
+  max-width: 44px;
+}
+
+.pl__chart {
+  height: 110px;
+}
+
+.pl__chart .pl__bar {
+  display: block;
+  width: 100%;
+  border-radius: var(--c-radius-2xs) var(--c-radius-2xs) 0 0;
+  background: var(--pl);
+  opacity: 0.32;
+}
+
+.pl__chart .pl__bar--met {
+  opacity: 0.7;
+}
+
+/* This week, still in progress: hatched in the pillar's colour, at full strength. */
+.pl__chart .pl__bar--now {
+  opacity: 1;
+  background: repeating-linear-gradient(-45deg, var(--pl) 0 2px, color-mix(in srgb, var(--pl) 40%, transparent) 2px 5px);
+  box-shadow: inset 0 0 0 1px var(--pl);
+}
+
+.pl__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  font-size: var(--c-size-sm);
+  color: var(--c-faint);
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .z2.pl-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pl-card__stone {
+    height: 64px;
+  }
+}

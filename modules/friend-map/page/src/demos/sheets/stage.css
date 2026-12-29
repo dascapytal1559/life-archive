@@ -1,0 +1,118 @@
+/* The stage (demos.css's first sheet): the dark colour scheme, .demos and its layout names (--dock, --drawer,
+   --dock-move…), the map, the dock and its slide, the stage and its status. Its colours and faces are the skin's
+   (friendMap.tokens.css). */
+
+/* The map views: a dark stage filling the window, with the header, legend
+   and hover card floating over it. On the live views the side panel docks as
+   a column on the right and the map narrows to the rest of the window (the
+   drawing of a view that keeps its size sliding aside under the panel); the
+   frozen views keep it floating over the map. Everything is scoped under .demos, and
+   the colours are the skin's (the drawings read them too, drawnColours.ts). A view's own styles go in its own
+   stylesheet, imported by the view. */
+
+/* friend-map is dark only: the page's colour scheme (its form controls and scrollbars) is the dark one. The app's page
+   declares it before anything loads (index.html); this declares it for the static demo's too, once the map is drawn. */
+:root {
+  color-scheme: dark;
+}
+
+.demos {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  background: radial-gradient(ellipse at 50% 40%, var(--fm-page-glow) 0%, var(--c-page) 70%);
+  font-family: var(--c-sans);
+  --dock: clamp(360px, 36vw, 420px);
+  /* The frozen views' floating panel, and its margin from the window's edge. */
+  --drawer: 420px;
+  --drawer-margin: 12px;
+  --dock-move: var(--fm-dur-dock) var(--fm-ease-dock);
+}
+
+/* Everything but the docked panel: the stage and all that floats over it. */
+.demos__map {
+  position: absolute;
+  inset: 0;
+  /* What floats over the map fits the map's width, not the window's. */
+  container-type: size;
+  transition: right var(--dock-move);
+}
+
+/* Where the map's slide ends, at once: never seen, measured so the map can be
+   drawn at its new size from the frame it starts to grow (mapSize.ts). */
+.demos__room {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.demos--docked .demos__map,
+.demos--docked .demos__room {
+  right: var(--dock);
+}
+
+.demos__dock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--dock);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform var(--dock-move), visibility 0s var(--fm-dur-dock);
+}
+
+.demos--docked .demos__dock {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--dock-move);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still a transition, so the dock hears when it has closed. */
+  .demos {
+    --dock-move: 0.01s var(--c-ease-linear);
+  }
+}
+
+.demos__stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* The stage is the page's main region, which takes the focus only when what had it is gone (page.tsx's mainRegion):
+   it is no control, so it shows no ring. */
+.demos__stage:focus {
+  outline: none;
+}
+
+/* A view that keeps its size (Orbits, Circles, the Spider web: Demo.keepsSize):
+   its stage stays the window's width while the map beside the panel narrows,
+   and slides left by half the panel on the panel's own transition, so what the
+   panel leaves of it is centred. Its own layer, so the slide is only moved by
+   the compositor, and the map is never drawn again for the panel. */
+.demos--keeps-size .demos__stage {
+  right: auto;
+  width: 100vw;
+  will-change: transform;
+  transition: transform var(--dock-move);
+}
+
+.demos--keeps-size.demos--docked .demos__stage {
+  transform: translateX(calc(var(--dock) / -2));
+}
+
+.demos__stage svg {
+  display: block;
+  user-select: none;
+}
+
+.demos__status {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: var(--c-muted);
+}
+

@@ -1,0 +1,13 @@
+/* The logbook's own palette, beside the console's tokens (viewer/skin/console.tokens.css), its kinds' colours on the
+   Events calendar (calendar.css): food and drink's, a roast brown, the colour of every kind of something he ate or drank
+   (Coffee and Meals; the captain, 5 December 2026: "let's make dinner a brown colour. Same color as coffee. And I guess
+   all food and drinks should use that colour"), darker than the hangouts' orange (--c-series-2) by day and lighter by
+   night, so a coffee or a meal and a hangout are told apart. */
+
+[data-skin="console"] {
+  --lb-food: #7c4a2d;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --lb-food: #c8956b;
+}

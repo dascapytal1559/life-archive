@@ -1,0 +1,135 @@
+/* The seam's chips picker (chips.tsx), by its parts' own names: the box holding the chips and the input, each chip and
+   its ✕, and the list it opens in the browser's top layer, still inside the page's elements, so the skin's tokens
+   reach it (docs/skins.md). States are the library's attributes (data-open on the input, data-highlighted on an
+   option, data-modality on the list, data-starting-style and data-ending-style), and data-new on the option offering
+   what is typed as a new one, for a skin that marks it; each chip carries its value (data-value). A chip given another
+   part name (chipPart) is styled by the page. */
+
+/* The box: a field holding the chips and the input. */
+[data-part="chips"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+}
+
+[data-part="chips"]:focus-within {
+  border-color: var(--c-accent);
+}
+
+[data-part="chip"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface-2);
+  font-size: var(--c-size-sm);
+  white-space: nowrap;
+}
+
+[data-part="chip-off"] {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  cursor: pointer;
+}
+
+/* The seam's chip's ✕ is as tall as the chip holds, and its touch area (touch.css) stops in the middle of the gap to
+   what comes next, in its row and in the next one: past the chip's padding and edge (8 px and 1 px) and half the gap
+   (3 px) side to side; past the chip's edge and up to 1 px beyond the gap's middle up and down, so the area is the
+   small size tall (5 px each way over the ✕'s 18 px). */
+[data-part="chip"] > [data-part="chip-off"] {
+  align-self: stretch;
+  --touch-inline-end: 12px;
+  --touch-block: 5px;
+}
+
+[data-part="chip-off"]:hover {
+  color: var(--c-out);
+}
+
+/* The input, inside the box, which shows the focus. */
+[data-part="chips-input"] {
+  flex: 1;
+  min-width: 8em;
+  height: 22px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+}
+
+[data-part="chips-input"]:focus:focus-visible {
+  outline: none;
+}
+
+/* The list: 4 px under the box (chips.tsx places it), coming and going by the skin's popup tokens. */
+[data-part="chips-list"] {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="chips-list"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The options themselves scroll (the list, which the arrow keys move through), not the popup around them. */
+[data-part="chips-options"] {
+  max-height: min(312px, calc(50vh - 8px));
+  overflow: auto;
+}
+
+[data-part="chips-option"] {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: var(--c-radius-sm);
+  cursor: pointer;
+}
+
+[data-part="chips-option"][data-highlighted] {
+  background: var(--c-surface-2);
+}
+
+/* The option Enter takes, while the keyboard moves the highlight (the focus stays in the input): a ring, drawn inside
+   the option. The highlight's tint alone is too faint to tell a state by (WCAG 1.4.11); a pointer's hover keeps the
+   tint alone. */
+[data-part="chips-list"][data-modality="keyboard"] [data-part="chips-option"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the box. */
+  [data-part="chips-input"] {
+    font-size: var(--c-size-xl);
+  }
+
+  [data-part="chips-option"] {
+    min-height: var(--c-touch);
+  }
+}

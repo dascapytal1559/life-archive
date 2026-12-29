@@ -1,0 +1,119 @@
+/* The rail's settings (Settings.tsx): the gear at the rail's foot, beside Jump to's button and looking as it does
+   (console.css draws that one), and the panel it opens (the seam's popover, popover.css), which the library places above the gear,
+   6 px off, their right edges lined up. Weighed past the console's button reset (`.console button`, console.css), which
+   loads after this sheet. The panel (`.settings`, its class on the seam's popover) is below. */
+.console__rail-foot [data-part="settings-button"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+  cursor: pointer;
+}
+
+/* The console's focus ring (console.css's `.console :focus-visible`) would round it to its own corners: it keeps its own. */
+.console__rail-foot [data-part="settings-button"]:focus-visible {
+  border-radius: var(--c-radius);
+}
+
+.console__rail-foot [data-part="settings-button"]:hover,
+.console__rail-foot [data-part="settings-button"][data-open] {
+  border-color: var(--c-line-2);
+  color: var(--c-text);
+}
+
+.console__rail-foot [data-part="settings-button"] .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* The panel: a row a setting, its name at the left and its control at the right, the controls' left edges lined up. */
+.settings {
+  display: grid;
+  gap: 10px;
+  width: 280px;
+  padding: 12px;
+}
+
+.settings__row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.settings__name {
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+/* A choice of a few (Look, Sound): the calendar's Day, Week, Month and Year look (calendar.css's
+   cal-modes), segments joined in a well, the current one filled. */
+.settings [data-part="settings-choice"] {
+  display: inline-flex;
+  justify-self: start;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  padding: 2px;
+  background: var(--c-surface-2);
+}
+
+.settings [data-part="settings-choice"] > [data-part="segment"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: none;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings [data-part="settings-choice"] > [data-part="segment"]:hover {
+  color: var(--c-text);
+}
+
+.settings [data-part="settings-choice"] > [data-part="segment"][data-checked] {
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: 0 0 0 1px var(--c-line), var(--c-shadow);
+}
+
+.settings [data-part="settings-choice"] .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* The demo's Modules: a button saying how many are on, opening its menu. */
+.settings [data-part="settings-modules"] {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  cursor: pointer;
+}
+
+.settings [data-part="settings-modules"] .icon {
+  width: 13px;
+  height: 13px;
+}

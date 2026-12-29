@@ -1,0 +1,8 @@
+/* The Rituals kind on the Events calendar (../calendarKind.ts), a trial: its colour, the muted grey, quiet as the day's
+   small moments they are. A ritual is a routine moment (its kind's `line`), which the calendar draws as one short line
+   with no card behind it on the day and in the week (day.css and week.css, `is-line`). It loads with the module's page
+   half, before the calendar's own sheets, and meets no rule of the calendar's of its weight setting what it sets. */
+
+.cal-card--habits .icon { color: var(--c-muted); }
+[aria-pressed="true"] > .cal-kind__face.cal-card--habits .icon { color: var(--c-muted); }
+.cal-mdot.cal-mdot--habits { background: var(--c-muted); }

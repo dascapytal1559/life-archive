@@ -1,0 +1,27 @@
+{
+  "name": "life-archive-photos",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's photos module: the owner's Photos library as a cloud of particles, each one a photo, laid out by year, on a globe or by colour. It links to the library and copies nothing. The day reconcile's two models on the Mac join a day's photos to the meals the owner described.",
+  "dependencies": {
+    "sharp": "^0.35.5"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.17.0",
+    "mark": "unfinished",
+    "name": "Photos",
+    "tracks": "Their Photos library as a cloud of particles, one a photo, laid out by year, on a globe or by colour; it links to the library and copies nothing. The day reconcile's two models on their Mac join a day's photos to the meals they described.",
+    "suggestWhen": [
+      "see their photos by year or on a globe",
+      "browse their whole photo library at once"
+    ],
+    "needs": [
+      "a Mac with a Photos library"
+    ],
+    "pages": [
+      { "key": "photos" }
+    ]
+  }
+}

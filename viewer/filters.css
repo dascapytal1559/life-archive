@@ -1,0 +1,96 @@
+/* The filter bar (FilterBar.tsx), laid out over the seam's parts (viewer/ui/: the toolbar, its pick lists, whose own
+   looks are pick.css's): the bar, its search box, the chart's range as a chip with its clear, and Clear all. Over the
+   skin's tokens alone (docs/skins.md). */
+
+/* On a touch screen (ui/touch.css) the bar's rows, where it wraps into them, are a gap apart: a control's area reaches
+   half of it up and down, so it meets the area of the row over or under it in the middle and takes none of its presses. */
+[data-part="filters"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--console-gutter) 10px;
+  --touch-block: 4px;
+}
+
+[data-part="filters-search"] {
+  box-sizing: border-box;
+  width: 200px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+}
+
+/* The console's focus ring (a later sheet's) would round the box to its own corners; it keeps its own. */
+[data-part="filters-search"]:focus:focus-visible {
+  border-radius: var(--c-radius);
+}
+
+[data-part="filters-search"]:focus {
+  border-color: var(--c-accent);
+}
+
+[data-part="filters-search"][data-filled] {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+}
+
+[data-part="filters-clear"] {
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+[data-part="filters-clear"]:hover {
+  color: var(--c-text);
+}
+
+[data-part="range-chip"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  color: var(--c-accent);
+  font-size: var(--c-size-md);
+  white-space: nowrap;
+}
+
+[data-part="range-clear"] {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+[data-part="range-clear"]:hover {
+  color: var(--c-text);
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the box. */
+  [data-part="filters-search"] {
+    font-size: var(--c-size-xl);
+  }
+}
+
+@media (max-width: 560px) {
+  [data-part="filters"] [data-part="pick-trigger"] {
+    max-width: 180px;
+  }
+
+  [data-part="filters-search"] {
+    width: 100%;
+  }
+}

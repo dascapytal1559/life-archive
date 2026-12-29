@@ -1,0 +1,8 @@
+{
+  "timeZone": "Australia/Melbourne",
+  "locale": "en-AU",
+  "phoneCountry": "61",
+  "owner": { "name": "Riley" },
+  "pages": "all",
+  "nasBackup": { "hosts": ["sample-nas", "sample-nas-remote"], "repository": "sample-backup/restic", "folders": [{ "folder": "~/Projects/sample/data", "exclude": ["backups"], "database": "sample.sqlite3" }] }
+}

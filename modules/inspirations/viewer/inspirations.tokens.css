@@ -1,0 +1,33 @@
+/* The Inspirations map's own colours, beside the console's tokens (viewer/skin/console.tokens.css), read by the map's
+   canvas (mapDraw.ts's MAP_COLOURS, through sdk/viewer.ts's reader) and by the chips and dots beside it (mapDraw.ts's
+   clusterColour): the clusters' twenty colours, apart from each other and readable on the console's light and dark
+   surfaces (a 21st cluster takes the first again), and the clear edge a cluster's name's fog fades to in the Patches
+   view (mapPatchNames.ts). Both are the same in either look. */
+
+[data-skin="console"] {
+  --insp-cluster-1: #4e79a7;
+  --insp-cluster-2: #f28e2b;
+  --insp-cluster-3: #e15759;
+  --insp-cluster-4: #76b7b2;
+  --insp-cluster-5: #59a14f;
+  --insp-cluster-6: #edc948;
+  --insp-cluster-7: #b07aa1;
+  --insp-cluster-8: #ff9da7;
+  --insp-cluster-9: #9c755f;
+  --insp-cluster-10: #17becf;
+  --insp-cluster-11: #bcbd22;
+  --insp-cluster-12: #d37295;
+  --insp-cluster-13: #8cd17d;
+  --insp-cluster-14: #499894;
+  --insp-cluster-15: #f1ce63;
+  --insp-cluster-16: #86bcb6;
+  --insp-cluster-17: #a0cbe8;
+  --insp-cluster-18: #ffbe7d;
+  --insp-cluster-19: #fabfd2;
+  --insp-cluster-20: #d4a6c8;
+  --insp-name-fog-edge: rgba(0, 0, 0, 0);
+}
+
+[data-skin="console"][data-theme="dark"] {
+  /* The day's values: the clusters' colours are the same at night, and so is the fog's clear edge. */
+}

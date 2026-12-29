@@ -1,0 +1,15 @@
+/* The Location page's own palette, beside the console's tokens (viewer/skin/console.tokens.css) and the basemap's
+   (viewer/maps/basemap.tokens.css): a visit's dot and a trip's ends, and the selection's pins (the console's blue, as
+   the reviewed map drew them); a path point and the lines between (the console's in-range green); the halo under a
+   selected trip's line; the grey where no path point is; and the iPhone recorder's layer, apart from Google's (the
+   console's teal, its third kind). */
+
+[data-skin="console"] {
+  --loc-place: var(--c-blue);
+  --loc-place-soft: color-mix(in srgb, var(--c-blue) 14%, transparent);
+  --loc-point: var(--c-in);
+  --loc-halo: var(--c-surface);
+  --loc-gap: var(--c-surface-2);
+  --loc-recorder: var(--c-teal);
+  --loc-recorder-soft: color-mix(in srgb, var(--c-teal) 14%, transparent);
+}

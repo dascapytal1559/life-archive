@@ -1,0 +1,214 @@
+/* The Events page's Reconcile (ReconcileView.tsx): the days the reconcile ran, each day's conflicts to settle and
+   events with their sources and how sure it is of each, each of them the console's card (blocks.css's .card, which
+   each carries), the console's gap apart; and an event's sources in its drawer. Every colour, size of type, corner
+   and duration is the skin's token (docs/skins.md). */
+
+/* The page is in the console's frame as every page is (viewer/console/frame.css): the gutter is its whole side room,
+   its first line where every page's is, and it is as wide as the column. Its lines of words keep to the measure. */
+.reconcile {
+  display: grid;
+  align-content: start;
+  gap: var(--console-gap);
+}
+
+.reconcile-head {
+  display: grid;
+  gap: 6px;
+}
+
+.reconcile-head__title {
+  margin: 0;
+  font-size: var(--c-size-xl);
+}
+
+.reconcile-note {
+  margin: 0;
+  max-width: var(--console-measure);
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.reconcile-note--bad {
+  color: var(--c-out);
+}
+
+/* The days: one line, the newest first, scrolling sideways in the seam's strip where it outgrows the page (its
+   scroller a little past its box each way, so a day's focus ring is not cut). */
+[data-part="reconcile-days-strip"] > [data-part="strip-view"] {
+  margin: -4px;
+  padding: 4px;
+}
+
+.reconcile-days {
+  display: flex;
+  gap: 6px;
+}
+
+.reconcile-days__day {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-pill);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+}
+
+.reconcile-days__day[aria-pressed="true"] {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+}
+
+.reconcile-day {
+  display: grid;
+  gap: var(--console-gap);
+}
+
+.reconcile-event {
+  display: grid;
+  gap: 8px;
+}
+
+.reconcile-event--drawer {
+  margin-top: 16px;
+}
+
+.reconcile-event__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--c-size-base);
+}
+
+/* A drawer's title is the console's label (`c-label`): this is only where its count stands. */
+.reconcile-event__label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.reconcile-event__time {
+  color: var(--c-faint);
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* An event's photos, each about 220 px a side: large enough to tell one meal from another. */
+.reconcile-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.reconcile-event--drawer .reconcile-row {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.reconcile-photo {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.reconcile-pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  object-fit: cover;
+}
+
+.reconcile-photo__foot {
+  display: grid;
+  gap: 6px;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.reconcile-act {
+  justify-self: start;
+  padding: 4px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--c-size-xs);
+  transition: border-color var(--c-dur-fast) var(--c-ease-out);
+}
+
+@media (hover: hover) {
+  .reconcile-act:hover:not(:disabled) {
+    border-color: var(--c-accent-line);
+  }
+}
+
+.reconcile-sure {
+  padding: 1px 8px;
+  border-radius: var(--c-radius-pill);
+  background: var(--c-surface-2);
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  font-weight: 500;
+}
+
+.reconcile-sure--agree {
+  background: var(--c-in-soft);
+  color: var(--c-in);
+}
+
+.reconcile-sure--conflict {
+  background: var(--c-mild-soft);
+  color: var(--c-mild);
+}
+
+.reconcile-conflict {
+  display: grid;
+  gap: 8px;
+}
+
+.reconcile-words {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--c-line-2);
+  color: var(--c-text);
+  font-size: var(--c-size-sm);
+  white-space: pre-wrap;
+}
+
+.reconcile-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reconcile-act:focus-visible,
+.reconcile-days__day:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.reconcile-sources {
+  display: grid;
+  gap: 2px;
+  max-width: var(--console-measure);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}

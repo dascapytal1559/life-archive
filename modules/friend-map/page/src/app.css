@@ -1,0 +1,17 @@
+/* friend-map's page, its app's own styles: the people panel, a person's fields, the chat, the forms, one sheet a thing
+   under app/. The order of these lines is the order of the cascade (a later rule wins a tie): never change it. */
+@import "./app/base.css";
+@import "./app/panel.css";
+@import "./app/activity-chart.css";
+@import "./app/accounts.css";
+@import "./app/hangouts.css";
+@import "./app/group-chats.css";
+@import "./app/review.css";
+@import "./app/people-list.css";
+@import "./app/timeline.css";
+@import "./app/composer.css";
+@import "./app/name-chips.css";
+@import "./app/icon-picker.css";
+@import "./app/touch.css";
+@import "./app/calls.css";
+@import "./app/no-backend.css";

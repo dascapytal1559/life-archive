@@ -1,0 +1,52 @@
+/* The playback's own palette (playback.css): its chrome always dark, over the map, in both looks; and its scenes'
+   colours (localScene.ts, photorealScene.ts, through scene.ts's names), the 3D's by look. --pb-fog follows the map's
+   ground (the core's basemap.tokens.css), so the distance fades into the land. */
+
+[data-skin="console"] {
+  --pb-trail: #ff7a2f;
+  --pb-glow: rgba(255, 122, 47, 0.55);
+  --pb-glass: rgba(14, 16, 20, 0.72);
+  --pb-line: rgba(255, 255, 255, 0.14);
+  --pb-text: #f5f5f4;
+  --pb-faint: #a8a29e;
+  /* Dark text on a bright fill: the trail's colour, or a heart-rate zone's. */
+  --pb-ink: #111;
+  /* How long one beat of the marker's pulse takes. */
+  --pb-pulse: 2.2s;
+  /* Behind the scene while it loads. */
+  --pb-stage: #0b0d10;
+  /* The ✕'s fill under the pointer or the keyboard. */
+  --pb-hover: rgba(255, 255, 255, 0.1);
+  /* The marker's ring (the 3D's and the city's) and its shadow. */
+  --pb-marker: #ffffff;
+  --pb-marker-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  /* The route still ahead of the marker. */
+  --pb-ahead: #ffffff;
+
+  /* The 3D's buildings, by height: on the ground, at 60 m, at 200 m and over. */
+  --pb-building-low: #e4e2dd;
+  --pb-building-mid: #d6d4cf;
+  --pb-building-high: #c9c7c2;
+  /* The relief's shade on a slope away from the light, and on one facing it. */
+  --pb-relief-shadow: #7d7a73;
+  --pb-relief-light: #ffffff;
+  /* The sky overhead, at the horizon, and the fog over the distant ground. */
+  --pb-sky: #a9cdf0;
+  --pb-horizon: #e9eef3;
+  --pb-fog: var(--map-earth);
+  /* How far the fog reaches up into the horizon, and how much the atmosphere's glow shows (0 to 1). */
+  --pb-horizon-fog-blend: 0.5;
+  --pb-atmosphere-blend: 0.5;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --pb-building-low: #26282c;
+  --pb-building-mid: #34373d;
+  --pb-building-high: #41454c;
+  --pb-relief-shadow: #000000;
+  --pb-relief-light: #2a2a2a;
+  --pb-sky: #0b1220;
+  --pb-horizon: #1d2738;
+  --pb-horizon-fog-blend: 0.6;
+  --pb-atmosphere-blend: 0.4;
+}

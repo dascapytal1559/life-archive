@@ -1,0 +1,27 @@
+{
+  "name": "life-archive-rankings",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's rankings: tier lists, a board each (fish, say), the owner's ranking beside those of the people he asked, side by side on a Rankings page, each torn-between mark and note kept as told.",
+  "lifeArchive": {
+    "sdk": ">=5.31.0",
+    "mark": "unfinished",
+    "name": "Rankings",
+    "tracks": "Tier lists, a board each (fish, films): their ranking of each item from S to E beside the rankings of the people they asked, side by side.",
+    "suggestWhen": [
+      "make a tier list of something and compare it with a friend's",
+      "keep their rankings of foods, films or anything else"
+    ],
+    "needs": [
+      "nothing: a board is made and ranked with `npm run archive -- rankings`, and ranked on the Rankings page on a desk"
+    ],
+    "pages": [
+      { "key": "rankings" }
+    ]
+  },
+  "scripts": {
+    "demo": "life-archive-module demo --open rankings"
+  }
+}

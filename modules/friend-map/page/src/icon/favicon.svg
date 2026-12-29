@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+<!-- Friend Map's mark: three people, one in front and two behind, the same drawing as the module's icons.ts (FRIEND_MAP_ICON). Black on a light tab strip, white on a dark one. -->
+<style>svg{color:#0a0a0a}@media (prefers-color-scheme:dark){svg{color:#fafafa}}</style>
+<path d="M12 11.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM6.5 20a5.5 5.5 0 0 1 11 0M5.5 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18.5 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM2 16.5a3.6 3.6 0 0 1 4.6-3.4M22 16.5a3.6 3.6 0 0 0-4.6-3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,7 @@
+__pycache__/
+/web/dist/
+/config
+/origin
+*.db*
+/store/
+/backups/

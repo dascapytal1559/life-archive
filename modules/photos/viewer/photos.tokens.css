@@ -1,0 +1,45 @@
+/* The Photos page's own values, beside the console's tokens (viewer/skin/console.tokens.css): what is drawn over a
+   picture (a badge's ground and words, which stay dark and light whatever the look, since a picture is neither), the
+   halo that keeps a label readable over particles, a small picture's corner (the same rounded square the Cloud draws
+   its tiles as, viewer/cloud.ts), the card's lift off the Cloud, and how long the page's words take to step aside.
+
+   And the Cloud's own drawing (viewer/cloud.ts reads them through the skin's reader and draws with them, again as the
+   look or the skin changes): the guide dots that draw Rings' years and Colour's axis; the globe's land, coasts, borders
+   and sea; a photo with no colour of its own to show (colours switched off, or its picture not come yet); how much of
+   the console's ink (--c-text) each dot is tinted with; and how strongly the dots glow, added up under them (0: no glow
+   drawn at all). The Cloud's ground is the console's --c-page. A photo's own colour is the photo's, never a token. */
+
+[data-skin="console"] {
+  --photos-on-picture: rgba(0, 0, 0, 0.55);
+  --photos-on-picture-text: #ffffff;
+  --photos-halo: 0 0 3px var(--c-page), 0 0 3px var(--c-page), 0 0 6px var(--c-page);
+  --photos-tile-corner: 13%;
+  --photos-ring-corner: 22%;
+  --photos-chosen: #ffffff;
+  --photos-chosen-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --photos-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 30px rgba(0, 0, 0, 0.12);
+  --photos-step-aside: 0.3s;
+
+  --photos-guide: #b3b8bf;
+  --photos-land: #b3bac4;
+  --photos-coast: #5c697a;
+  --photos-border: #858f9e;
+  --photos-sea: #e3e6eb;
+  --photos-dot-plain: #808080;
+  --photos-ink-mix: 0.08;
+  --photos-glow: 0;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --photos-chosen: #2a2a2a;
+  --photos-chosen-shadow: none;
+  --photos-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 40px rgba(0, 0, 0, 0.6);
+
+  --photos-guide: #575e6b;
+  --photos-land: #4d5766;
+  --photos-coast: #9eadc2;
+  --photos-border: #758294;
+  --photos-sea: #1a1c21;
+  --photos-ink-mix: 0;
+  --photos-glow: 1;
+}

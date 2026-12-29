@@ -1,0 +1,76 @@
+/* An activity's Delete, at the foot of its page, and its confirmation (DeleteActivity.tsx): the seam's
+   (viewer/ui/confirm.css draws its panel, title, text, failure and two buttons, as this page's of before), the page
+   dimmed and inert behind it; and the feed's word that an activity was deleted (ExerciseSection.tsx). Every rule here
+   is named for the Delete alone, so where this sheet falls among the page's others changes nothing. */
+
+.ex-delete {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ex-delete__button {
+  padding: 7px 14px;
+  border: 1px solid var(--c-out-soft);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-out);
+  font: 500 var(--c-size-md)/1.3 var(--c-sans);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ex-delete__button:hover {
+    background: var(--c-out-soft);
+  }
+}
+
+.ex-delete__cannot,
+.ex-delete .ex-delete__note {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.ex-delete__cannot {
+  text-align: right;
+}
+
+/* The whole window dimmed, the rail too, darker than the seam's veil: left as it was until the owner rules. */
+.ex-delete [data-part="dialog-scrim"] {
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* As wide as the browser's own modal dialog let it be before (the window less 6px and 2em: 356px on a 390px phone, the
+   seam's 366px), so a phone's question wraps as it did; a desk's 480px is under it. */
+.ex-delete [data-part="confirm"] {
+  max-width: calc(100% - 6px - 2em);
+}
+
+/* The deed's words white in both looks, as they were (the seam's are the page's colour, dark at night): left as they
+   were until the owner rules. */
+.ex-delete [data-part="confirm-do"] {
+  color: #fff;
+}
+
+/* What the question says, in paragraphs the panel's gap keeps apart. */
+.ex-delete [data-part="confirm-text"] > p {
+  margin: 0;
+}
+
+/* The activity named, in a box of its own, first of what the question says. */
+.ex-delete .ex-delete__name {
+  padding: 8px 10px;
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  font-weight: 500;
+}
+
+.ex-delete__done {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  font-size: var(--c-size-md);
+}

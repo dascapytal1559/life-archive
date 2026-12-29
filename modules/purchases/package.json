@@ -1,0 +1,28 @@
+{
+  "name": "life-archive-purchases",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "The life archive's purchases: what the owner's agent buys for him through his Link wallet (Stripe's), each only once he approves it on Link, held by the archive to his rules (a ceiling a purchase, a count a day, one currency), its one-time card typed into the checkout in the export browser, each step in a hash-chained trail, and each placed order on the Events calendar.",
+  "dependencies": {
+    "@stripe/link-sdk": "3.2.0"
+  },
+  "lifeArchive": {
+    "sdk": ">=5.27.0",
+    "mark": "unfinished",
+    "name": "Purchases",
+    "tracks": "What their agent bought for them with their approval on Link: the shop, what, the total, the order and its delivery, each placed order on their calendar.",
+    "suggestWhen": [
+      "let an agent buy things for them, each with their approval",
+      "keep a record of what their agent ordered, from where and for how much"
+    ],
+    "needs": [
+      "a Link account (link.com) whose wallet can pay for agents, connected with `npm run module -- purchases connect`",
+      "a ceiling a purchase in settings.json's purchases",
+      "the export browser (Chrome Beta, the archive's own), where their agent fills checkouts",
+      "an agent with a key that may write to it (write:purchases)"
+    ],
+    "pages": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Gift Cards",
+  "short_name": "Gift Cards",
+  "start_url": "/gift-cards/",
+  "scope": "/gift-cards/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#157d3d",
+  "icons": [
+    { "src": "/gift-cards/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/gift-cards/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,115 @@
+/* The habit list's editor (HabitList.tsx), in the console's tokens (console.tokens.css's --c-*): a habit a line, its
+   name editable in place, its measure, its due-by time and Stop or Ask again; a form adding one under the list. */
+
+.hl {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  min-width: min(560px, calc(100vw - 32px));
+}
+
+.hl__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hl__head h2 {
+  margin: 0;
+  font-size: var(--c-size-lg);
+}
+
+.hl__close {
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: var(--c-size-lg);
+  cursor: pointer;
+}
+
+.hl__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hl__habit {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hl__habit[data-stopped] .hl__name {
+  color: var(--c-muted);
+}
+
+.hl__name,
+.hl__due input {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xs);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.hl__name:focus-visible,
+.hl__due input:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.hl__measure,
+.hl__due span,
+.hl__none,
+.hl__said {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.hl__due {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hl__add {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hl__submit {
+  padding: 4px 12px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: var(--c-radius-xs);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.hl__submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hl__none,
+.hl__said {
+  margin: 0;
+}
+
+/* A phone (the console's breakpoint): the parts of a habit stack, the form too. */
+@media (max-width: 899px) {
+  .hl__habit,
+  .hl__add {
+    grid-template-columns: 1fr;
+  }
+}

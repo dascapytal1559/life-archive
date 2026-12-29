@@ -1,0 +1,3 @@
+# The vault's config file on the NAS, never in git. Each entry is a Tailscale login and the name
+# it writes under (one word). Read afresh for each request. Anyone else gets only /health.
+MEMBERS="alex@example.com=Alex sam@example.com=Sam"

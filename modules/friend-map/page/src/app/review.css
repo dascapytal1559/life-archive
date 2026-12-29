@@ -1,0 +1,76 @@
+/* Review: the proposals of people who may be the same, and their tiers. */
+
+/* Review: people who may be the same */
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review h3,
+.people-panel .notes h3 {
+  margin: 0;
+  font-size: var(--c-size-lg);
+}
+
+.review__hint {
+  margin: 0;
+  font-size: var(--c-size-sm);
+}
+
+.proposal {
+  padding: 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proposal__people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.proposal__person {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: var(--c-size-md)/1.35 var(--c-sans);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.proposal__evidence {
+  margin: 0;
+  font-size: var(--c-size-md);
+}
+
+.tier {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: var(--c-radius-xs);
+  font-size: var(--c-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* High and medium take their colours from the panel's night rules (panel-night-rules.css), the only place a tier shows. */
+
+.tier--low { background: var(--c-line); color: var(--c-muted); }
+
+.proposal__actions {
+  display: flex;
+  gap: 8px;
+}
+

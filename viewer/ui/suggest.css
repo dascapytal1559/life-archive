@@ -1,0 +1,78 @@
+/* The seam's text field with suggestions (suggest.tsx), by its parts' own names: the field, and the list it opens in the
+   browser's top layer, still inside the page's elements, so the skin's tokens reach it (docs/skins.md). States are the
+   library's attributes (data-open on the field, data-highlighted on a suggestion, data-modality on the list,
+   data-starting-style and data-ending-style). */
+
+[data-part="suggest-input"] {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+[data-part="suggest-input"]:focus {
+  border-color: var(--c-accent);
+}
+
+/* The list: 4 px under the field (suggest.tsx places it), coming and going by the skin's popup tokens. */
+[data-part="suggest-list"] {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: max(200px, var(--anchor-width, 0px));
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: var(--c-shadow-pop);
+  transition: opacity var(--c-dur-pop) var(--c-ease-out), transform var(--c-dur-pop) var(--c-ease-out);
+}
+
+[data-part="suggest-list"]:is([data-starting-style], [data-ending-style]) {
+  opacity: var(--c-pop-opacity);
+  transform: var(--c-pop-transform);
+}
+
+/* The options themselves scroll (the list, which the arrow keys move through), not the popup around them. */
+[data-part="suggest-options"] {
+  max-height: min(312px, calc(50vh - 8px));
+  overflow: auto;
+}
+
+[data-part="suggest-option"] {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: var(--c-radius-sm);
+  cursor: pointer;
+}
+
+[data-part="suggest-option"][data-highlighted] {
+  background: var(--c-surface-2);
+}
+
+/* The suggestion Enter fills in, while the keyboard moves the highlight (the focus stays in the field): a ring, drawn
+   inside it. The highlight's tint alone is too faint to tell a state by (WCAG 1.4.11). */
+[data-part="suggest-list"][data-modality="keyboard"] [data-part="suggest-option"][data-highlighted] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  /* 16px, so a phone does not zoom in on the field. */
+  [data-part="suggest-input"] {
+    font-size: var(--c-size-xl);
+  }
+
+  [data-part="suggest-option"] {
+    min-height: 36px;
+  }
+}

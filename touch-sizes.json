@@ -1,0 +1,38 @@
+{
+  "viewer/ui/chips.css": {
+    "why": "An option of a list he opens: a row of the seam's own popup, a finger's height on a touch screen (it is the row, not a control on a page, and nothing else is laid out round it).",
+    "sets": [
+      "[data-part=\"chips-option\"] { min-height }"
+    ]
+  },
+  "viewer/ui/choice.css": {
+    "why": "An option of a list he opens, 36 px on a touch screen since before the rule (3 December 2026): a row of the seam's own popup.",
+    "sets": [
+      "[data-part=\"choice-option\"] { min-height }"
+    ]
+  },
+  "viewer/ui/find.css": {
+    "why": "An option of a list he opens, 36 px on a touch screen since before the rule (3 December 2026): a row of the seam's own popup.",
+    "sets": [
+      "[data-part=\"find-option\"] { min-height }"
+    ]
+  },
+  "viewer/ui/pick.css": {
+    "why": "An option of a list he opens: a row of the seam's own popup, a finger's height on a touch screen (it is the row, not a control on a page, and nothing else is laid out round it).",
+    "sets": [
+      "[data-part=\"pick-option\"] { min-height }"
+    ]
+  },
+  "viewer/ui/strip.css": {
+    "why": "A strip's step buttons are a mouse's alone (a finger scrolls the row itself): drawn over the row's ends, they take no room in it, and the fade under them is as long as they are.",
+    "sets": [
+      "[data-part=\"strip-step\"] { display }"
+    ]
+  },
+  "viewer/ui/suggest.css": {
+    "why": "An option of a list he opens, 36 px on a touch screen since before the rule (3 December 2026): a row of the seam's own popup.",
+    "sets": [
+      "[data-part=\"suggest-option\"] { min-height }"
+    ]
+  }
+}

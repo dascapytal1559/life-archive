@@ -1,0 +1,10 @@
+# What an install leaves in this folder: its own packages, and the links a join to a life archive makes among them.
+node_modules/
+# Its per-installation files beside its code (README.md): config/ (which Node, and where the store is), and a store
+# kept beside the code when nothing names another place (never the captain's: his is in the archive's folder).
+/config/
+/data/
+/queue/
+/evidence/
+/logs/
+/.agent-work/

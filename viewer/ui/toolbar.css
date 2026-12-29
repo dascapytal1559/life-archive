@@ -1,0 +1,53 @@
+/* UI SDK puts the little CSS its behaviours need (a closed popup kept hidden) in a cascade layer of this name. Declared
+   here, before any rule of the page's, so the layer comes first and every sheet of the page's wins over it (UI SDK's
+   docs, "The ui-sdk Layer"). The seam's first sheet, imported with its toolbar, holds it once for the whole page. */
+@layer ui-sdk;
+
+/* The seam's toolbar (toolbar.tsx), by its parts' own names; a page that names a part otherwise (the filter bar's
+   `filters`) styles it itself. Over the skin's tokens alone (docs/skins.md). */
+
+[data-part="toolbar"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-part="toolbar-button"] {
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  [data-part="toolbar-button"]:hover {
+    color: var(--c-text);
+  }
+}
+
+/* Cannot act now: still a stop, fainter, no hand. */
+[data-part="toolbar-button"][aria-disabled="true"] {
+  color: var(--c-disabled);
+  cursor: default;
+}
+
+[data-part="toolbar-field"] {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius);
+  background: var(--c-surface);
+}
+
+[data-part="toolbar-field"]:focus {
+  border-color: var(--c-accent);
+}
+
+[data-part="toolbar-field"][data-filled] {
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
+}

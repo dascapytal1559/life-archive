@@ -1,0 +1,12 @@
+/* The Rankings page's own values, beside the console's tokens (viewer/skin/console.tokens.css): how tall a tier's mark
+   of particles stands, on a desk and on a phone, and how faint its unlit dots are, by day and by night. */
+
+[data-skin="console"] {
+  --rk-mark-height: 30px;
+  --rk-mark-height-phone: 22px;
+  --rk-dot-faint: 0.13;
+}
+
+[data-skin="console"][data-theme="dark"] {
+  --rk-dot-faint: 0.2;
+}

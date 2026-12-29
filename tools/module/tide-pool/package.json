@@ -1,0 +1,13 @@
+{
+  "name": "life-archive-tide-pool",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A made-up module of the life archive, what was found in a tide pool on a day. It imports the SDK by its name.",
+  "lifeArchive": {
+    "sdk": "^5.0.0",
+    "name": "Tide pool",
+    "tracks": "What was found in a tide pool on a day: a made-up module that imports the SDK by its name.",
+    "pages": []
+  }
+}

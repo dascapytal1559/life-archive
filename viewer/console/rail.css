@@ -1,0 +1,147 @@
+/* The rail's two groups and the dot on an entry (Console.tsx's RailPages and Dot), its edge and its icons alone
+   (RailSize.tsx), on a desk; the phone's list of pages sets the groups and the dot again in phone.css. Imported right
+   after console.css, whose rail rules (the rail, its links, their drag, its foot) these follow as they did when they
+   were written there, and before phone.css, which overrides both. */
+
+/* On a desk the rail stands in the console's first column inside `console__side`, beside its edge. */
+.console__side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.console__side > .console__rail {
+  flex: 1 1 auto;
+}
+
+/* His life's pages, then the archive's own (`rail-archive`: Modules), which sits at the rail's foot under a thin line,
+   right above Jump to, however few his pages are. The groups grow with the rail but never shrink under their pages: a
+   rail too short for them scrolls. */
+.console__rail-groups {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.console__rail [data-part="rail-archive"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* The foot's own push to the bottom is the archive's group's now: the two stay together. */
+.console__rail-groups:has(> [data-part="rail-archive"]) + .console__rail-foot {
+  padding-top: 10px;
+}
+
+/* The dot on an entry when a module needs him (modulesAttention.ts): red when something is broken or stopped, amber
+   when only a restart is waiting. In the rail it sits at the entry's right, after its name; on the phone's page button
+   at its corner (phone.css). */
+.console__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--c-radius-round);
+}
+
+.console__dot--broken {
+  background: var(--c-out);
+}
+
+.console__dot--restart {
+  background: var(--c-mild);
+}
+
+/* The rail's edge (RailSize.tsx: the seam's resize handle), over its border: a band 10px wide, half over the rail and
+   half over the surface, that shows a line where the border is while the pointer rests on it (a moment after, so a
+   pointer passing over says nothing), and at once in the accent while it is dragged or the keyboard is on it. */
+.console__rail-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -5px;
+  width: 10px;
+}
+
+.console__rail-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background var(--c-dur) var(--c-ease);
+}
+
+.console__rail-edge:hover::after {
+  background: var(--c-line-2);
+  transition-delay: var(--c-dur);
+}
+
+.console__rail-edge:is([data-dragging], :focus-visible)::after {
+  background: var(--c-accent);
+  transition-delay: 0s;
+}
+
+.console .console__rail-edge:focus-visible {
+  outline: none;
+}
+
+/* The rail at its icons alone (`data-rail="icons"` on the console): the mark and every icon where they always are, on
+   the one centre column, with nothing after them. Each name stays for a screen reader, and shows in a note beside its
+   icon (`console__rail-tip`); a page's dot sits on its icon's corner; the foot's two buttons stand one above the other,
+   as wide as a page's row, their icons on the same centre. */
+.console[data-rail="icons"] :is(.console__brand > span, .console__rail .console__item-name, .console__rail-foot .console__jump span) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.console[data-rail="icons"] :is(.console__rail .console__grip, .console__rail-foot .console__jump kbd) {
+  display: none;
+}
+
+.console[data-rail="icons"] .console__rail :where([data-part="link"]) {
+  position: relative;
+}
+
+.console[data-rail="icons"] .console__rail :where([data-part="link"]) > .console__dot {
+  position: absolute;
+  top: 5px;
+  left: 26px;
+  box-shadow: 0 0 0 2px var(--c-rail);
+}
+
+.console[data-rail="icons"] .console__rail-foot {
+  flex-direction: column;
+}
+
+.console[data-rail="icons"] .console__rail-foot .console__jump {
+  flex: none;
+}
+
+.console[data-rail="icons"] .console__rail-foot [data-part="settings-button"] {
+  width: auto;
+}
+
+/* The note beside an icon: the page's name, and under it what the page holds. */
+.console__rail-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.console__rail-tip span {
+  color: var(--c-muted);
+}

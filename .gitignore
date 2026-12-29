@@ -1,0 +1,41 @@
+# The archive's folder, or the link the move out of the checkout left at its old place. Private; never committed.
+/data
+node_modules/
+.env.local
+# The static demo as npm run build:demo builds it, and the deployed ones as deploy:demo (dist-life-archive-demo) and
+# deploy:<module>-demo build them (docs/demo.md): made again from the code on every build.
+/dist-demo
+/dist-*-demo
+# This installation's owner's own orders for their agents (AGENTS.md says to read it first), and Claude Code's link to it.
+/AGENTS.local.md
+/CLAUDE.local.md
+# The modules (docs/modules.md): every folder under modules/ is ignored, so a private module cloned in, whose code is
+# not this repository's, is never committed by accident; a module built in this repository is named below to track it.
+# What is one module's alone to leave out (its per-installation files) is in that module's own .gitignore, never here.
+/modules/*
+!/modules/health/
+!/modules/inventory/
+!/modules/inspirations/
+!/modules/exercise/
+!/modules/journal/
+!/modules/rituals/
+!/modules/friend-map/
+!/modules/gift-cards/
+!/modules/folder-history/
+!/modules/logbook/
+!/modules/media/
+!/modules/photos/
+!/modules/ai-usage/
+!/modules/entry-links/
+!/modules/entry-photos/
+!/modules/location-history/
+!/modules/sleep/
+!/modules/plans/
+!/modules/reconcile/
+!/modules/purchases/
+!/modules/rankings/
+!/modules/places/
+# Module code an earlier module manager fetched and staged here and nobody added: still on disk in a checkout that ran
+# it, and never to be committed.
+/.module-staging/
+/devlog/

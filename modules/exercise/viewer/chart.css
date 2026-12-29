@@ -1,0 +1,137 @@
+/* The Fitness page's charts over time (Chart.tsx): the heart rate on its zones' bands (Drawings.tsx) and the Garmin
+   and Polar copies compared (Compare.tsx). The scale at the left, each number level with its line; on the heart rate,
+   the zones' names at the right of their bands; the times under the plot, each centred on its line. Lines are the
+   text's colour, so colour on a chart means a zone (or, compared, the watch). */
+.ex-chart {
+  --chart-plot: 240px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-rows: var(--chart-plot) auto;
+  column-gap: 8px;
+}
+
+.ex-chart--zones {
+  grid-template-columns: 30px minmax(0, 1fr) 20px;
+}
+
+.ex-chart__axis,
+.ex-chart__names {
+  position: relative;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  line-height: 1;
+  color: var(--c-faint);
+}
+
+.ex-chart__axis span,
+.ex-chart__names span {
+  position: absolute;
+  transform: translateY(-50%);
+}
+
+.ex-chart__axis span {
+  right: 0;
+  white-space: nowrap;
+}
+
+.ex-chart__names span {
+  left: 0;
+  color: var(--zone);
+  font-weight: 600;
+}
+
+.ex-chart__plot {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.ex-chart__plot svg {
+  display: block;
+  width: 100%;
+  height: var(--chart-plot);
+  overflow: visible;
+}
+
+.ex-chart__band {
+  fill: var(--zone);
+  fill-opacity: var(--ex-zone-band);
+}
+
+.ex-chart__limit {
+  stroke: var(--zone, var(--c-line));
+  stroke-opacity: var(--ex-zone-edge);
+}
+
+.ex-chart__grid {
+  stroke: var(--c-line);
+}
+
+.ex-chart__floor {
+  stroke: var(--c-line-2);
+}
+
+.ex-chart__line {
+  fill: none;
+  stroke: var(--c-text);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.ex-chart__average {
+  stroke: var(--c-muted);
+  stroke-dasharray: 4 4;
+}
+
+.ex-chart__cursor {
+  stroke: var(--c-text);
+  stroke-opacity: 0.35;
+}
+
+.ex-chart__readout {
+  position: absolute;
+  top: -4px;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ex-chart__readout b {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.ex-chart__readout-zone {
+  color: var(--zone);
+  font-weight: 600;
+}
+
+.ex-chart__times {
+  grid-column: 2;
+  position: relative;
+  height: 1em;
+  margin-top: 8px;
+  font-family: var(--c-mono);
+  font-size: var(--c-size-xs);
+  line-height: 1;
+  color: var(--c-faint);
+}
+
+.ex-chart__times span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ex-chart__times .ex-chart__time--first {
+  transform: none;
+}

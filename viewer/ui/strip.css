@@ -1,0 +1,254 @@
+/* The seam's strip (strip.tsx), by its parts' own names: the group (`strip`, or the name a page gives it; data-slot
+   marks it whatever its name), the scroller (`strip-view`), and a `strip-step` at each end holding its
+   `strip-step-face`. States are attributes: data-more-start and data-more-end on the group, data-more on a step that
+   can scroll on. Written over the skin's feel tokens (docs/skins.md).
+
+   Three things, each where the device needs it:
+   - every device: no scrollbar, and an edge that fades where more lies that way, by how far there is to scroll;
+   - a mouse (a pointer that hovers): a button at that edge, coming in over the same stretch of scrolling;
+   - the keyboard: the focus brought clear of both (scroll-padding).
+   Where the browser ties an animation to scrolling, the fades and the buttons follow the scroll itself, with no
+   script running as it moves; elsewhere they come and go by the two attributes. */
+
+/* How far each edge fades now: a length that can be animated. */
+@property --strip-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --strip-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+:where([data-part][data-slot="strip"]) {
+  /* The buttons' size and how far they sit in from the edge; how far an edge fades; what the focus is kept clear of. */
+  --strip-step: 26px;
+  --strip-step-inset: 1px;
+  --strip-fade: var(--c-strip-fade);
+  --strip-clear: var(--strip-fade);
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+[data-part="strip-view"] {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--strip-clear);
+  /* Each edge clear for as far as its fade outruns the skin's own length (under a button), then fading over that
+     length: so the whole fade shows beside the button. */
+  --strip-gone-start: max(0px, calc(var(--strip-fade-start) - var(--c-strip-fade)));
+  --strip-gone-end: max(0px, calc(var(--strip-fade-end) - var(--c-strip-fade)));
+  mask-image: linear-gradient(to right, transparent var(--strip-gone-start), #000 var(--strip-fade-start), #000 calc(100% - var(--strip-fade-end)), transparent calc(100% - var(--strip-gone-end)));
+}
+
+/* Right to left, the row's start is on the right, and its fade with it. */
+[data-part="strip-view"]:dir(rtl) {
+  mask-image: linear-gradient(to left, transparent var(--strip-gone-start), #000 var(--strip-fade-start), #000 calc(100% - var(--strip-fade-end)), transparent calc(100% - var(--strip-gone-end)));
+}
+
+[data-part="strip-view"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* A button: over the faded edge, out of the way of everything until there is more its way. */
+[data-part="strip-step"] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  display: none;
+  place-items: center;
+  width: var(--strip-step);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--c-dur-fast) var(--c-ease);
+}
+
+[data-part="strip-step"][data-side="start"] {
+  inset-inline-start: var(--strip-step-inset);
+}
+
+[data-part="strip-step"][data-side="end"] {
+  inset-inline-end: var(--strip-step-inset);
+}
+
+[data-part="strip-step-face"] {
+  display: grid;
+  place-items: center;
+  width: var(--strip-step);
+  height: var(--strip-step);
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-sm);
+  background: var(--c-surface);
+  color: var(--c-muted);
+  box-shadow: var(--c-shadow);
+  transition:
+    transform var(--c-dur-release) var(--c-ease-release),
+    color var(--c-dur-fast) var(--c-ease),
+    background-color var(--c-dur-fast) var(--c-ease);
+}
+
+/* A mouse alone gets the buttons: a finger scrolls the row itself. */
+@media (hover: hover) and (pointer: fine) {
+  :where([data-part][data-slot="strip"]) {
+    /* The fade runs on past the button by its whole length, so it shows beside the button and is not hidden under it;
+       the focus is kept clear of all of it. */
+    --strip-fade: calc(var(--strip-step) + var(--strip-step-inset) + var(--c-strip-fade));
+  }
+
+  [data-part="strip-step"] {
+    display: grid;
+  }
+
+  [data-part="strip-step"][data-more] {
+    opacity: 1;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  [data-part="strip-step"][data-more]:hover > [data-part="strip-step-face"] {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+  }
+
+  [data-part="strip-step"][data-more]:active > [data-part="strip-step-face"] {
+    transform: scale(var(--c-press-scale));
+    transition-duration: var(--c-dur-press);
+  }
+
+  /* Scrolled as far as it goes with the pointer still on it: it stays, faint and spent, and takes the next press
+     itself, so that press never lands on what lies beneath; gone once the pointer leaves it. `:hover` keeps it under
+     the pointer, and only a pointer already on it can: one that has no more to scroll to takes no pointer otherwise. */
+  [data-part="strip-step"]:not([data-more]):hover {
+    opacity: var(--c-strip-spent);
+    pointer-events: auto;
+    cursor: default;
+  }
+}
+
+/* The fades and the buttons by the two attributes: everywhere, until the scroll itself can drive them (below). */
+[data-part][data-slot="strip"][data-more-start] > [data-part="strip-view"] {
+  --strip-fade-start: var(--strip-fade);
+}
+
+[data-part][data-slot="strip"][data-more-end] > [data-part="strip-view"] {
+  --strip-fade-end: var(--strip-fade);
+}
+
+@supports not (animation-timeline: scroll()) {
+  [data-part="strip-view"] {
+    transition:
+      --strip-fade-start var(--c-dur) var(--c-ease),
+      --strip-fade-end var(--c-dur) var(--c-ease);
+  }
+}
+
+/* Driven by the scroll where the browser can: each edge's fade grows over the first stretch of scrolling away from
+   it (--c-strip-run), and its button comes in over the same stretch, from small and clear to whole. */
+@supports (animation-timeline: scroll()) and (timeline-scope: --strip) {
+  :where([data-part][data-slot="strip"]) {
+    timeline-scope: --strip;
+  }
+
+  [data-part="strip-view"] {
+    scroll-timeline: --strip inline;
+    animation:
+      strip-fade-start var(--c-ease-linear) both,
+      strip-fade-end var(--c-ease-linear) both;
+    animation-timeline: --strip, --strip;
+    animation-range:
+      0 var(--c-strip-run),
+      calc(100% - var(--c-strip-run)) 100%;
+  }
+
+  [data-part="strip-step"][data-side="start"] > [data-part="strip-step-face"] {
+    animation: strip-step-in var(--c-ease-linear) both;
+    animation-timeline: --strip;
+    animation-range: 0 var(--c-strip-run);
+  }
+
+  [data-part="strip-step"][data-side="end"] > [data-part="strip-step-face"] {
+    animation: strip-step-out var(--c-ease-linear) both;
+    animation-timeline: --strip;
+    animation-range: calc(100% - var(--c-strip-run)) 100%;
+  }
+
+  /* The spent one under the pointer is whole and faint, whatever the scroll says. */
+  [data-part="strip-step"]:not([data-more]):hover > [data-part="strip-step-face"] {
+    animation: none;
+  }
+}
+
+@keyframes strip-fade-start {
+  from {
+    --strip-fade-start: 0px;
+  }
+  to {
+    --strip-fade-start: var(--strip-fade);
+  }
+}
+
+@keyframes strip-fade-end {
+  from {
+    --strip-fade-end: var(--strip-fade);
+  }
+  to {
+    --strip-fade-end: 0px;
+  }
+}
+
+/* A button is whole to the eye early in the stretch and goes on growing to its end: the row's first name slides under
+   it a few pixels in, and would show through one still half clear. */
+@keyframes strip-step-in {
+  from {
+    opacity: 0;
+    scale: var(--c-strip-step-from);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes strip-step-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    scale: var(--c-strip-step-from);
+  }
+}
+
+/* No motion asked for: nothing grows or springs; the fades and the buttons still say where more lies. */
+@media (prefers-reduced-motion: reduce) {
+  [data-part="strip-step"],
+  [data-part="strip-step-face"],
+  [data-part="strip-view"] {
+    transition: none;
+  }
+
+  [data-part="strip-step"][data-more]:active > [data-part="strip-step-face"] {
+    transform: none;
+  }
+
+  /* The buttons come in whole, not growing (the token set again for the strip alone). */
+  :where([data-part][data-slot="strip"]) {
+    --c-strip-step-from: 1;
+  }
+}

@@ -1,0 +1,879 @@
+/* The AI usage page's Usage (UsageView.tsx and its parts), laid out as T3 Code's Usage page: the period and what to show
+   along the top; then the chart on the left two thirds, and on the right the period's figure over the breakdown cards
+   (one open, the rest folded to their bars); on a phone the figure, the chart and the cards one under another. Limits
+   a part for each provider, a row for each window. The console's tokens throughout (the core's
+   viewer/skin/console.tokens.css), and the page's own palette (usage.tokens.css). Every rule holds by its own classes
+   (usage__*, none of them the console's; the share bar's parts by the data-segment its markup gives them), never by
+   coming later; the sheet loads with the view, when it is first
+   opened. */
+.usage {
+  display: grid;
+  gap: 24px;
+}
+
+.usage__problem {
+  color: var(--c-out);
+  font-size: var(--c-size-md);
+  margin: 0;
+}
+
+.usage__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 899px) {
+  .usage__controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+.usage__none {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+.usage__box-note {
+  margin: var(--c-space-2) 0 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.usage__filed {
+  margin: 0;
+  color: var(--c-faint);
+  font-size: var(--c-size-xs);
+}
+
+/* The overview, on the console's twelve columns and its gap: the chart on eight, the figure over the cards on four.
+   A phone has one column: the figure, the chart, then the cards. */
+.usage__overview {
+  display: grid;
+  grid-template-columns: var(--console-columns);
+  grid-template-areas:
+    "chart chart chart chart chart chart chart chart total total total total"
+    "chart chart chart chart chart chart chart chart boxes boxes boxes boxes";
+  grid-template-rows: auto 1fr;
+  gap: var(--console-gap);
+  align-items: start;
+}
+
+@media (max-width: 899px) {
+  .usage__overview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "total"
+      "chart"
+      "boxes";
+    grid-template-rows: none;
+  }
+}
+
+.usage__total {
+  grid-area: total;
+  display: grid;
+  gap: 4px;
+}
+
+.usage__figure {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.usage__figure b {
+  font-size: var(--c-size-display);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.usage__figure small,
+.usage__sessions {
+  margin: 0;
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chart: its title, the bars over their rules, the scale to their right and the dates under them. */
+.usage__chart {
+  grid-area: chart;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The title, and at its right where the figures come from. */
+.usage__chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+/* The title and, right after it, the notes' switch. */
+.usage__chart-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.usage__chart-title {
+  margin: 0;
+  font-size: var(--c-size-base);
+  font-weight: 500;
+}
+
+.usage__chart-note {
+  margin: -8px 0 0;
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+}
+
+.usage__frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 300px auto;
+  grid-auto-rows: auto;
+  column-gap: 10px;
+}
+
+@media (max-width: 899px) {
+  .usage__frame {
+    grid-template-rows: 220px auto;
+  }
+}
+
+/* T3's chart annotations: the signpost switch under the dates, then each note a dark chip on a thin line from a dot on
+   its day's place on the zero line, laid out in rows (UsageChartNotes.tsx sets the places as variables). */
+.usage__notes-switch {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-sm);
+  background: transparent;
+  color: var(--c-faint);
+  cursor: pointer;
+}
+
+.usage__notes-switch[aria-pressed="true"] {
+  color: var(--c-text);
+}
+
+.usage__notes-switch:hover {
+  background: var(--c-surface-2);
+}
+
+.usage__notes-switch .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.usage__notes {
+  position: relative;
+  grid-column: 1;
+  pointer-events: none;
+}
+
+.usage__note-line {
+  position: absolute;
+  top: var(--au-note-zero);
+  width: 1px;
+  translate: -50% 0;
+  background: var(--c-text);
+}
+
+.usage__note-dot {
+  position: absolute;
+  top: var(--au-note-zero);
+  width: 6px;
+  height: 6px;
+  translate: -50% -50%;
+  border-radius: var(--c-radius-round);
+  background: var(--c-text);
+}
+
+.usage__note {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--c-radius-sm);
+  background: var(--c-text);
+  color: var(--c-page);
+  font-size: var(--c-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--c-shadow);
+}
+
+.usage__t3-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: var(--c-radius-2xs);
+  background: var(--au-t3-badge);
+  box-shadow: 0 0 0 1px var(--au-t3-badge-ring);
+  color: var(--au-t3-badge-text);
+  font-size: var(--c-size-2xs);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* Words for a screen reader alone. */
+.usage__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.usage__plot {
+  position: relative;
+  grid-area: 1 / 1;
+}
+
+/* The day under the pointer (UsageChart.tsx moves it), behind the bars. */
+.usage__hover-day {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--au-hover-day);
+  pointer-events: none;
+}
+
+.usage__hover-day[hidden] {
+  display: none;
+}
+
+.usage__rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  translate: 0 -0.5px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* The bars, T3's: a slot a day, its bar one element painted with its parts, a fifth of the day either side of it
+   (its width the chart's), never wider than 64px, centred by `translate` so the motion's own transforms keep it so. */
+.usage__bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.usage__slot-day {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.usage__bar {
+  position: absolute;
+  left: 50%;
+  display: block;
+  max-width: 64px;
+  translate: -50% 0;
+}
+
+.usage__scale {
+  position: relative;
+  grid-area: 1 / 2;
+  min-width: 3ch;
+}
+
+.usage__scale span,
+.usage__dates span {
+  position: absolute;
+  font-size: var(--c-size-xs);
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usage__scale span {
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.usage__dates {
+  position: relative;
+  grid-area: 2 / 1;
+  height: 20px;
+}
+
+.usage__dates span {
+  top: 6px;
+  transform: translateX(-50%);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.usage__dates span.usage__date--last {
+  transform: translateX(-75%);
+}
+
+.usage__dates span.usage__date--first {
+  transform: translateX(-25%);
+}
+
+/* The breakdown cards: one open, the rest folded to their bars. */
+.usage__boxes {
+  grid-area: boxes;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* The share bar, T3's: its parts meet edge to edge, and the bar clips them to its rounded ends. The ghost is the bar's
+   old parts, fading out over the new ones as they change. */
+.usage__share {
+  position: relative;
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--c-radius-2xs);
+}
+
+.usage__share > [data-segment],
+.usage__share-ghost > [data-segment] {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+.usage__share-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.usage__slot {
+  min-width: 0;
+}
+
+/* A card's name over its bar, folded or open: quiet, since the bar and its rows are what is read. */
+.usage__box-name {
+  display: block;
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+  line-height: 1.3;
+  text-align: start;
+}
+
+.usage__box {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+}
+
+/* A card's rows, T3's: a lead (a part's colour, or a child's tree), its name, its figure and its share, each row's
+   cells in the card's grid; a row that opens into children a little apart from the one above. */
+.usage__rows {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto 44px;
+  align-content: start;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--c-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage__row {
+  display: contents;
+}
+
+.usage__row--parent {
+  margin-top: 4px;
+}
+
+.usage__row-lead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+}
+
+.usage__dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--c-radius-2xs);
+}
+
+.usage__dot--child {
+  width: 6px;
+  height: 6px;
+  flex: none;
+}
+
+.usage__row-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.usage__row-name.usage__row--child {
+  padding-left: 2px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.usage__row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage__rows b {
+  font-weight: 500;
+  text-align: right;
+}
+
+.usage__rows small {
+  font-size: inherit;
+  color: var(--c-muted);
+  text-align: right;
+}
+
+/* A row that opens into its children: its name, underlined under the pointer, and a chevron that turns down open. */
+.usage__parent {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage__parent:hover .usage__row-label {
+  text-decoration: underline;
+  text-decoration-color: var(--c-line-2);
+  text-underline-offset: 3px;
+}
+
+.usage__chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--c-muted);
+}
+
+.usage__chevron--open {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .usage__chevron {
+    transition: rotate var(--au-chevron-dur) var(--au-fold-ease);
+  }
+}
+
+/* A child's tree, T3's crew tree: a trunk down from the parent's colour, and an elbow turning into the child's row. */
+.usage__tree {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.usage__trunk {
+  position: absolute;
+  top: -8px;
+  bottom: -4px;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: var(--au-tree);
+}
+
+.usage__elbow {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  bottom: calc(50% - 0.5px);
+  left: calc(50% - 0.5px);
+  border-bottom: 1px solid var(--au-tree);
+  border-left: 1px solid var(--au-tree);
+  border-bottom-left-radius: var(--c-radius-sm);
+}
+
+/* A folded card: its name over its bar, the bar thicker under the pointer and thinner pressed, as T3's; the bar answers
+   the press, so the button does not sink as well. Opening a card is a common action; its touch area reaches up and
+   down half the cards' gap (.usage__boxes), so two folded cards' areas meet between them. */
+.usage__folded {
+  --touch-block: 7px;
+  display: block;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.usage__folded:active {
+  scale: none;
+}
+
+.usage__folded > .usage__box-name {
+  margin-bottom: 8px;
+}
+
+@media (hover: hover) {
+  .usage__folded:hover > .usage__box-name {
+    color: var(--c-text);
+  }
+}
+
+.usage__fold-bar {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .usage__fold-bar {
+    transition: transform var(--au-fold-dur) var(--au-fold-ease);
+  }
+
+  .usage__folded:hover .usage__fold-bar {
+    transform: scaleY(1.5);
+  }
+
+  .usage__folded:active .usage__fold-bar {
+    transform: scaleY(0.5);
+  }
+}
+
+/* Limits: a part for each provider, a row for each window. */
+.usage__limits {
+  display: grid;
+  gap: 28px;
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.usage__provider {
+  display: grid;
+  gap: 10px;
+}
+
+.usage__provider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.usage__provider-head h2 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--c-size-base);
+  font-weight: 500;
+}
+
+.usage__provider-head h2 i {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--c-radius-2xs);
+}
+
+.usage__provider-head span {
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+}
+
+.usage__limit {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 3.5fr);
+  gap: 10px 24px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+}
+
+@media (max-width: 899px) {
+  .usage__limit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .usage__tracks {
+    flex-direction: column;
+  }
+
+  .usage__tracks > .usage__track {
+    flex: none;
+  }
+}
+
+.usage__limit-now {
+  display: grid;
+  gap: 2px;
+}
+
+.usage__limit-now span {
+  font-size: var(--c-size-md);
+}
+
+.usage__limit-now b {
+  font-size: var(--c-size-display);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage__limit-now small {
+  font-size: var(--c-size-md);
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.usage__tracks {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.usage__track {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  border-radius: var(--c-radius-sm);
+  overflow: hidden;
+  background: repeating-linear-gradient(135deg, var(--au-hatch) 0 1px, var(--au-track) 1px 7px);
+}
+
+.usage__track-left {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--c-radius-sm);
+}
+
+.usage__pace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--c-text);
+}
+
+.usage__track-name,
+.usage__track-reset {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  gap: 6px;
+  font-size: var(--c-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usage__track-name {
+  left: 8px;
+  z-index: 1;
+}
+
+.usage__track-name b {
+  font-weight: 600;
+}
+
+.usage__track-reset {
+  right: 6px;
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: var(--c-radius-xs);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+/* Week by week, folded under each row: what only the archive keeps. */
+.usage__history {
+  grid-column: 1 / -1;
+}
+
+.usage__weeks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  padding-top: 10px;
+}
+
+.usage__curves {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.usage__curves figcaption {
+  font-size: var(--c-size-sm);
+  font-weight: 500;
+}
+
+.usage__curves figcaption small {
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.usage__curve {
+  display: block;
+  width: 100%;
+  height: 90px;
+  overflow: visible;
+}
+
+.usage__curve polyline,
+.usage__curve line {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.usage__grid-line {
+  stroke: var(--c-line);
+  stroke-width: 1;
+}
+
+.usage__past {
+  stroke: var(--c-faint);
+  stroke-width: 1.25;
+  opacity: 0.55;
+}
+
+.usage__current {
+  stroke: var(--c-text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.usage__peaks {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 40px;
+}
+
+.usage__peaks li {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.usage__peaks i {
+  display: block;
+  background: var(--c-line-2);
+  border-radius: var(--c-radius-2xs) var(--c-radius-2xs) 0 0;
+  max-height: calc(100% - 14px);
+}
+
+.usage__peaks .usage__peak--current i {
+  background: var(--c-text);
+}
+
+.usage__peaks small {
+  font-size: var(--c-size-2xs);
+  color: var(--c-faint);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The notes a pointer resting on the chart or a share bar gets (UsageChart.tsx, UsageBoxes.tsx), T3's: a heading in the
+   muted ink, a row a part (its dot, name and figure, the figure in the ink), and the chart's total under a line. */
+.usage__tip {
+  min-width: 144px;
+  font-size: var(--c-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage__tip-body {
+  display: grid;
+  gap: 2px;
+}
+
+.usage__tip-head {
+  margin: 0 0 2px;
+  color: var(--c-muted);
+}
+
+.usage__tip-row {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.usage__tip-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.usage__tip-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--c-radius-round);
+}
+
+.usage__tip-figure {
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.usage__tip-aside {
+  color: var(--c-muted);
+}
+
+.usage__tip-total {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--c-line);
+}

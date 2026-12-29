@@ -1,0 +1,266 @@
+/* The Friend map skin: friend-map's page (index.html's root says data-skin="friend-map", data-theme="dark"), its one
+   look, the night stage, at every value it draws with today (docs/skins.md). It sets every name the Console skin sets
+   (viewer/skin/console.tokens.css), so a part of the seam drawn on this page never meets an unset name
+   (friendMapSkin.test.ts holds this), and the page's own names beside them, --fm-…, for what no console name holds.
+   Night only: the page has no day look, so this one block serves both, and a look's own block is never needed.
+   Imported first by main.tsx, before every other sheet. */
+
+[data-skin="friend-map"] {
+  color-scheme: dark;
+
+  /* Colour: the stage's ground, the popups and cards over it, the text, the lines. */
+  --c-page: #070b16;
+  --c-rail: var(--fm-panel-ground);
+  --c-surface: #0c1224;
+  --c-surface-2: rgba(141, 151, 173, 0.16);
+  --c-text: #e8eefc;
+  --c-muted: #8d97ad;
+  --c-faint: rgba(141, 151, 173, 0.7);
+  --c-disabled: var(--c-faint);
+  --c-line: rgba(200, 214, 255, 0.08);
+  --c-line-2: rgba(141, 151, 173, 0.28);
+
+  /* The accent is the sun's gold, you on the map; inside the person panel demos/sheets/panel-night.css sets it again to
+     the view's glow. */
+  --c-accent: var(--fm-me);
+  --c-accent-soft: rgba(244, 184, 96, 0.08);
+  --c-accent-line: rgba(244, 184, 96, 0.22);
+
+  /* What a value says of itself, and two more hues. The page shows only the out (the panel's red); the rest take the
+     page's own hues where it has one (the calls' green, the drawings' warm and cool) and the Console's night where not. */
+  --c-out: #ff6b7a;
+  --c-mild: var(--fm-warm);
+  --c-in: var(--fm-call);
+  --c-treated: #a78bfa;
+  --c-unjudged: var(--c-muted);
+  --c-out-soft: rgba(255, 107, 122, 0.14);
+  --c-mild-soft: rgba(255, 158, 94, 0.14);
+  --c-in-soft: rgba(95, 224, 138, 0.12);
+  --c-treated-soft: rgba(167, 139, 250, 0.14);
+  --c-blue: var(--fm-cool);
+  --c-teal: var(--fm-them);
+
+  /* A split chart's parts: the page draws none; the Console's validated steps, its first the page's blue. */
+  --c-series-1: var(--c-blue);
+  --c-series-2: #d95926;
+  --c-series-3: #199e70;
+  --c-series-4: #c98500;
+  --c-series-5: #d55181;
+  --c-series-6: #008300;
+  --c-series-7: #9085e9;
+  --c-series-8: #e66767;
+  --c-series-other: #6b7385;
+
+  /* Type: the stage's face and its mono; the sizes are the Console's scale. */
+  --c-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --c-mono: ui-monospace, Menlo, monospace;
+  --c-size-2xs: 10px;
+  --c-size-xs: 11px;
+  --c-size-sm: 12px;
+  --c-size-md: 13px;
+  --c-size-base: 14px;
+  --c-size-lg: 15px;
+  --c-size-xl: 16px;
+  --c-size-2xl: 18px;
+  --c-size-3xl: 20px;
+  --c-size-4xl: 24px;
+  --c-size-5xl: 26px;
+  --c-size-display: 40px;
+
+  /* Touch: the Console's two sizes (viewer/ui/touch.css). */
+  --c-touch: 44px;
+  --c-touch-small: 28px;
+
+  /* Shape: the Console's corners. */
+  --c-radius-2xs: 2px;
+  --c-radius-xs: 4px;
+  --c-radius-sm: 6px;
+  --c-radius: 8px;
+  --c-radius-lg: 10px;
+  --c-radius-xl: 14px;
+  --c-radius-pill: 999px;
+  --c-radius-round: 50%;
+
+  /* Depth: nothing rests on the stage with a shadow; a popup is the header's panels' (Find, Methodology, Hide); the
+     side is the docked person panel's own shadow, under its glow. */
+  --c-shadow: 0 0 transparent;
+  --c-shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --c-shadow-side: -14px 0 44px rgba(0, 0, 0, 0.55);
+
+  /* Motion: the Console's. The page's popups and panels appear and vanish as the Console's do. */
+  --c-dur-fast: 0.12s;
+  --c-dur: 0.15s;
+  --c-dur-slow: 0.24s;
+  --c-ease: ease;
+  --c-ease-out: ease-out;
+  --c-ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --c-ease-linear: linear;
+  --c-dur-slide: 0.18s;
+  --c-dur-settle: 0.22s;
+  --c-ease-slide: cubic-bezier(0.2, 0, 0, 1);
+  --c-dur-pop: 0s;
+  --c-pop-opacity: 1;
+  --c-pop-transform: none;
+  --c-dur-sheet: 0s;
+  --c-sheet-opacity: 1;
+  --c-sheet-slide: 0;
+  /* Waiting: the Console's (what is on its way out stays faint, a control at work turns a ring). */
+  --c-wait-opacity: 0.45;
+  --c-dur-turn: 0.8s;
+  /* Feel: the Console's (a calm press and mark; a reward's bounce, which nothing here uses; a strip's fades). */
+  --c-dur-press: 0.06s;
+  --c-dur-release: 0.18s;
+  --c-ease-release: var(--c-ease-settle);
+  --c-press-scale: 0.98;
+  --c-dur-mark: 0.22s;
+  --c-ease-mark: var(--c-ease-settle);
+  --c-mark-lag: 0s;
+  --c-ease-reward: linear(0, 0.017 1.2%, 0.097 3.1%, 0.255 5.4%, 0.472 8%, 0.712 10.8%, 0.931 13.8%, 1.095 17%, 1.185 20.4%, 1.204 23.9%, 1.168 27.5%, 1.105 31.3%, 1.038 35.2%, 0.988 39.2%, 0.962 43.4%, 0.959 47.6%, 0.97 51.9%, 0.985 56.3%, 0.999 60.9%, 1.007 65.5%, 1.009 70.2%, 1.006 75%, 1.003 79.8%, 1 84.7%, 0.998 89.8%, 0.998 94.8%, 1);
+  --c-dur-reward: 0.5s;
+  --c-reward-from: 0.6;
+  --c-strip-fade: 28px;
+  --c-strip-run: 64px;
+  --c-strip-step-from: 0.75;
+  --c-strip-spent: 0.34;
+
+  /* The page's own. Its face for titles and names (the system face and the mono are --c-sans and --c-mono). */
+  --fm-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+
+  /* The pair and the calls, which the drawn views read too (demos/drawnColours.ts); the drawings' warm and cool. */
+  --fm-me: #f4b860;
+  --fm-them: #6fd0c6;
+  --fm-call: #5fe08a;
+  --fm-warm: #ff9e5e;
+  --fm-cool: #6aa8ff;
+
+  /* Bases of the stage's tints, each written as a mix of it: the faint lines' blue, the sheen and glints, the shade of
+     scrims and shadows, the text on a coloured ground. */
+  --fm-haze: #c8d6ff;
+  --fm-sheen: #ffffff;
+  --fm-shade: #000000;
+  --fm-on-colour: #ffffff;
+
+  /* Grounds: the glow at the stage's centre; what floats over the map (legends, notes, chips); the hover card; the
+     switcher's menu; the halo round the Spider web's names. */
+  --fm-page-glow: #121b33;
+  --fm-float: #0a1020;
+  --fm-tip-ground: rgba(14, 21, 40, 0.94);
+  --fm-switcher-ground: #0c1222;
+  --fm-web-name-halo: rgba(3, 4, 12, 0.92);
+
+  /* The person panel's bases, which demos/sheets/panel-night.css mixes with the view's glow: its lines, its cards, its
+     ground. */
+  --fm-panel-line: #1a2238;
+  --fm-panel-card: #10172a;
+  --fm-panel-ground: #090d1a;
+
+  /* The reds: the Query bar failed (its Go, its edges, the Hide button's words) and its error; a deed that cannot be
+     undone (Changes' and the tag manager's). */
+  --fm-query-failed: #ff7a66;
+  --fm-query-failed-edge: rgba(255, 120, 100, 0.85);
+  --fm-query-failed-text: #ffb3a7;
+  --fm-query-error-text: #ff9a8a;
+  --fm-destructive-edge: rgba(244, 112, 96, 0.5);
+  --fm-destructive-text: #ffb4a8;
+
+  /* The golds: the switcher's chosen; the river's key. */
+  --fm-chosen: #f2c46d;
+  --fm-river-key: #f6c177;
+
+  /* The City's key: its glow, its light, its line. */
+  --fm-city-glow: #4de3ff;
+  --fm-city-light: #e6faff;
+  --fm-city-line: rgba(200, 245, 255, 0.6);
+
+  /* The ring round a person's picture. */
+  --fm-identicon-ring: rgba(128, 138, 160, 0.4);
+
+  /* The activity chart's hangouts (its bars and key), which the person panel turns opposite its glow
+     (demos/sheets/panel-night.css). */
+  --fm-hangout: #8a4fb5;
+
+  /* The old light app's look, where it still shows today: the notices (an error, a refused change, the problems card),
+     the root's ink (base.css), and the hover card's tags and second name. Kept until the owner rules (the stage's
+     report). */
+  --fm-app-ink: #1f2328;
+  --fm-app-muted: #59636e;
+  --fm-app-paper: #ffffff;
+  --fm-app-accent: #2f6f5e;
+  --fm-app-danger: #b42318;
+  --fm-app-problems: #fef3f2;
+  --fm-app-chip: #3a4556;
+
+  /* Shadows with depth: the change chip, the problems card, the activity chart's tooltip, a popup in the person panel
+     (the icon picker, a join list), a name chip dragged, the hover card, the floating panel, the switcher's menu, the
+     Query bar's words over the map, the City's key, the Spider web's held name. */
+  --fm-shadow-chip: 0 4px 16px rgb(0 0 0 / 35%);
+  --fm-shadow-notice: 0 2px 8px rgb(0 0 0 / 10%);
+  --fm-shadow-tooltip: 0 2px 8px rgb(0 0 0 / 12%);
+  --fm-shadow-panel-pop: 0 4px 14px rgba(0, 0, 0, 0.12);
+  --fm-shadow-drag: 0 4px 12px rgba(0, 0, 0, 0.18);
+  --fm-shadow-tip: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --fm-shadow-drawer: 0 20px 60px rgba(0, 0, 0, 0.55);
+  --fm-shadow-switcher: 0 10px 30px rgba(0, 0, 0, 0.28);
+  --fm-shadow-status: 0 1px 6px var(--c-page), 0 0 2px var(--c-page);
+  --fm-shadow-city-avenue: 0 0 6px rgba(77, 227, 255, 0.4);
+  --fm-shadow-city-beam: 0 0 6px rgba(77, 227, 255, 0.8);
+  --fm-shadow-city-light: 0 0 4px rgba(77, 227, 255, 0.7);
+  --fm-shadow-web-focus: 0 0 4px rgba(255, 255, 255, 0.55);
+
+  /* The views' own motion: the person panel docking; a loop's swing (the Query bar at work, a reach-out's swell and
+     halo on Orbits); the Spider web's flow; Reciprocity settling; the rivers' reveal. */
+  --fm-dur-dock: 0.28s;
+  --fm-ease-dock: cubic-bezier(0.3, 0, 0.2, 1);
+  --fm-ease-pulse: ease-in-out;
+  --fm-dur-busy: 1s;
+  --fm-dur-reach: 1.2s;
+  --fm-dur-web-flow: 0.5s;
+  --fm-dur-recip-settle: 0.9s;
+  --fm-ease-recip-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --fm-dur-river-reveal: 1.8s;
+  --fm-ease-river-reveal: cubic-bezier(0.25, 0.7, 0.2, 1);
+
+  /* Drawn views: the colours the views that paint in code draw with (the Spider web, Orbits and Circles, Orbits 3D, the
+     City, the rivers, Reciprocity), read once at the page's root by demos/drawnColours.ts, beside the names above they
+     share (the ground --c-page, light marks --c-text, quiet marks --c-muted, --fm-me, --fm-them, --fm-warm, --fm-cool,
+     the light --fm-sheen, the shadow --fm-shade, the City's glow --fm-city-glow). Each is opaque: the views' own colour
+     work reads #rrggbb alone, and their alphas stay numbers in code, beside the drawing. */
+  /* Someone in no friend group, and the friend groups' twelve colours, the biggest group's first (which group takes
+     which is the data's). */
+  --fm-loner: #8a93a6;
+  --fm-group-1: #f6c177;
+  --fm-group-2: #9ccfd8;
+  --fm-group-3: #c4a7e7;
+  --fm-group-4: #ebbcba;
+  --fm-group-5: #a6da95;
+  --fm-group-6: #f5a97f;
+  --fm-group-7: #8bd5ca;
+  --fm-group-8: #b7bdf8;
+  --fm-group-9: #eed49f;
+  --fm-group-10: #91d7e3;
+  --fm-group-11: #f0c6c6;
+  --fm-group-12: #c6a0f6;
+  /* The guide rings' gradient after the sun's own colour (--fm-me, its first stop), out to the furthest ring; and the
+     sun's white-hot core. */
+  --fm-ring-stop-2: #ec9a6a;
+  --fm-ring-stop-3: #c98196;
+  --fm-ring-stop-4: #8d7fbf;
+  --fm-sun-core: #fff8e8;
+  /* The Spider web's own: Amber's ground, the dark its spider is made of, and its strands; the beam's teal (Amber's
+     rings, and in every colour the beam, the scan line and the eyes); the chromatic split's pink. */
+  --fm-web-ground: #030812;
+  --fm-web-dark: #070c17;
+  --fm-web-strand: #ffb347;
+  --fm-web-beam: #39d8ff;
+  --fm-web-split: #ff3b6b;
+  /* The City's signs: the names, whoever is picked out, the avenues, the tower's "you" (someone to reach out to glows
+     --fm-city-glow). And its two lights, the cyan and the white-hot, which its shaders take in linear light: the sRGB
+     bytes nearest to what they were, linear [0.07, 0.62, 1] and [0.55, 0.88, 1], by sRGB's curve (a channel of
+     1.055 * l^(1/2.4) - 0.055, rounded to a byte; they come back as [0.0704, 0.6172, 1] and [0.5520, 0.8796, 1]). */
+  --fm-city-name: #cdf3ff;
+  --fm-city-picked: #ffffff;
+  --fm-city-avenue: #5fc4d8;
+  --fm-city-you: #bdf4ff;
+  --fm-city-neon: #4bceff;
+  --fm-city-neon-white: #c4f1ff;
+}

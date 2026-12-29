@@ -1,0 +1,153 @@
+/* The map views on a phone, on its side and upright: the dock, the panel, the header and the bar. */
+
+/* A phone, upright or on its side (or a window this narrow): the panel takes
+   the whole screen, over the map rather than beside it, which keeps its size
+   underneath; the frozen views' floating panel does the same. */
+@media (max-width: 560px), (max-height: 500px) and (pointer: coarse) {
+  .demos {
+    --dock: 100vw;
+  }
+
+  .demos--docked .demos__map,
+  .demos--docked .demos__room {
+    right: 0;
+  }
+
+  .demos--keeps-size.demos--docked .demos__stage {
+    transform: none;
+  }
+
+  /* The map is the window's size here, so it need not be a size container,
+     which would hold the archived chip and the error notice (fixed, in it)
+     under the panel. Its container queries' header spacing, as it is at this
+     width: */
+  .demos__map {
+    container-type: normal;
+  }
+
+  .demos__header {
+    column-gap: 14px;
+  }
+
+  .demos__header > .view-switcher {
+    min-width: 0;
+  }
+
+  .demos__controls {
+    column-gap: 10px;
+  }
+
+  /* Over the header's panels and the Query bar's boxes (z-index 7 at most). */
+  .demos__dock {
+    z-index: 8;
+  }
+
+  .demos__drawer.side-panel {
+    z-index: 8;
+    inset: 0;
+    width: auto;
+    border-radius: 0;
+  }
+
+  /* Methodology as a sheet over the whole screen, its title and × held at the top while it scrolls. */
+  .method {
+    position: fixed;
+    z-index: 8;
+    inset: 0;
+    width: auto;
+    max-height: none;
+    padding: 0 var(--page-inset) calc(20px + env(safe-area-inset-bottom));
+    border: none;
+    border-radius: 0;
+  }
+
+  /* The examples' results wrap rather than run past the screen. */
+  .method .method__rows--example td {
+    white-space: normal;
+  }
+
+  .method__header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding: 14px 0 8px;
+    background: var(--c-surface);
+  }
+}
+
+/* A phone upright (or a window this narrow). */
+@media (max-width: 560px) {
+  /* The header in three rows rather than four: the title with People (where
+     there is People) at its right; the find box with Methodology (its icon only), or
+     the Table's Tags and Changes; then the Query bar. The crumb above the
+     title goes. */
+  .demos__header {
+    padding: 10px var(--page-gutter) 0;
+    column-gap: 8px;
+  }
+
+  .view-switcher__crumb,
+  .demos__controls > span,
+  .demos__line {
+    display: none;
+  }
+
+  .demos__header > .view-switcher {
+    order: -3;
+    min-width: 0;
+  }
+
+  .demos__controls {
+    display: contents;
+  }
+
+  .demos__controls > .demos__people {
+    order: -2;
+    margin-left: auto;
+  }
+
+  /* Ends the first row. */
+  .demos__header:has(.demos__find)::before {
+    content: "";
+    order: -1;
+    flex-basis: 100%;
+    margin-bottom: -8px;
+  }
+
+  .demos__controls > .find-box,
+  .demos__controls > .demos__find {
+    flex: 1 1 120px;
+  }
+
+  .demos__controls > .find-box .demos__find {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  /* An icon alone, so a square, as Hide under it is (hide.css): the two rows' fields and buttons share their edges. */
+  .demos__controls > .demos__method:has(svg) {
+    justify-content: center;
+    gap: 0;
+    width: var(--control-h, 32px);
+    padding: 0;
+    font-size: 0;
+  }
+
+  .demos__controls > .demos__method:has(svg) svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* The Query bar's box takes the row beside Hide, however short what it holds,
+     and the line under it starts at its left edge, so it stays on the screen. */
+  .query-bar__box {
+    max-width: none;
+  }
+
+  .query-bar__status {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 2 * var(--page-gutter));
+  }
+}
+

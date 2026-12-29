@@ -1,0 +1,28 @@
+/* The Walked? kind on the Events calendar (../calendarKind.ts): a walk his phone is not sure of, drawn as a question and
+   not an entry until he says (the captain: "proposed cards on my calendar, that I can view and confirm at a later
+   time"). Hollow, on the day's own ground rather than a card's; its edge a dashed hairline, where
+   an entry's is solid or none; its title and icon muted, the title a question ("Walk?"). Pointed at, opened or lit it
+   takes the calendar's own marks over these, its edge staying dashed. It loads with the module's page half
+   (../viewer.tsx), before the calendar's own sheets, so each rule holds by its own weight: those here outweigh the
+   calendar's plain card, in both looks (the week draws no hairline of its own on a card at rest, week.css), and its
+   hover, opened and lit rules, of the same weight, come after and win. */
+
+.cal-card--walks-and-rides .icon,
+[aria-pressed="true"] > .cal-kind__face.cal-card--walks-and-rides .icon {
+  color: var(--c-muted);
+}
+
+.cal-mdot.cal-mdot--walks-and-rides {
+  background: var(--c-muted);
+}
+
+.cal-moment.cal-card--walks-and-rides,
+.cal-wev.cal-card--walks-and-rides {
+  --wev-bg: var(--c-surface);
+  border-style: dashed;
+  border-color: var(--c-line-2);
+}
+
+.cal-card--walks-and-rides :is(.cal-moment__title, .cal-wev__title) {
+  color: var(--c-muted);
+}

@@ -1,0 +1,752 @@
+/* The console's Exercise (ExerciseSection.tsx, Drawings.tsx): a feed of activity cards beside the
+   weekly summary, and an activity's page, in the console's tokens (console.tokens.css) for both looks. Routes are drawn on the
+   map of their area kept on this Mac (RouteMap.tsx), else on a plain dotted ground. */
+
+/* Every gutter on the page is the console's one gap (--console-gap), between cards side by side and one over the
+   other alike, and every card's inner room the console's inset, as its own cards' is (blocks.css's .card). */
+.ex {
+  display: grid;
+  gap: var(--console-gap);
+}
+
+.ex__message {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-md);
+}
+
+/* One grid of the console's twelve columns: eight for the zone 2 target and, under it, the feed; four for the gym
+   card beside the target and, under it, the summaries (the week's figures two by two above By sport), which stay in
+   sight as the feed scrolls. The two weekly cards are one row, so they are as tall as each other and the feed and the
+   summaries start level. */
+.ex__layout {
+  display: grid;
+  grid-template-columns: var(--console-columns);
+  gap: var(--console-gap);
+  align-items: start;
+}
+
+.ex__layout > .z2 {
+  grid-column: 1 / span 8;
+  grid-row: 1;
+  align-self: stretch;
+}
+
+.ex__layout > .z2--gym {
+  grid-column: 9 / span 4;
+}
+
+.ex__feed {
+  display: grid;
+  gap: var(--console-gap);
+  grid-column: 1 / span 8;
+  grid-row: 2;
+}
+
+.ex__side {
+  display: grid;
+  gap: var(--console-gap);
+  grid-column: 9 / span 4;
+  grid-row: 2;
+  position: sticky;
+  top: 0;
+}
+
+.ex__side .kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A sport's total: the seam's Tip (its note says what it measures), over the seam's look of one (`tip-on`), whichever
+   sheet loads later. A button is an inline block, as tall as its line (18px); its line height the font's own keeps
+   the box the inline words' it was (14px), the words and the row where they were. No total is underlined: a load
+   that leaves sets out carries a mark, and the card's last line says what the mark means. */
+.ex__side .ex-by-sport {
+  line-height: normal;
+  cursor: default;
+}
+
+.ex-by-sport__foot {
+  margin: 10px 0 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+/* A card an activity: the whole card opens its page. */
+.ex-card {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 16px var(--console-inset);
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+  box-shadow: var(--c-shadow);
+  transition: border-color var(--c-dur-fast) var(--c-ease);
+}
+
+.ex-card:hover {
+  border-color: var(--c-line-2);
+}
+
+.ex-card__link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.ex-card__head,
+.ex-page__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ex-sport {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--c-radius-round);
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+
+.ex-sport .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.ex-sport--ride {
+  background: color-mix(in srgb, var(--c-blue) 10%, transparent);
+  color: var(--c-blue);
+}
+
+.ex-sport--walk,
+.ex-sport--other {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+.ex-sport--large {
+  width: 52px;
+  height: 52px;
+}
+
+.ex-sport--large .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.ex-card__when {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.ex-card__title {
+  margin: 2px 0 0;
+  font-size: var(--c-size-2xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ex-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin: 0;
+}
+
+.ex-stats > div {
+  padding: 0 18px;
+  border-left: 1px solid var(--c-line);
+}
+
+.ex-stats > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.ex-stats dt {
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.ex-stats dd {
+  margin: 2px 0 0;
+  font-size: var(--c-size-2xl);
+  white-space: nowrap;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* The route on a dotted ground while its map paints, or where its area's map is not downloaded (RouteMap.tsx). */
+.ex-card__route,
+.ex-page__map {
+  border-radius: var(--c-radius-lg);
+  overflow: hidden;
+  background-color: var(--c-surface-2);
+  background-image: radial-gradient(var(--c-line-2) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+
+.ex-card__route {
+  height: 200px;
+}
+
+.ex-page__map {
+  aspect-ratio: 4 / 3;
+}
+
+/* The thumbnail: the map's picture, the route's SVG over it, and the credit or the note in a corner. */
+.route-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.route-box__map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: route-map-in var(--c-dur) var(--c-ease-out);
+}
+
+@keyframes route-map-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.route-box .route {
+  position: relative;
+}
+
+.route-box__credit,
+.route-box__note {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: var(--c-radius-xs);
+  background: color-mix(in srgb, var(--c-surface) 75%, transparent);
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.route-box__note {
+  left: 6px;
+  right: auto;
+  font-size: var(--c-size-xs);
+}
+
+/* An activity's page: a live map of the route's area; its controls in the console's colours over MapLibre's own (which load after this). */
+.ex-page__map--live {
+  background-image: none;
+}
+
+.route-live {
+  width: 100%;
+  height: 100%;
+}
+
+.route-live .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--c-surface) 75%, transparent);
+  color: var(--c-muted);
+  font-size: var(--c-size-xs);
+}
+
+.route-live .maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+.route-live .maplibregl-ctrl.maplibregl-ctrl-scale {
+  border-color: var(--c-muted);
+  background: color-mix(in srgb, var(--c-surface) 70%, transparent);
+  color: var(--c-muted);
+  font-family: var(--c-sans);
+  font-size: var(--c-size-xs);
+}
+
+.route-live .maplibregl-ctrl.maplibregl-ctrl-group {
+  border: 1px solid var(--c-line-2);
+  background: var(--c-surface);
+  box-shadow: none;
+}
+
+.route-live .maplibregl-ctrl-group button + button {
+  border-top-color: var(--c-line-2);
+}
+
+.route-live .maplibregl-ctrl-icon {
+  filter: var(--map-ctrl-icon, none);
+}
+
+[data-theme="dark"] .route-live {
+  --map-ctrl-icon: invert(1);
+}
+
+.route {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.route polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.route__halo {
+  stroke: var(--c-surface);
+  stroke-width: 6;
+}
+
+.route__line {
+  stroke: var(--c-accent);
+  stroke-width: 3;
+}
+
+.route--large .route__halo {
+  stroke-width: 7;
+}
+
+.route--large .route__line {
+  stroke-width: 3.5;
+}
+
+.route__start {
+  fill: var(--c-accent);
+  stroke: var(--c-surface);
+}
+
+.route__end {
+  fill: var(--c-surface);
+  stroke: var(--c-text);
+}
+
+.route__scale line {
+  stroke: var(--c-muted);
+  stroke-width: 1.5;
+}
+
+.route__scale text {
+  fill: var(--c-muted);
+  dominant-baseline: middle;
+}
+
+.ex-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--c-muted);
+  font-size: var(--c-size-sm);
+}
+
+.ex-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.ex-card__note {
+  font-style: italic;
+}
+
+/* The zones' colours, everywhere a zone is drawn: zone 2 blue. */
+.zone--1 { --zone: var(--c-faint); }
+.zone--2 { --zone: var(--c-blue); }
+.zone--3 { --zone: var(--c-in); }
+.zone--4 { --zone: var(--c-mild); }
+.zone--5 { --zone: var(--c-out); }
+
+/* Time in zones as one line, on a feed card. */
+.zone-line {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+
+.zone-line i {
+  min-width: 2px;
+  border-radius: var(--c-radius-2xs);
+  background: var(--zone);
+}
+
+/* The gym card says only its count, so its chart sits at the card's foot; the zone 2 card's chart sits at its own, so
+   the two charts' axes are level whichever card is the taller. */
+.ex__layout > .z2--gym {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: space-between;
+}
+
+.ex__layout > .z2 > .z2__weeks {
+  align-content: end;
+}
+
+/* A gym session count, in the accent's green. */
+.z2--gym .z2__value {
+  color: var(--c-accent);
+}
+
+/* The gym card's weeks: a column a week, a session a chip naming it ("Push", "Pull", "Legs") stacked from the bottom,
+   oldest lowest. The chart holds three sessions (--gym-rows, gymRows in format.ts), a chip a third of zone 2's 110px
+   chart less the gaps, so its axis is level with zone 2's; it grows a chip taller for each session past three in its
+   fullest week. It keeps the band zone 2's chart keeps over its columns for their numbers (weekchart.css's --wk-band),
+   so the two charts' headings sit on one line as their axes do. */
+.gym__chart {
+  height: calc(var(--gym-rows, 3) * 37px - 1px);
+  margin-top: var(--wk-band);
+}
+
+.gym__week {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 3px;
+}
+
+.gym__chart .gym__unit {
+  display: block;
+  width: 100%;
+  max-width: 40px;
+  height: 33px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0;
+  line-height: 33px;
+  border-radius: var(--c-radius-xs);
+  background: var(--c-accent-soft);
+  color: color-mix(in srgb, var(--c-accent) 55%, var(--c-text));
+  font-family: var(--c-sans);
+  font-style: normal;
+  font-size: var(--c-size-xs);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* This week's chips stand out from past weeks' by a fuller fill and a line around them, never by fading the past: a
+   faded chip's word was too pale to read (2.2 to 1 by day), and every week's word is read. The word is the accent
+   deepened towards the text's colour, which holds 4.5 to 1 on both fills, by day and at night. */
+.wk__col--now .gym__unit {
+  background: color-mix(in srgb, var(--c-accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1px var(--c-accent-line);
+}
+
+/* A chip holds its word whole. Each weekly card's chart is its own measure (a container): narrower than twelve weeks
+   of chips a word wide, it shows the last eight weeks. A phone and a narrow desk window are both such a width. */
+.ex__layout .z2__weeks {
+  container-type: inline-size;
+}
+
+@container (max-width: 391px) {
+  .ex__layout .wk__chart > .wk__col:nth-last-child(n + 9),
+  .ex__layout .wk__axis > span:nth-last-child(n + 9) {
+    display: none;
+  }
+}
+
+/* The weekly zone 2 target (exercise/Zone2.tsx): this week's minutes filling a bar to the target, zone 2's blue, beside
+   the recent weeks' bars under a line at the target. */
+.z2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 16px var(--console-inset);
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-xl);
+  background: var(--c-surface);
+}
+
+.z2__now {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.z2__label {
+  font-size: var(--c-size-sm);
+  color: var(--c-muted);
+  font-weight: 500;
+}
+
+.z2__value {
+  font-family: var(--c-mono);
+  font-size: var(--c-size-display);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--c-blue);
+}
+
+/* A nought is in plain ink: in its card's colour it would read as a good week (WeekChart.tsx's valueClass). */
+.z2__value.z2__value--none {
+  color: var(--c-text);
+}
+
+.z2__value small {
+  font-size: var(--c-size-base);
+  color: var(--c-muted);
+  font-family: var(--c-sans);
+  letter-spacing: 0;
+}
+
+/* This week's minutes against the target, as T3 Code's usage page draws a quota: a wide bar, the minutes done
+   filled, the rest hatched, and a tick, set off by the card's colour either side, at how far through the week we are:
+   the text's near-black by day, white at night, so it stands out against the card in either look. */
+.z2__bar {
+  position: relative;
+  height: 26px;
+  border-radius: var(--c-radius-sm);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-blue) 22%, transparent) 0 1px, transparent 1px 7px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-blue) 14%, transparent);
+}
+
+.z2__done {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--c-radius-sm);
+  background: color-mix(in srgb, var(--c-blue) 55%, var(--c-surface));
+}
+
+.z2__bar--met .z2__done {
+  background: color-mix(in srgb, var(--c-blue) 80%, var(--c-surface));
+}
+
+.z2__elapsed {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: var(--c-radius-2xs);
+  background: var(--ex-week-elapsed);
+  box-shadow: 0 0 0 2px var(--c-surface);
+}
+
+.z2__note {
+  font-size: var(--c-size-md);
+  color: var(--c-muted);
+}
+
+.z2__weeks {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.z2__chart {
+  height: 110px;
+}
+
+.z2__chart i {
+  display: block;
+  width: 100%;
+  border-radius: var(--c-radius-2xs) var(--c-radius-2xs) 0 0;
+  background: var(--c-blue);
+  opacity: 0.28;
+}
+
+.z2__chart i.z2__week--met {
+  opacity: 0.6;
+}
+
+.z2__chart i.z2__week--now {
+  opacity: 1;
+}
+
+.z2__goal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--c-muted);
+  pointer-events: none;
+}
+
+/* A workout as logged in Rituals: an exercise a line, its sets as chips; his words as written, a label before them. */
+.ex-log {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--c-size-md);
+}
+
+.ex-log li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.ex-log__name {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.ex-log__set {
+  padding: 1px 7px;
+  border-radius: var(--c-radius);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  font-size: var(--c-size-sm);
+  white-space: nowrap;
+}
+
+.ex-log__text {
+  color: var(--c-text);
+}
+
+/* His words over several lines (a quotation): on a row of their own, under their label, broken where he broke them. */
+.ex-log__text--lines {
+  flex-basis: 100%;
+  white-space: pre-line;
+}
+
+/* On a card, their first two lines run together. */
+.ex-log--compact .ex-log__text--lines {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ex-log--compact {
+  gap: 4px;
+  font-size: var(--c-size-sm);
+}
+
+.ex-log__more {
+  color: var(--c-muted);
+}
+
+.ex-chip--z2 {
+  border-color: color-mix(in srgb, var(--c-blue) 40%, transparent);
+  color: var(--c-blue);
+}
+
+/* A narrow desk window: the weekly cards half the width each, then the summaries (the week's figures four across),
+   then the feed, each the whole width. */
+@media (max-width: 1100px) {
+  .ex__layout > .z2 {
+    grid-column: 1 / span 6;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .ex__layout > .z2--gym {
+    grid-column: 7 / span 6;
+  }
+
+  .ex__side {
+    grid-column: 1 / -1;
+    position: static;
+  }
+
+  .ex__side .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ex__feed {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* A phone: one column, the feed straight after the zone 2 target. Between them one line folds the gym card and the
+   summaries (ExerciseSection.tsx's Feed), the seam's disclosure, which says the week's gym sessions and distance;
+   open, they stack under it. */
+@media (max-width: 899px) {
+  .ex__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ex__layout > .z2,
+  .ex__layout > .ex__feed,
+  .ex__fold .z2,
+  .ex__fold .ex__side {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .ex__fold > [data-part="disclosure-panel"] {
+    display: grid;
+    gap: var(--console-gap);
+    padding-top: 12px;
+  }
+
+  .ex__fold .z2--gym {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .ex__side .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* One card over the other: no heading beside the gym chart's to share a line with, so no band over its chips. */
+  .gym__chart {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .z2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  /* An activity's figures two by two, a rule between the two of a row. */
+  .ex-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 0;
+  }
+
+  .ex-stats > div {
+    padding: 0 14px;
+  }
+
+  .ex-stats > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .ex-stats dd {
+    font-size: var(--c-size-xl);
+  }
+
+  /* On a phone the card is the route's frame: its picture runs to the card's own edges, a band across it with no
+     corners of its own, not a rounded box inside the card's padding (out of that padding by the inset the card pads
+     with); its note and its credit keep to the lines the card's words start and end on. */
+  .ex-card__route {
+    height: 160px;
+    margin-inline: calc(-1 * var(--console-inset));
+    border-radius: 0;
+  }
+
+  .ex-card__route .route-box__note {
+    left: var(--console-inset);
+  }
+
+  .ex-card__route .route-box__credit {
+    right: var(--console-inset);
+  }
+}
