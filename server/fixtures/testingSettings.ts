@@ -38,7 +38,7 @@ export function testingSettings(root = ROOT, beside?: readonly string[]): Record
   return settings;
 }
 
-/** A file holding `testingSettings(root, beside)`, written if it is not there yet: the same file for the same settings. */
+/** A file holding `testingSettings(root, beside)`: the same file for the same settings. */
 export function testingSettingsFile(root = ROOT, beside?: readonly string[]): string {
   return settingsFileOf(testingSettings(root, beside));
 }
@@ -55,12 +55,12 @@ function settingsFileOf(settings: Record<string, unknown>): string {
   const text = `${JSON.stringify(settings, null, 2)}\n`;
   const folder = join(tmpdir(), "life-archive-testing-settings");
   const file = join(folder, `${createHash("sha256").update(text).digest("hex").slice(0, 16)}.json`);
-  if (!existsSync(file)) {
-    mkdirSync(folder, { recursive: true });
-    // Written beside it and renamed, so a process that reads it while another writes it never reads half of it.
-    const part = `${file}.${process.pid}.part`;
-    writeFileSync(part, text);
-    renameSync(part, file);
-  }
+  // Written afresh even where it is there: macOS clears files untouched for three days out of the temporary folder
+  // at 3:35 each night, so a file an earlier run left could go in the middle of this one.
+  mkdirSync(folder, { recursive: true });
+  // Written beside it and renamed, so a process that reads it while another writes it never reads half of it.
+  const part = `${file}.${process.pid}.part`;
+  writeFileSync(part, text);
+  renameSync(part, file);
   return file;
 }

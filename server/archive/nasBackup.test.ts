@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { chmod, cp, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -529,13 +529,26 @@ describe.skipIf(!resticBin)("a night's snapshot", { timeout: 60_000 }, () => {
 
   it("stopped mid-run, stops restic, deletes the database copy and lets the lock go", async () => {
     const staging = join(dataDir, STAGING);
-    const running = Effect.runFork(runNasBackup({ dataDir, restic, otherFolders: [], now: NIGHT }));
-    // Stopped while restic backs up, the database copy beside it.
+    // The made-up archive is backed up in less time than a busy machine takes between two looks for restic, so the
+    // backup is held where restic asks for its password, from the last database copy before it until it is stopped. The
+    // holding shell drops restic's stderr, which it would otherwise keep open after restic is gone, and the stop with it.
+    const hold = join(root, "hold");
+    const passwords = new FilePasswordStore(join(root, "password"));
+    Object.assign(passwords, { command: `sh -c "exec 2>/dev/null; while [ -e '${hold}' ]; do sleep 0.05; done; cat '${passwords.file}'"` });
+    const held = new Restic(restic.bin, restic.repository, passwords, restic.flags);
+    const log = (line: string) => {
+      if (line.startsWith("made a checked copy")) writeFileSync(hold, "");
+    };
+    const running = Effect.runFork(runNasBackup({ dataDir, restic: held, otherFolders: [], now: NIGHT, log }));
+    // Until restic backs up or the run is over, however long a busy machine takes to get there.
+    let over = false;
+    void runPromise(Fiber.await(running)).then(() => (over = true));
     const backingUp = () => spawnSync("pgrep", ["-P", String(process.pid), "-f", "restic .* backup"]).stdout.toString().trim();
-    for (let tries = 0; tries < 1000 && !backingUp(); tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+    while (!over && !backingUp()) await new Promise((resolve) => setTimeout(resolve, 5));
     expect(backingUp()).not.toBe("");
     expect((await readdir(staging)).sort()).toEqual([".lock", "core.sqlite", "modules"]);
     await runPromise(Fiber.interrupt(running));
+    await rm(hold);
     expect(await readdir(staging)).toEqual([]);
     expect(spawnSync("pgrep", ["-P", String(process.pid), "restic"]).stdout.toString()).toBe("");
     expect(await readNasStatus(dataDir)).toBeNull();

@@ -3,7 +3,7 @@
 // its own beside the checkout alike, the second under the id its package.json names, and none of a folder that is no
 // module. The file they are written to is named by what it holds. A made-up checkout in a folder of the test's own.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -53,6 +53,21 @@ describe("the made-up settings", () => {
     } finally {
       // The two are this test's own, of settings no other checkout has: taken away from the folder the files share.
       for (const written of [file, withBeside]) rmSync(written, { force: true });
+    }
+  });
+
+  // The night's run of 30 December 2026 lost the file of an earlier run to macOS's clearing at 3:35.
+  it("are written as new where an earlier run left the file, which macOS would otherwise clear in the middle of this one", () => {
+    const file = testingSettingsFile(root);
+    try {
+      const longAgo = new Date("2026-01-01T00:00:00Z");
+      utimesSync(file, longAgo, longAgo);
+      testingSettingsFile(root);
+      const { atime, mtime } = statSync(file);
+      expect(atime.getTime()).toBeGreaterThan(longAgo.getTime());
+      expect(mtime.getTime()).toBeGreaterThan(longAgo.getTime());
+    } finally {
+      rmSync(file, { force: true });
     }
   });
 });

@@ -115,8 +115,9 @@ accident, not someone who means to: an author is only what a commit says of itse
 
 Done once, before the first night that publishes. Nothing but this command is meant to push there.
 
-1. **Its name is a new one**, never one the private repository has or has had: an address saved for the private one, in
-   a clone or a job, would then push unchecked code where anyone can read it. The private repository keeps its name.
+1. **It starts under a name the private repository has never had.** An address saved for the private one, in a clone or a
+   job, would otherwise push unchecked code where anyone can read it. If it is to have the private one's name in the end,
+   it takes it between steps 6 and 7 ("Taking the private one's name", below).
 2. **It is made empty**, with no README, licence or `.gitignore` of the host's, since the first public commit has no
    parent.
 3. **Its rules let `main` only move forward**, with nobody let past them, the owner included: no other branch and no tag
@@ -158,5 +159,31 @@ Done once, before the first night that publishes. Nothing but this command is me
    then `night@life-archive.invalid`. The tree is the one `git rev-parse '<the commit checked>^{tree}'` prints in the
    private checkout.
 
-7. **Only then is the remote saved and the job installed**, if the nights are to publish: `git remote add public <its
-   address>` in the checkout the night runs from, then `npm run -s night -- install` there. `origin` stays the private one.
+7. **Only then is the remote saved and the job installed**, under the name it keeps, if the nights are to publish:
+   `git remote add public <its address>` in the checkout the night runs from, then `npm run -s night -- install` there.
+   `origin` stays the private one.
+
+### Taking the private one's name
+
+Between steps 6 and 7, once the first public commit is there to refuse the private `main` (step 3). After a rename the
+host sends the old address on to the renamed repository, until another takes the name; until then a read or a push that
+works does not show which address is saved.
+
+1. Rename the private repository.
+2. Change its address in every clone, and wherever a job or another computer keeps it. Then ask, in each clone, whether
+   git would still read or push there, its rewrites applied, or has it saved. Each line must say 0, with no error. They
+   print no address, since any that is saved, another repository's too, can hold a password.
+
+   ```sh
+   old='<owner>/<its old name>(\.git)?/?([. ]|$)'
+   count() { grep -ciE "$old" || true; }
+   for remote in $(git remote); do
+     echo "$remote: $({ git remote get-url --all "$remote"; git remote get-url --push --all "$remote"; } | count)"
+   done
+   echo "settings: $(git config --get-regexp '^(remote\..*url|url\..*)$' | count)"
+   ```
+
+3. Give the public repository the name.
+4. See that each is where it should be: `git ls-remote <the private one's new address> main` gives the private `main`'s
+   commit, before and after the next push there, and step 6's read of the public one gives its first commit. If either
+   is anything else, stop before step 7.

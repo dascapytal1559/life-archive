@@ -1,5 +1,5 @@
 // The demo as npm run build:demo builds it (build.ts, here without the network: no map) passes its own check
-// (check.ts), and the check stops what must never be published: a name the private dictionary holds, in a recorded
+// (check.ts, which the build runs last: the build below finds no problem), and the check stops what must never be published: a name the private dictionary holds, in a recorded
 // answer or a copied database ("Zelda Privateer" plays the real person, as in the privacy scan's tests), a real-looking email,
 // a file a demo is not made of, a file the archive's folder holds byte for byte, and a picture carrying text (a plain
 // one is named for a person to look at). A testing folder's names are made up, and not looked for. Also: the console is built, with
@@ -149,21 +149,24 @@ describe("the demo's check", () => {
 
   it("refuses the demo when no archive's folder is named at all, and passes it when one is, a folder with no archive in it too", async () => {
     // A worktree of a bare repository names none: its check found no archive, and must not pass the demo unchecked.
-    expect(await checkDemo(out, privacyOfArchives([]))).toEqual([UNNAMED_REFUSAL]);
+    // A copy of a few of the demo's files: the whole demo takes seconds to check, and a busy machine many times that.
+    const copy = copyOfDemo("unnamed");
+    expect(await checkDemo(copy, privacyOfArchives([]))).toEqual([UNNAMED_REFUSAL]);
     // A folder named, even one that holds no archive's names, is checked against what it holds, as before.
-    expect(await checkDemo(out, privacyOfArchives([join(scratch, "no-archive")]))).toEqual([]);
+    expect(await checkDemo(copy, privacyOfArchives([join(scratch, "no-archive")]))).toEqual([]);
     const empty = join(scratch, "empty-folder");
     mkdirSync(empty);
-    expect(await checkDemo(out, privacyOfArchives([empty]))).toEqual([]);
+    expect(await checkDemo(copy, privacyOfArchives([empty]))).toEqual([]);
   });
 
   it("compares a testing folder's files as any archive's: one the demo holds too is stopped", async () => {
     const testing = join(scratch, "testing-with-a-demo-file");
     mkdirSync(testing);
     writeFileSync(join(testing, TESTING_MARK), "{}\n");
-    expect(await checkDemo(out, privacyOfArchives([testing]))).toEqual([]);
+    const copy = copyOfDemo("beside-testing");
+    expect(await checkDemo(copy, privacyOfArchives([testing]))).toEqual([]);
     copyFileSync(join(out, "_headers"), join(testing, "made-up.bin"));
-    expect(await checkDemo(out, privacyOfArchives([testing]))).toEqual(["_headers: the same bytes as a file in the archive's folder"]);
+    expect(await checkDemo(copy, privacyOfArchives([testing]))).toEqual(["_headers: the same bytes as a file in the archive's folder"]);
   });
 
   it("keeps the note of every named archive that gives no names, whatever the others gave, naming it, and scans with the names of those that gave them", async () => {
@@ -267,8 +270,7 @@ describe("the demo's check", () => {
     expect(await checkDemo(copy, privacyOfArchives([first]))).toEqual([]);
   });
 
-  it("passes the demo as built, and stops a name the private dictionary holds wherever it is", async () => {
-    expect(await checkDemo(out, clean)).toEqual([]);
+  it("stops a name the private dictionary holds wherever it is", async () => {
     const copy = copyOfDemo("planted");
     writeFileSync(join(copy, DEMO_DATA, answerFile("GET /api/m/garden/visitors/1")), JSON.stringify({ status: 200, body: { name: PLAYS_REAL } }));
     // And in a copied database (a made-up garden's, its visitors made up): someone's name.
