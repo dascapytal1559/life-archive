@@ -120,8 +120,13 @@ export function madeUpNumber(digits: string): boolean {
 const PLACEHOLDER_TAILNET = /^(?:tail\d{4}|tailnet|tailnet-name|your-tailnet|my-tailnet|example|x+)$/i;
 const PLACEHOLDER_HOST = /^(?:your-mac|my-mac|mac|your-computer|hostname|host|example|my-host|your-host|x+)$/i;
 const ALLOWED_EMAIL_DOMAIN = /(?:^|\.)(?:example\.(?:com|org|net)|example|test|invalid|localhost|users\.noreply\.github\.com)$/i;
-/** An address no one owns: at an example domain or a person's GitHub noreply, or GitHub's own noreply (what it commits as itself). */
-const madeUpEmail = (local: string, domain: string) => ALLOWED_EMAIL_DOMAIN.test(domain) || /^noreply@github\.com$/i.test(`${local}@${domain}`);
+/**
+ * The addresses only a service sends from: GitHub's (what it commits as itself) and Discord's (what its data packages
+ * come from). Each is matched whole, since anyone else at the same domain is a person.
+ */
+const SERVICE_EMAIL = /^noreply@(?:github|discord)\.com$/i;
+/** An address no person has: at an example domain, a person's GitHub noreply, or a service's own. */
+const madeUpEmail = (local: string, domain: string) => ALLOWED_EMAIL_DOMAIN.test(domain) || SERVICE_EMAIL.test(`${local}@${domain}`);
 const GENERIC_MACHINE_NAME = /^(?:localhost|root|admin|user|runner|ubuntu|node|mac|macbook|imac|mac-?mini|mac-?studio|mac-?pro|macbook-?(?:pro|air))(?:-?\d+)?$/i;
 
 export class PrivacyScanner {
@@ -414,7 +419,7 @@ export function scanPatterns(text: string): Finding[] {
 /**
  * Whether one value, as the model's review quotes it, is plainly a stand-in by this check's own conventions: a number
  * set aside for fiction or plainly patterned (and a chat id made of one), an address at an example domain or GitHub's
- * noreply, a placeholder or example host, or an IP address no real machine has (a tailnet's is a real machine's).
+ * or Discord's noreply, a placeholder or example host, or an IP address no real machine has (a tailnet's is a real machine's).
  */
 export function madeUpValue(text: string): boolean {
   const value = text.trim();

@@ -1,7 +1,8 @@
 // Backups of the archive, taken before a data change (npm run archive -- backup <label>):
 // data/backups/<YYYY-MM-DD>T<HHMMSS>-<label>.sqlite, named in local time: the core's database (core.sqlite), and each
 // module's (modules/<id>/<name>.sqlite in the archive's folder: friend map's archive.sqlite among them) with it, under the same stamp and label plus its file's name:
-// <YYYY-MM-DD>T<HHMMSS>-<label>.<name>.sqlite. They are one backup, which the prune keeps or deletes whole.
+// <YYYY-MM-DD>T<HHMMSS>-<label>.<name>.sqlite. They are one backup, which the prune keeps or deletes whole. A database
+// its module leaves out of the NAS backup, as it is made again at will, is in none of them (nasKept.ts's wantedDatabases).
 //
 // They are cleaned by two rules, applied after every backup and once when the
 // server starts. The before-import ones, a restore point before each import,
@@ -24,9 +25,9 @@ import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { dayKey, isoAt, TIME_ZONE } from "../../src/time.ts";
-import { MODULES_FOLDER } from "../modules/store.ts";
 import { CORE_FILE } from "./coreDb.ts";
 import type { NasStatus } from "./nasBackup.ts";
+import { modulesKept, wantedDatabases } from "./nasKept.ts";
 
 /** How long a backup is kept: a before-import one only where no NAS backup is set, and never one of the newest BEFORE_IMPORT_KEPT. */
 export const BACKUP_MAX_AGE_MS = 48 * 60 * 60 * 1000;
@@ -232,27 +233,17 @@ export async function checkedCopy(archiveFile: string, file: string, check: (fil
   return (await stat(file)).size;
 }
 
-/** Each module's database in the archive's folder `dataDir` (modules/<id>/<name>.sqlite), by module, named by its file. */
-export async function moduleDatabases(dataDir: string): Promise<Array<{ file: string; name: string }>> {
-  const modules = await readdir(join(dataDir, MODULES_FOLDER), { withFileTypes: true }).catch(() => []);
-  const found: Array<{ file: string; name: string }> = [];
-  for (const module of modules.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-    const files = await readdir(join(dataDir, MODULES_FOLDER, module.name)).catch(() => [] as string[]);
-    for (const name of files.filter((f) => f.endsWith(".sqlite")).sort()) found.push({ file: join(dataDir, MODULES_FOLDER, module.name, name), name });
-  }
-  return found;
-}
-
 /**
  * A checked copy (checkedCopy) of the core's database in the archive's folder `dataDir` into `dir`, named for now and
- * the label, and of each module's database beside it (friend map's archive among them), then the prune. When one copy
- * fails, those made before it go too: a part of a backup left there would count as one of the kept newest.
+ * the label, and of each module's database beside it (friend map's archive among them) but one its module leaves out as
+ * it is made again (wantedDatabases), then the prune. When one copy fails, those made before it go too: a part of a
+ * backup left there would count as one of the kept newest. The modules are this checkout's, or those under `modulesRoot`.
  */
 export async function createBackup(
   dataDir: string,
   dir: string,
   label: string,
-  options: { now?: number; check?: (file: string) => string } & Pick<PruneOptions, "imports" | "onHeld"> = {},
+  options: { now?: number; check?: (file: string) => string; modulesRoot?: string } & Pick<PruneOptions, "imports" | "onHeld"> = {},
 ): Promise<Backup> {
   const now = options.now ?? Date.now();
   const name = backupName(now, label);
@@ -260,7 +251,7 @@ export async function createBackup(
   const bytes = await checkedCopy(join(dataDir, CORE_FILE), file, options.check);
   const modules: string[] = [];
   try {
-    for (const database of await moduleDatabases(dataDir)) {
+    for (const database of await wantedDatabases(dataDir, await modulesKept(dataDir, options.modulesRoot))) {
       const copy = file.replace(/\.sqlite$/, `.${database.name}`);
       await checkedCopy(database.file, copy, options.check);
       modules.push(copy);
@@ -334,9 +325,9 @@ export async function writeBackupNote(folder: string, note: BackupNote, { now = 
 /**
  * The NAS backup's part of a note's "Other copies", for a backup of the archive's databases: what the settings
  * (`repository`, settings.json's nasBackup.repository) and the NAS backup's own record of its runs (`status`,
- * backups/nas-backup.json) say, never more; each night's snapshot holds a checked copy of every database, and the
- * archive's folder's other files, backups-kept/ among them, and only the newest of each of the last `keepDays` days is
- * kept (nasBackup.ts).
+ * backups/nas-backup.json) say, never more; each night's snapshot holds a checked copy of every database but one its
+ * module leaves out, and the archive's folder's other files, backups-kept/ among them, and only the newest of each of
+ * the last `keepDays` days is kept (nasBackup.ts).
  */
 export function nasCopies({ repository, status, keepDays }: { repository: string | null; status: NasStatus | null; keepDays: number }): string {
   const unknown = "Any copy outside the archive's own (Time Machine, if this Mac runs it) is not known here.";
@@ -345,7 +336,7 @@ export function nasCopies({ repository, status, keepDays }: { repository: string
   const snapshots = status.snapshots ?? [];
   const span = snapshots.length > 0 ? ` (${snapshots[0]!.slice(0, 10)} to ${snapshots.at(-1)!.slice(0, 10)})` : "";
   return [
-    `The NAS backup (nasBackup.repository: ${repository}) takes a checked copy of core.sqlite and of every module's database each night, and keeps the newest snapshot of each of its last ${keepDays} days.`,
+    `The NAS backup (nasBackup.repository: ${repository}) takes a checked copy of core.sqlite and of every module's database each night, but one its module leaves out as it can be made again, and keeps the newest snapshot of each of its last ${keepDays} days.`,
     `Its record says its last run finished ${status.lastSuccessAt} on ${status.lastSuccessHost ?? "the NAS"}, with ${snapshots.length} ${snapshots.length === 1 ? "snapshot" : "snapshots"} there${span}.`,
     `So the nights' snapshots from before this backup hold what it holds, as each night had it, until they are forgotten: about ${keepDays} days after it was taken, this folder is the only copy of anything deleted from the archive since.`,
     `While it is kept in backups-kept/, this folder goes into each night's snapshot too, and stays in the NAS's for ${keepDays} days after it is deleted.`,

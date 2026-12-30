@@ -17,6 +17,7 @@ const [verb, message, image, , to] = process.argv.slice(2);
 const end = (lines, code) => { console.log(lines.join("\\n")); process.exitCode = code; };
 if (process.env.MAIL_AXI_KEY_FILE !== "/made-up/key") end(["error: the key was not handed on", "code: KEY_FILE"], 1);
 else if (message === "8") end(['error: "the mail service does not answer at http://127.0.0.1:1"', "code: UNAVAILABLE"], 1);
+else if (verb === "read") end([JSON.stringify(message === "7" ? { messages: [{ id: 7, text: "The pan is here: https://shop.example/pan\\n" }] } : { messages: [], missing: [9] })], 0);
 else if (image !== "1") end(['error: "message 7 has no image 9: it has 1"', "code: NOT_FOUND"], 1);
 else { writeFileSync(to, "made-up picture"); end(["saved: " + to, 'name: "pan: the \\\\"big\\\\" one.png"', "type: image/png", "bytes: 15"], 0); }
 `;
@@ -43,6 +44,12 @@ const image = (message: number, number: number) =>
 it("hands over a file whole, under its own name, leaving nothing behind", async () => {
   expect(await image(7, 1)).toEqual({ name: 'pan: the "big" one.png', content: "made-up picture" });
   expect((await readdir(folder)).sort()).toEqual(["mail-axi", "mail-axi.cjs"]);
+});
+
+it("hands over a message's words with their links, and says so of a message that is not there", async () => {
+  const words = (message: number) => Effect.runPromise(mailAxi().words(message).pipe(Effect.match({ onFailure: ({ message }) => ({ failed: message }), onSuccess: (text) => text })));
+  expect(await words(7)).toBe("The pan is here: https://shop.example/pan\n");
+  expect(await words(9)).toEqual({ failed: "mail-axi read gave no words of message 9" });
 });
 
 it("passes on why not in the command's own words, and whether asking again may do", async () => {

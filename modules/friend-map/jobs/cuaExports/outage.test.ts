@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { Notifier, RunFailed } from "life-archive/sdk/server.ts";
+import { Notifier } from "life-archive/sdk/server.ts";
+import { fakeNotifier } from "life-archive/sdk/testing.ts";
+import { sendUnsent } from "./notes.ts";
 import { duration, type Failure, type OutageOptions, recordOutcome } from "./outage.ts";
 import { readState, writeState } from "./round.ts";
 
@@ -39,7 +41,7 @@ describe("recordOutcome", () => {
       expect(yield* recordOutcome(BROWSER, options(run(1))).pipe(Effect.provide(layer))).toBe("began");
       expect(notes).toEqual([[
         "mac-exports-outage-20261021011500",
-        "[life-archive exports, automated] this Mac's exports stopped working: a run failed. " +
+        "[life-archive exports, automated] this Mac's exports stopped working at 2026-10-21 12:15: a run failed. " +
           `${BROWSER.message}. The job tries again every 15 minutes and says once more when it works again; \`npm run module -- friend-map mac-exports status\` shows where it stands.`,
       ]]);
       expect(desktop).toEqual([["The life archive's exports (this Mac's exports) are down", BROWSER.message]]);
@@ -69,7 +71,7 @@ describe("recordOutcome", () => {
       expect(yield* recordOutcome(null, options(run(10))).pipe(Effect.provide(layer))).toBe("fine");
       expect(yield* recordOutcome({ message: "the round folder could not be read" }, options(run(20))).pipe(Effect.provide(layer))).toBe("began");
       expect(notes.map(([id]) => id)).toEqual(["mac-exports-outage-20261021011500", "mac-exports-outage-20261021011500-over", "mac-exports-outage-20261021060000"]);
-      expect(notes[2][1]).toMatch(/stopped working: a run failed\. the round folder could not be read\./);
+      expect(notes[2][1]).toMatch(/stopped working at 2026-10-21 17:00: a run failed\. the round folder could not be read\./);
     }));
 
   it.live("keeps the rest of the state as the run left it", () =>
@@ -83,16 +85,31 @@ describe("recordOutcome", () => {
       expect(yield* Effect.promise(() => readState(dataDir, STATE))).toEqual(before);
     }));
 
-  it.live("keeps the outage when its note could not be sent, so it is not sent again each run", () =>
+  // The captain's ask of 30 December 2026: the note that the exports stopped is kept and sent again, never lost.
+  it.live("keeps the note of an outage nobody took, and the next run sends it again under its id, in its words", () =>
     Effect.gen(function* () {
-      const desktop: string[] = [];
+      const { desktop, options } = told();
+      const notes = new Map<string, string>();
+      let refusal: string | null = "infinitary-axi did not answer within 30 s";
+      const layer = fakeNotifier(notes, () => refusal);
       const lines: string[] = [];
-      const failing = Layer.succeed(Notifier, { note: () => Effect.fail(new RunFailed({ message: "infinitary-axi exited 1" })) });
-      const options = (now: number): OutageOptions => ({ dataDir, now, job: JOB, log: (line) => lines.push(line), desktop: (title) => void desktop.push(title) });
-      expect(yield* recordOutcome(BROWSER, options(run(1))).pipe(Effect.provide(failing))).toBe("began");
-      expect(lines).toEqual(["could not send the note mac-exports-outage-20261021011500: infinitary-axi exited 1"]);
-      expect(desktop).toEqual(["The life archive's exports (this Mac's exports) are down"]);
-      expect(yield* recordOutcome(BROWSER, options(run(2))).pipe(Effect.provide(failing))).toBe("goes on");
+      const log = (line: string) => void lines.push(line);
+      const id = "mac-exports-outage-20261021011500";
+
+      expect(yield* recordOutcome(BROWSER, options(run(1), { log })).pipe(Effect.provide(layer))).toBe("began");
+      expect(lines).toEqual([`could not send the note ${id}, kept to send again next run: infinitary-axi did not answer within 30 s`]);
+      const kept = yield* Effect.promise(() => readState(dataDir, STATE));
+      expect(kept.outage).toMatchObject({ message: BROWSER.message, count: 1 });
+      expect(kept.unsent).toEqual([{ id, text: expect.stringContaining("this Mac's exports stopped working at 2026-10-21 12:15: a run failed."), since: "2026-10-21T01:15:00.000Z" }]);
+
+      // The next run fails too, and its note is taken: the captain hears when it began, once.
+      refusal = null;
+      yield* sendUnsent({ dataDir, stateFile: STATE, now: run(2), log }).pipe(Effect.provide(layer));
+      expect(yield* recordOutcome(BROWSER, options(run(2))).pipe(Effect.provide(layer))).toBe("goes on");
+      expect([...notes]).toEqual([[id, kept.unsent![0]!.text]]);
+      const after = yield* Effect.promise(() => readState(dataDir, STATE));
+      expect(after.unsent).toBeUndefined();
+      expect(after.outage?.count).toBe(2);
       expect(desktop).toHaveLength(1);
     }));
 

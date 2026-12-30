@@ -1,11 +1,11 @@
 // The encrypted volume the folder of backups lives on (the import runbook's "Keeping the backup on another disk":
 // Finder's folder a link to /Volumes/<name>/Backup), which macOS leaves locked after a restart and after its disk is
 // plugged in again. The top-up (round.ts), the backup's one owner, finds it by the name in the link, asks diskutil
-// whether it is locked, and unlocks it with its password from the login Keychain (through the core's door) before it
-// starts a backup. The password reaches diskutil on its standard input alone (`-stdinpassphrase`): never an argument,
-// a file, an environment variable, a log line or printed.
+// whether it is locked, and unlocks it with its password before it starts a backup: from the login Keychain, or the
+// sign-ins file of an archive on a locked volume (through the core's door). The password reaches diskutil on its standard
+// input alone (`-stdinpassphrase`): never an argument, a file of its own, an environment variable, a log line or printed.
 //
-// `npm run module -- friend-map iphone-backup-volume-password save` keeps it in the Keychain (volumeCommand.ts).
+// `npm run module -- friend-map iphone-backup-volume-password save` keeps it there (volumeCommand.ts).
 // diskutil is macOS's: off macOS there is no such volume to unlock, and none is looked for.
 
 import { lstat, readlink } from "node:fs/promises";

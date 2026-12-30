@@ -9,9 +9,10 @@ import { zstdCompressSync } from "node:zlib";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runPromise } from "life-archive/sdk/server.ts";
+import { compressConversation } from "../fixtures/compressedConversation.ts";
 import { restoreVersion, storedFile } from "./databaseVersions.ts";
 import {
-  captureStatusFile, captureTranscripts, checkTranscripts, isSecretName, readCaptureStatus, type SourceIndex, type SourceResult, storedBytes, takeFile,
+  captureStatusFile, captureTranscripts, checkTranscripts, claudeProfilesSource, isSecretName, readCaptureStatus, type SourceIndex, type SourceResult, storedBytes, takeFile,
   type TranscriptSource, transcriptsFolder, transcriptsLine, transcriptsStaging, TRANSCRIPT_SOURCES, versionFile,
 } from "./transcripts.ts";
 
@@ -403,8 +404,14 @@ describe("OpenSuperWhisper's dictations", () => {
       root: expect.stringMatching(/Library\/Application Support\/ru\.starmel\.OpenSuperWhisper$/), take: ["recordings", "recordings.sqlite"], databases: ["recordings.sqlite"],
       leaves: { under: ["recordings"], afterDays: 30 },
     });
-    // Of the others only Infinitary's calls leave whole: the LLM warehouse and the word index read the rest's copies here.
-    expect(TRANSCRIPT_SOURCES.flatMap((s) => (s.leaves && s.name !== "opensuperwhisper" ? [[s.name, s.leaves]] : []))).toEqual([["infinitary", { under: ["calls"], afterDays: 30 }]]);
+  });
+
+  // Asked on 30 December 2026: the stored copies of agent sessions leave the Mac once unchanged for 30 days. A source
+  // that is one database has no whole file to leave: its earlier versions do (transcriptVersions.ts).
+  it("is not the only source whose files leave: every tool's sessions do, whole, after 30 days", () => {
+    const whole = TRANSCRIPT_SOURCES.filter((s) => s.name !== "opensuperwhisper" && s.take.some((path) => !s.databases?.includes(path)));
+    expect(whole.map((s) => s.name)).toEqual(expect.arrayContaining(["claude-code", "codex", "grok", "pi", "infinitary", "claude-infinitary", "t3-usage-archive"]));
+    for (const source of [...whole, claudeProfilesSource("/home/sample/profiles")]) expect([source.name, source.leaves]).toEqual([source.name, { afterDays: 30 }]);
   });
 
   it("takes each recording whole and the database as a checked copy, and never the models", async () => {
@@ -533,5 +540,53 @@ describe("the sound of Infinitary's calls", () => {
     const index = JSON.parse(readFileSync(join(transcriptsFolder(dataDir), "infinitary.json"), "utf8")) as SourceIndex;
     expect(index.files[rel].goneAt).toBe("2027-01-29T19:00:00.000Z");
     expect(storedBytes(versionFile(join(transcriptsFolder(dataDir), "infinitary", rel), 1)).equals(callSound())).toBe(true);
+  });
+});
+
+// What is asked (Infinitary compresses a closed task's conversations a day after the close): one already kept is not
+// kept a second time, one never seen plain is kept under its plain name, and nothing already kept is marked lost.
+describe("a closed task's conversations, once Infinitary has compressed them", () => {
+  const CONVERSATION = "crewmates/3a4b5c6d/sessions/5d0c1a52-0000-4000-8000-000000000001.jsonl";
+  const UNSEEN = "crewmates/7e8f9a0b/sessions/5d0c1a52-0000-4000-8000-000000000002.jsonl";
+  const said = (words: string) => `${JSON.stringify({ type: "message", message: { role: "user", content: words } })}\n`;
+  let app: string;
+  let conversations: TranscriptSource;
+
+  beforeEach(() => {
+    app = join(root, "home", "infinitary");
+    conversations = { ...TRANSCRIPT_SOURCES.find((s) => s.name === "infinitary")!, root: app };
+  });
+
+  it("keeps each once, under its plain name, and marks none gone", async () => {
+    await put(CONVERSATION, said("Sow the broad beans.").repeat(100), app);
+    // A date between two milliseconds, as a file has, which the compressed one's is not.
+    await utimes(join(app, CONVERSATION), 1_798_000_000.1234567, 1_798_000_000.1234567);
+    await pass([conversations]);
+    const before = index("infinitary").files;
+    compressConversation(join(app, CONVERSATION));
+    // What a pass of the app's cut short left of another, beside it.
+    await put(`${CONVERSATION}.zst.part`, "half", app);
+    await put(UNSEEN, said("Water the seedlings.").repeat(100), app);
+    compressConversation(join(app, UNSEEN));
+
+    expect(await pass([conversations], { dryRun: true })).toMatchObject([{ new: 1, same: 1, gone: 0 }]);
+    expect(await pass([conversations])).toMatchObject([{ new: 1, same: 1, grown: 0, replaced: 0, gone: 0, problems: [] }]);
+    const after = index("infinitary").files;
+    expect(Object.keys(after).sort()).toEqual([CONVERSATION, UNSEEN]);
+    expect(after[CONVERSATION]).toEqual(before[CONVERSATION]);
+    expect(storedBytes(kept(UNSEEN, 1, "infinitary")).toString()).toBe(said("Water the seedlings.").repeat(100));
+    expect(await readdir(dirname(kept(CONVERSATION, 1, "infinitary")))).toHaveLength(1);
+    expect(await readdir(transcriptsStaging(dataDir))).toEqual([]);
+    // Not read again.
+    expect(await pass([conversations])).toMatchObject([{ same: 2, read: 0 }]);
+  });
+
+  it("adds to what is kept the words a conversation gained before it was compressed", async () => {
+    await put(CONVERSATION, said("Sow the broad beans."), app);
+    await pass([conversations]);
+    await appendFile(join(app, CONVERSATION), said("In two rows."));
+    compressConversation(join(app, CONVERSATION));
+    expect(await pass([conversations])).toMatchObject([{ grown: 1, new: 0, replaced: 0, gone: 0 }]);
+    expect(storedBytes(kept(CONVERSATION, 1, "infinitary")).toString()).toBe(said("Sow the broad beans.") + said("In two rows."));
   });
 });

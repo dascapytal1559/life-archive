@@ -67,8 +67,8 @@ export function readInfinitary(data: string): InfinitaryRecords {
   return records;
 }
 
-/** Infinitary's data folder where `data` is not it: the archive's copy of it, and another computer's, by where the app keeps it (infinitaryData). */
-const ANOTHER_DATA = /^(?:transcripts|.*\/(?:Library\/Application Support|\.config))\/infinitary\//;
+/** Infinitary's data folder where `data` is not it: the archive's copy of it (another computer's, infinitary@<computer>, too), and another computer's own, by where the app keeps it (infinitaryData). */
+const ANOTHER_DATA = /^(?:transcripts\/infinitary(?:@[^/]+)?|.*\/(?:Library\/Application Support|\.config)\/infinitary)\//;
 
 /** `path`'s steps inside an Infinitary data folder, none when it is in none. A computer that only runs work keeps its worktrees in the folder's work/. */
 function insideData(path: string, data: string): string[] {

@@ -3,7 +3,7 @@
 // the archive never sees a password.
 //
 //   1. The OAuth client of his own Google Cloud project (type Desktop app, with the Calendar API switched on), from the
-//      JSON file Google gave him (--client), or the one the last sign-in used, which the Keychain holds.
+//      JSON file Google gave him (--client), or the one the last sign-in used, which the archive keeps (signIns.ts).
 //   2. Google's consent page, asking for reading calendars and for adding events (api.ts's SCOPES), which sends the
 //      browser back to a port of this computer (127.0.0.1, any free one) that listens only while the sign-in waits (10
 //      minutes at most) and takes the one answer whose `state` is the one sent.
@@ -11,7 +11,7 @@
 //      calendars, and nothing beyond the two asked for; one that leaves events out (its box unticked) is kept,
 //      read-only, and said so.
 //   4. The account's own calendar asked its id, which is the account's address and must be the one named, and the
-//      sign-in kept in the Keychain (signIns.ts). Nothing secret is printed, logged or written to a file. Nothing is
+//      sign-in kept where signIns.ts says. Nothing secret is printed or logged, or written anywhere else. Nothing is
 //      read yet.
 
 import { createHash, randomBytes } from "node:crypto";
@@ -20,7 +20,7 @@ import type { AddressInfo } from "node:net";
 import { Data, Deferred, Duration, Effect } from "effect";
 import { EVENTS, GoogleCalendarApi, READ_ONLY, SCOPES, scopesOf, TOKEN_URL, type CalendarOptions } from "./api.ts";
 import { accountAddress, type OAuthClient, type SignIns } from "./signIns.ts";
-import { ARCHIVE_TITLE } from "life-archive/sdk/server.ts";
+import { ARCHIVE_TITLE, signInsPlace } from "life-archive/sdk/server.ts";
 
 export const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 /** How long the sign-in waits for the browser to come back. */
@@ -33,7 +33,7 @@ export interface ConnectOptions extends CalendarOptions {
   signIns: SignIns;
   /** The account to sign in to; whichever he picks, when not said. */
   address: string | null;
-  /** The client to use from now on; the Keychain's otherwise. */
+  /** The client to use from now on; the one kept otherwise. */
   client: OAuthClient | null;
   open: (url: string) => Effect.Effect<void>;
   log: (line: string) => void;
@@ -103,8 +103,8 @@ export const connect = (options: ConnectOptions): Effect.Effect<{ address: strin
     yield* said(signIns.setClient(client));
     yield* said(signIns.setAccount(address, signedIn));
     log(events
-      ? `Signed in to ${address}'s calendars, to read them and add events to them (inviting no one): kept in the Keychain. Nothing is read yet.`
-      : `Signed in to ${address}'s calendars, read-only (the box for changing events was left unticked, so no event can be added; connect again to allow it): kept in the Keychain. Nothing is read yet.`);
+      ? `Signed in to ${address}'s calendars, to read them and add events to them (inviting no one): kept in ${signInsPlace()}. Nothing is read yet.`
+      : `Signed in to ${address}'s calendars, read-only (the box for changing events was left unticked, so no event can be added; connect again to allow it): kept in ${signInsPlace()}. Nothing is read yet.`);
     return { address, events };
   }).pipe(Effect.scoped);
 

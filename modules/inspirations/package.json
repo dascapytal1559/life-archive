@@ -11,7 +11,7 @@
     "umap-js": "^1.4.0"
   },
   "lifeArchive": {
-    "sdk": ">=5.54.0",
+    "sdk": ">=5.56.0",
     "mark": "unfinished",
     "name": "Inspirations",
     "tracks": "Links, posts, videos and pictures they save for the ideas in them, each with its caption and tags, saved from a phone's share sheet, an agent or the terminal.",

@@ -1,6 +1,7 @@
 /* The AI usage page's own palette, beside the console's tokens (viewer/skin/console.tokens.css): T3 Code's, since the
    page follows T3's Usage page (usageFormat.ts). Each provider in T3's colour (its usageProviders.ts: Claude Code's
-   clay, Codex in the text's own ink, Grok Build a lighter ink), with DeepSeek's and local models' own, which T3 has not; the apps' two; four for the computers, by name; the breakdowns' parts in T3's split colours (its
+   clay, Grok Build a lighter ink), but Codex in the purple Infinitary's Quotas panel gives it, so the two agree,
+   with DeepSeek's and local models' own, which T3 has not; the apps' two; four for the computers, by name; the breakdowns' parts in T3's split colours (its
    usageSplitPalette.ts and usageBreakdowns.ts): phone amber and computer blue, each with its direct and orchestrated
    in neighbouring hues, the processes a rose, a green, a blue and an amber, the kinds of work T3's six (a warm grey,
    a red, a green, a plum, a teal and a leaf, by a group's place in the captain's order) with Other in the ink at 36,
@@ -14,7 +15,7 @@
   --au-fold-dur: 0.2s;
   --au-fold-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --au-chevron-dur: 0.3s;
-  --au-codex: var(--c-text);
+  --au-codex: #8257c8;
   --au-claude: #d97757;
   --au-grok: color-mix(in oklab, var(--c-text) 72%, var(--c-page));
   --au-cursor: #8b8b8b;
@@ -82,9 +83,11 @@
   --au-hatch: color-mix(in oklab, var(--c-text) 14%, var(--c-page));
   --au-limit-other: color-mix(in oklab, var(--c-text) 38%, var(--c-page));
   --au-limit-claude: color-mix(in oklab, #d97757 35%, var(--c-page));
+  --au-limit-codex: color-mix(in oklab, var(--au-codex) 35%, var(--c-page));
 }
 
 [data-skin="console"][data-theme="dark"] {
+  --au-codex: #b99aff;
   --au-phone: oklch(0.82 0.145 66);
   --au-phone-orchestrated: oklch(0.76 0.17 42);
   --au-phone-direct: oklch(0.86 0.15 92);

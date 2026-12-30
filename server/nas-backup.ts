@@ -6,7 +6,7 @@
 //                                       the modules' folders kept for ever alone and one of platform-exports/ (neither
 //                                       ever forgotten), then the retention (of the archive's folder's only)
 //   npm run nas-backup -- --dry-run     says what it would take, back up and forget, writing nothing
-//   npm run nas-backup -- init          puts a new password in the Keychain (unless one is there) and makes the repository
+//   npm run nas-backup -- init          puts a new password with the sign-ins (unless one is there) and makes the repository
 //   npm run nas-backup -- verify        restic check, reading back a sample, the newest snapshot's databases restored and checked,
 //                                       and the newest of the never-forgotten snapshots looked for
 //   npm run nas-backup -- status        the last run, from data/backups/nas-backup.json
@@ -26,10 +26,11 @@ import { parseArgs } from "node:util";
 import { Effect } from "effect";
 import { archiveFolder, jobNode, REPO } from "./dataHome.ts";
 import {
-  archiveUnready, findRestic, initRepository, KeychainPasswordStore, LAUNCHD_LABEL, NAS_HOSTS, OTHER_FOLDERS, plist, reachNas, readNasStatus, recordNasFailure, Restic,
+  archiveUnready, findRestic, initRepository, LAUNCHD_LABEL, NAS_HOSTS, OTHER_FOLDERS, plist, reachNas, readNasStatus, recordNasFailure, Restic,
   verifiedWhole, verifyNasBackup,
 } from "./archive/nasBackup.ts";
 import { runNight } from "./archive/nasNight.ts";
+import { passwordStore } from "./archive/nasPassword.ts";
 import { runMain } from "./effectRuntime.ts";
 import { installLaunchAgent, localTime, LOG_FOLDER, requireLaunchd, runArchiveFolder } from "./jobs.ts";
 import { nightlyModules } from "./modules/loader.ts";
@@ -48,10 +49,10 @@ function log(line: string): void {
   console.log(`${localTime(new Date())} ${line}`);
 }
 
-/** restic on the NAS, the password from the login Keychain. */
+/** restic on the NAS, with the password this archive keeps for it (archive/nasPassword.ts). */
 const nasRestic = Effect.gen(function* () {
   const bin = yield* Effect.try({ try: () => findRestic(), catch: (error) => error as Error });
-  return new Restic(bin, yield* reachNas(values.host ? [values.host] : NAS_HOSTS), new KeychainPasswordStore());
+  return new Restic(bin, yield* reachNas(values.host ? [values.host] : NAS_HOSTS), passwordStore());
 });
 
 /** Plain work (a file read, the install) in the program, its failure the error itself. */

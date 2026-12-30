@@ -1,6 +1,6 @@
 // The rotation of the before-import backups against the NAS's nightly backup (importRotation.ts), as the captain
 // approved it on 28 December 2026: the two newest stay, an older one goes only once a recent finished NAS backup is
-// seen to hold its databases, and nothing goes when that cannot be verified. On a real restic repository in a folder,
+// seen to hold its databases (those the night takes: one its module leaves out is not waited for), and nothing goes when that cannot be verified. On a real restic repository in a folder,
 // holding a night the nightly backup itself made of a made-up archive.
 
 import { existsSync } from "node:fs";
@@ -19,6 +19,7 @@ import { findRestic, FolderRepository, NasBackupError, type NasStatus, type Pass
 const HOUR = 60 * 60 * 1000;
 const NIGHT = Date.parse("2026-10-16T06:00:00+11:00");
 const NOW = NIGHT + 9 * HOUR;
+const SDK = new URL("../../sdk/server.ts", import.meta.url).href;
 
 const resticBin = (() => {
   try {
@@ -71,7 +72,7 @@ describe.skipIf(!resticBin)("the before-import backups' rotation, with a NAS bac
 
   afterEach(() => rm(root, { recursive: true, force: true }));
 
-  const check = (opened: Effect.Effect<Restic, Error> = Effect.succeed(restic)) => importCheck(dataDir, { restic: opened, repository: "made-up/restic" });
+  const check = (opened: Effect.Effect<Restic, Error> = Effect.succeed(restic)) => importCheck(dataDir, { restic: opened, repository: "made-up/restic", modulesRoot: join(root, "checkout") });
 
   it("keeps the two newest as an import takes its own, deletes whole each older one the night holds, and leaves one taken since the night", async () => {
     const old = [...(await taken(-60, "calls")), ...(await taken(-20, "messages")), ...(await taken(-2, "calls"))];
@@ -80,7 +81,7 @@ describe.skipIf(!resticBin)("the before-import backups' rotation, with a NAS bac
     await writeFile(join(backups, "by-hand.sqlite"), "kept by hand");
     const held: Array<[string, boolean]> = [];
 
-    const made = await createBackup(dataDir, backups, "before-import-trips", { now: NOW, imports: check(), onHeld: (why, failed) => held.push([why, failed]) });
+    const made = await createBackup(dataDir, backups, "before-import-trips", { now: NOW, imports: check(), onHeld: (why, failed) => held.push([why, failed]), modulesRoot: join(root, "checkout") });
 
     expect(made.pruned).toEqual(old.sort());
     const written = backupName(NOW, "before-import-trips");
@@ -120,5 +121,27 @@ describe.skipIf(!resticBin)("the before-import backups' rotation, with a NAS bac
     expect(await pruneBackups(backups, { now: NOW, imports: check(), onHeld: (why) => held.push(why) })).toEqual(covered.sort());
     expect(await files()).toEqual(expect.arrayContaining(pond));
     expect(held).toEqual([expect.stringMatching(/holds no copy of pond\.sqlite$/)]);
+  });
+
+  // A bug: the night copied the word index and the open places list though their modules leave them out, and once it
+  // did not, a backup holding one would have waited for good on a night that held it.
+  it("goes by what the night takes: a database its module leaves out is not in the night, and does not hold back a backup that has a copy of it", async () => {
+    const pond = join(root, "checkout", "modules", "pond");
+    await mkdir(pond);
+    await writeFile(join(pond, "package.json"), JSON.stringify({ name: "made-up", private: true, lifeArchive: true }));
+    await writeFile(join(pond, "module.ts"), `import { defineModule } from ${JSON.stringify(SDK)};\nexport default defineModule({ id: "pond", backup: { databases: ["carp.sqlite"], exclude: ["reeds.sqlite*"] } });\n`);
+    await mkdir(join(dataDir, "modules", "pond"));
+    for (const name of ["carp.sqlite", "pond.sqlite", "reeds.sqlite"]) database(join(dataDir, "modules", "pond", name));
+    const later = NIGHT + 2 * HOUR;
+    const night = await runPromise(runNasBackup({ dataDir, restic, otherFolders: [], now: later, modulesRoot: join(root, "checkout") }));
+    const listed = await runPromise(restic.run(["ls", night.snapshot!, "/modules/pond"]));
+    expect(listed.split("\n").filter((line) => line.endsWith(".sqlite"))).toEqual(["/modules/pond/carp.sqlite", "/modules/pond/pond.sqlite"]);
+
+    const old = await taken(-20, "calls", ["orchard.sqlite", "carp.sqlite", "pond.sqlite", "reeds.sqlite"]);
+    await taken(-3, "films");
+    await taken(-2, "books");
+    const held: string[] = [];
+    expect(await pruneBackups(backups, { now: NOW, imports: check(), onHeld: (why) => held.push(why) })).toEqual(old.sort());
+    expect(held).toEqual([]);
   });
 });

@@ -1,9 +1,9 @@
 // Where a path an agent gives the server to copy a file in from (a photo to attach, a document to file) really leads,
 // and whether it is a place of the sensitive tier (server/privacy/policy.ts) on this computer, which no agent copies from: the
-// archive's own folder, a Photos library (his camera roll: a photo of it reaches an agent only through the photos module's
-// content tool, by the photo ids he approved), the Mac's own messages (~/Library/Messages), the iPhone backup Finder keeps
-// (~/Library/Application Support/MobileSync/Backup, or the disk it links to) and the bridge rig's data
-// (~/.local/share/friend-map-bridge-lab).
+// archive's own folder (with the rest of its volume, when it is on a locked one), a Photos library (his camera roll: a
+// photo of it reaches an agent only through the photos module's content tool, by the photo ids he approved), the Mac's own
+// messages (~/Library/Messages), the iPhone backup Finder keeps (~/Library/Application Support/MobileSync/Backup, or the
+// disk it links to) and the bridge rig's data (~/.local/share/friend-map-bridge-lab).
 // A place is judged by where the path really leads, links followed (a missing file by its nearest folder there is), and
 // without case, as macOS's disks compare names; one refusal says it, the same whether a file is there or not.
 
@@ -11,6 +11,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { expandHome } from "../connectors/lines.ts";
+import { archiveVolume } from "../dataHome.ts";
 
 /** Where `path` really leads: its own real path, else its nearest folder's that there is with the rest of it after. */
 function realOrNearest(path: string): string {
@@ -25,8 +26,11 @@ function realOrNearest(path: string): string {
 /** The sensitive tier's folders on this computer, as their real paths, the archive's folder `dataDir` among them. */
 function privateFolders(dataDir: string): string[] {
   const home = homedir();
+  const volume = archiveVolume();
   return [
     resolve(dataDir),
+    // Its logs, temporary files and sign-ins, beside the folder on a locked volume.
+    ...(volume ? [volume.root] : []),
     join(home, "Library", "Messages"),
     join(home, "Library", "Application Support", "MobileSync", "Backup"),
     join(home, ".local", "share", "friend-map-bridge-lab"),

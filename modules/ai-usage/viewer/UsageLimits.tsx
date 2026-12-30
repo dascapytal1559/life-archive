@@ -64,9 +64,12 @@ export function UsageLimits({ accounts, now }: { accounts: readonly UsageLimitAc
   );
 }
 
+/** The providers whose window's bar is filled in their own colour, by the limits log's names. */
+const LIMIT_FILLS: Readonly<Record<string, string>> = { claudeAgent: "var(--au-limit-claude)", codex: "var(--au-limit-codex)" };
+
 function LimitRow({ provider, readings, now }: { provider: string; readings: Reading[]; now: number }) {
   const left = readings.reduce((n, r) => n + (100 - r.used), 0) / readings.length;
-  const fill = provider === "claudeAgent" ? "var(--au-limit-claude)" : "var(--au-limit-other)";
+  const fill = LIMIT_FILLS[provider] ?? "var(--au-limit-other)";
   return (
     <div className="usage__limit">
       <div className="usage__limit-now">

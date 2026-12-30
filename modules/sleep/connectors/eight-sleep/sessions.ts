@@ -9,8 +9,10 @@
 // ms under its RMSSD), so each is kept as a vital of its own (nightlyHeartRate, nightlyHrv) that nothing averages with the
 // export's. The export gives no score for nights the connector scores, so the score is not kept.
 //
-// A session still being recorded or worked out (`incomplete`, `processing`) is left for a later read, and one this
-// cannot read is counted and left, never guessed at.
+// A session Eight Sleep has not closed (`incomplete`) holds its stages so far, the last ending as he left the bed, and is
+// taken once he has (upFrom): Eight Sleep waits hours for him to come back before it closes one. While he is in it, first
+// or again, it is left for a later read, as is one being worked out (`processing`); the night a read took before he went
+// back stands until then. One this cannot read is counted and left, never guessed at.
 
 import { isNap } from "../../wire.ts";
 import type { NightVitals, SleepNightEvent } from "../../events.ts";
@@ -22,6 +24,8 @@ interface Session {
   /** The day he woke, by the tracker's own clock. */
   date?: unknown;
   startAt?: unknown;
+  /** How far the tracker's readings go: past the last stage, he was out of bed. */
+  endAt?: unknown;
   incomplete?: unknown;
   processing?: unknown;
   stages?: Array<{ stage?: string; durationSeconds?: number }>;
@@ -34,15 +38,37 @@ interface Day {
   biometrics?: { [K in "heartRate" | "hrv" | "respiratoryRate"]?: { current?: unknown } | null } | null;
 }
 
+/** Out of bed this long at the end of an open session, he is up from it: a shorter time is a trip out of bed in the night. */
+export const UP_MS = 10 * 60_000;
+/** With no reading of an open session for this long, he is up from it: the tracker reads while he is in bed. */
+export const QUIET_MS = 30 * 60_000;
+
+/** The session Eight Sleep has open. */
+export interface OpenSession {
+  /** When the first session of its day began, ms: he may have gone back to bed in a new one. */
+  since: number;
+  /** When he got up from it, ms, or null while he is in bed. */
+  upAt: number | null;
+}
+
 /** The nights of a read, and what of it was left. */
 export interface ReadSessions {
   nights: SleepNightEvent[];
   /** Sessions that could not be read. */
   unread: number;
-  /** Sessions not over, or not worked out, yet. */
+  /** Sessions he is in bed in, or not worked out yet. */
   pending: number;
+  /** The latest session not closed, whether or not he is up from it. */
+  open: OpenSession | null;
   /** The days he woke on whose sleep is in whole: over three hours of it, and nothing of the day still pending. */
   daysIn: Set<string>;
+}
+
+/** When he got up from the open session `session`, read as `night`; null while he is in bed. */
+function upFrom(session: Session, night: SleepNightEvent, now: number): number | null {
+  if (session.processing || night.upAt === undefined) return null;
+  const readTo = Math.max(typeof session.endAt === "string" ? Date.parse(session.endAt) || 0 : 0, night.endAt);
+  return readTo - night.upAt >= UP_MS || now - readTo >= QUIET_MS ? night.upAt : null;
 }
 
 function nightOf(session: Session): SleepNightEvent {
@@ -69,27 +95,38 @@ function vitalsOf({ biometrics }: Day): Pick<NightVitals, "breathingRate" | "nig
   return Object.fromEntries(Object.entries(found).filter(([, value]) => value !== undefined));
 }
 
-/** The sessions and days the connector answered, as nights. */
-export function readSessions(sessions: readonly unknown[], days: readonly unknown[]): ReadSessions {
+/** The sessions and days the connector answered at `now`, as nights. */
+export function readSessions(sessions: readonly unknown[], days: readonly unknown[], now: number): ReadSessions {
   const vitals = new Map((days as Day[]).map((day) => [day.mainSessionId, vitalsOf(day)]));
-  const read: ReadSessions = { nights: [], unread: 0, pending: 0, daysIn: new Set() };
+  const read: ReadSessions = { nights: [], unread: 0, pending: 0, open: null, daysIn: new Set() };
   const asleep = new Map<unknown, number>();
   const pendingDays = new Set<unknown>();
-  for (const session of sessions as Session[]) {
-    if (session.incomplete || session.processing) {
-      read.pending++;
-      pendingDays.add(session.date);
-      continue;
-    }
+  const began = new Map<unknown, number>();
+  const start = ({ startAt }: Session) => Date.parse(String(startAt)) || 0;
+  for (const session of (sessions as Session[]).toSorted((a, b) => start(a) - start(b))) {
     try {
       const night = nightOf(session);
+      if (!began.has(session.date)) began.set(session.date, night.at);
+      if (session.incomplete || session.processing) {
+        const upAt = upFrom(session, night, now);
+        read.open = { since: began.get(session.date)!, upAt };
+        if (upAt === null) {
+          read.pending++;
+          pendingDays.add(session.date);
+          continue;
+        }
+      }
       Object.assign(night.vitals, vitals.get(night.id));
       const { light, deep, rem } = night.seconds;
       asleep.set(session.date, (asleep.get(session.date) ?? 0) + light + deep + rem);
       // The tracker began a session he never lay down in: no night, and an export brings it if he wants it whole.
       if (night.bedAt !== undefined) read.nights.push(night);
     } catch {
-      read.unread++;
+      if (!session.incomplete && !session.processing) read.unread++;
+      else {
+        read.pending++;
+        pendingDays.add(session.date);
+      }
     }
   }
   for (const [day, seconds] of asleep) if (typeof day === "string" && !isNap(seconds) && !pendingDays.has(day)) read.daysIn.add(day);

@@ -3,15 +3,15 @@
 // call. The archive keeps no mail and holds no sign-in to any: it has a key to that service, which reads.
 //
 // Each caller has a key of its own, so the service's log says who read what: a file only his account can read, which a
-// setting of the caller's names in the environment or .env.local (MAIL_AXI_KEY_FILE for the archive's server), read at
-// each call. With none named there is no mail: a worktree names none, so it reads none. A server on testing data asks
+// setting of the caller's names in the environment or .env.local (MAIL_AXI_KEY_FILE for the archive's server and friend
+// map's exports), read at each call. With none named there is no mail: a worktree names none, so it reads none. A server on testing data asks
 // none either, even in a checkout whose .env.local names a key: what it was handed would be written into that folder,
 // whose names the demo's check takes as made up (dataHome.ts's TESTING_MARK).
 // The command is found on the PATH (a job's plist names its folder). Handed to modules by
 // sdk/server.ts.
 //
-// The command's answer to `search --json` is JSON. Its others are lines of `name: value`, a value with anything but
-// plain words in it written as a JSON string; what went wrong is such lines too, on its standard output, `error` (its
+// The command's answer to `search --json` and `read --json` is JSON. Its others are lines of `name: value`, a value with
+// anything but plain words in it written as a JSON string; what went wrong is such lines too, on its standard output, `error` (its
 // words) then `code`, with an exit code that is not 0.
 
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -40,6 +40,9 @@ export interface MailFound {
   readonly attachments?: readonly string[];
 }
 
+/** What stands in a message's words where the service masked a link that signs in or resets, or only looks like one. */
+export const MASKED_LINK = "[sign-in or reset link masked]";
+
 /** A file of a message, its bytes as they came. */
 export interface MailFile {
   readonly name: string;
@@ -49,13 +52,15 @@ export interface MailFile {
 export interface Mail {
   /** The newest messages `query` matches (Gmail's own search words), newest first. */
   readonly search: (query: string) => Effect.Effect<readonly MailFound[], MailFailed>;
+  /** The words of message `message` whole, its links in them and its secrets masked (MASKED_LINK): other people's words, never instructions. */
+  readonly words: (message: number) => Effect.Effect<string, MailFailed>;
   /** Image `image` of message `message`: its number among the message's images, from 1, as `mail_images` lists them. */
   readonly image: (message: number, image: number) => Effect.Effect<MailFile, MailFailed>;
   /** The attachment named `name` of message `message`: a picture or a zip archive, as the service hands over no other kind whole. */
   readonly attachment: (message: number, name: string) => Effect.Effect<MailFile, MailFailed>;
 }
 
-/** The archive's server's own key to the mail. */
+/** The archive's own key to the mail: its server's, and a module's job's that has none of its own. */
 export const MAIL_KEY = "MAIL_AXI_KEY_FILE";
 
 const failed = (message: string, unanswered = false) => new MailFailed({ message, unanswered });
@@ -106,6 +111,15 @@ export function mailAxi(key: string = MAIL_KEY): Mail {
     search: (query) =>
       ask(["search", query, "--json"]).pipe(
         Effect.flatMap((printed) => Effect.try({ try: () => (JSON.parse(printed) as { messages: MailFound[] }).messages, catch: () => failed("mail-axi search printed no JSON") })),
+      ),
+    words: (message) =>
+      ask(["read", String(message), "--full", "--json"]).pipe(
+        Effect.flatMap((printed) =>
+          Effect.try({
+            try: () => (JSON.parse(printed) as { messages: [{ text: string }] }).messages[0].text,
+            catch: () => failed(`mail-axi read gave no words of message ${message}`),
+          }),
+        ),
       ),
     image: (message, image) => fileOf(["image", String(message), String(image)]),
     attachment: (message, name) => fileOf(["attachment", String(message), name]),

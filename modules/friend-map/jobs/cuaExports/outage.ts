@@ -4,9 +4,10 @@
 // CollectorState), so `status` shows it and the next run knows an outage goes on.
 
 import { Effect } from "effect";
-import { dayKey, Notifier, timeOfDay } from "life-archive/sdk/server.ts";
+import { dayKey, timeOfDay } from "life-archive/sdk/server.ts";
+import { runNotes } from "./notes.ts";
 import { NOTE_HEAD } from "./plan.ts";
-import { readState, writeState } from "./round.ts";
+import { readState, updateState } from "./round.ts";
 
 /** Why a run failed (a read of the round folder, an import's command, a setup not run). */
 export interface Failure {
@@ -38,20 +39,20 @@ export type OutageChange = "fine" | "began" | "goes on" | "recovered";
 
 /**
  * Keeps how the run went (`failure`, or null when it worked) in the state, and tells the captain when an outage
- * begins and when it ends: a note (Infinitary's inbox, where the installation names its command) and a notification on this Mac. A note that
- * cannot be sent is logged; the outage is kept all the same, so it is not sent again each run.
+ * begins and when it ends: a note (Infinitary's inbox, where the installation names its command) and a notification on this Mac. A note
+ * not taken is kept and sent again (notes.ts), so it says when the runs stopped: it may come long after.
  */
 export const recordOutcome = Effect.fn("recordOutcome")(function* (failure: Failure | null, options: OutageOptions) {
-  const notifier = yield* Notifier;
   const log = options.log ?? (() => {});
   const job = options.job;
+  const notes = yield* runNotes({ dataDir: options.dataDir, stateFile: job.stateFile, now: options.now, log });
   const state = yield* Effect.promise(() => readState(options.dataDir, job.stateFile));
   const was = state.outage;
   const at = new Date(options.now).toISOString();
   const tell = (id: string, text: string, title: string, desktopText: string) =>
     Effect.gen(function* () {
       if (options.dryRun) return log(`would tell the captain: ${text}`);
-      yield* notifier.note(id, text).pipe(Effect.catch((failed) => Effect.sync(() => log(`could not send the note ${id}: ${failed.message}`))));
+      yield* notes.note(id, text);
       options.desktop(title, desktopText);
     });
 
@@ -61,7 +62,7 @@ export const recordOutcome = Effect.fn("recordOutcome")(function* (failure: Fail
     state.outage = { ...failure, since: at, last: at, count: 1 };
     yield* tell(
       `${job.id}-outage-${idTime(at)}`,
-      `${NOTE_HEAD} ${job.name} stopped working: a run failed. ${sentence(failure.message)} ` +
+      `${NOTE_HEAD} ${job.name} stopped working at ${when(at)}: a run failed. ${sentence(failure.message)} ` +
         `The job tries again every 15 minutes and says once more when it works again; \`${job.status}\` shows where it stands.`,
       `The life archive's exports (${job.name}) are down`,
       failure.message,
@@ -81,7 +82,11 @@ export const recordOutcome = Effect.fn("recordOutcome")(function* (failure: Fail
       `After ${down}.`,
     );
   } else return "fine" satisfies OutageChange;
-  if (!options.dryRun) yield* Effect.promise(() => writeState(options.dataDir, state, job.stateFile));
+  // On the state as it is now: telling may have kept a note in it.
+  if (!options.dryRun) yield* Effect.promise(() => updateState(options.dataDir, (newest) => {
+    if (state.outage) newest.outage = state.outage;
+    else delete newest.outage;
+  }, job.stateFile));
   return change;
 });
 

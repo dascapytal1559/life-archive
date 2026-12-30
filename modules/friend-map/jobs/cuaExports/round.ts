@@ -13,16 +13,17 @@
 //    or ended without its own round event (roundFinished), and when the rounds have not reported for two days while the
 //    schedule is on.
 //
-// A run that fails is outage.ts's. What a side has done is kept in its own state file in the archive's folder
-// (ExportSide's stateFile), so a note is sent once and an export is taken once. Nothing a round wrote is acted on
-// before plan.ts has checked it.
+// A run that fails is outage.ts's; a note not taken, which fails no run, is notes.ts's. What a side has done is kept in
+// its own state file in the archive's folder (ExportSide's stateFile), so an event is noted once and an export is taken
+// once. Nothing a round wrote is acted on before plan.ts has checked it.
 
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Context, Data, Effect } from "effect";
-import { ArchiveCommands, atomicWrite, dayKey, Notifier, type RunFailed, takeLock, timeOfDay, wallClock } from "life-archive/sdk/server.ts";
+import { ArchiveCommands, atomicWrite, dayKey, type RunFailed, takeLock, timeOfDay, wallClock } from "life-archive/sdk/server.ts";
+import { runNotes, type UnsentNote } from "./notes.ts";
 import type { Outage } from "./outage.ts";
 import { type ExportEvent, type ExportHost, type ExportPlan, type Hosting, hostPlan, megabytes, NOTE_HEAD, noteFor, type NotePlace, parseEvents, platform, shadows, signalReminder } from "./plan.ts";
 
@@ -67,8 +68,25 @@ export interface CollectorState {
   imports: ImportRecord[];
   /** Each round started, newest last. */
   rounds: RoundStart[];
+  /** How the email of a requested export stands (macExports/emailedPackage.ts); none before one was looked for. */
+  emailed?: EmailedState;
   /** The runs failing now, since the first (outage.ts); none while they work. */
   outage?: Outage;
+  /** The notes not taken yet, oldest first (notes.ts); none once each was. */
+  unsent?: UnsentNote[];
+}
+
+/** What was made of the emails answering one request, so each is judged and told of once. */
+export interface EmailedState {
+  /** The request's event. */
+  request: string;
+  /** The messages refused, by their numbers in the mail service. */
+  refused: number[];
+  /** Why the request's own email gave no package: it is not looked for again, and the round's check still takes one opened by hand. */
+  gaveUp?: string;
+  /** When asking the mail or the download began to fail, while it still does; and whether that was told. */
+  failingSince?: string;
+  failureTold?: boolean;
 }
 
 export interface Schedule {
@@ -161,9 +179,9 @@ export function roundDue(schedule: Schedule | undefined, rounds: RoundStart[], n
 export const exportRound = Effect.fn("exportRound")(function* (options: RoundOptions) {
   const host = yield* RoundHost;
   const archive = yield* ArchiveCommands;
-  const notifier = yield* Notifier;
   const log = options.log ?? (() => {});
   const side = options.side;
+  const notes = yield* runNotes({ dataDir: options.dataDir, stateFile: side.stateFile, now: options.now, log });
   const ids = `${side.host}-exports`;
   const today = dayKey(options.now);
   const state = yield* Effect.promise(() => readState(options.dataDir, side.stateFile));
@@ -189,17 +207,17 @@ export const exportRound = Effect.fn("exportRound")(function* (options: RoundOpt
           Effect.gen(function* () {
             // Nothing was taken from the host: tried again next run, and firstmate told once.
             log(`${event.platform}: ${failed.message}`);
-            if (!options.dryRun) yield* notifier.note(`${ids}-${event.id}-not-taken`, `${NOTE_HEAD} ${platform(event.platform!).label}: the export ${side.place.name} downloaded could not be taken into the archive's folder (\`${side.place.status}\` says why); the next run tries again.`);
+            if (!options.dryRun) yield* notes.note(`${ids}-${event.id}-not-taken`, `${NOTE_HEAD} ${platform(event.platform!).label}: the export ${side.place.name} downloaded could not be taken into the archive's folder (\`${side.place.status}\` says why); the next run tries again.`);
             return null;
           })),
       );
       if (record === null) continue;
       imported.push((taken = record));
-      if (!options.dryRun) yield* notifier.note(`${ids}-${event.id}`, importNote(event, record, side));
+      if (!options.dryRun) yield* notes.note(`${ids}-${event.id}`, importNote(event, record, side));
     } else {
       const note = noteFor(event, side.place);
       log(`${event.platform ?? "round"}: ${event.kind}${note ? "" : " (no note)"}`);
-      if (note && !options.dryRun) yield* notifier.note(`${ids}-${event.id}`, note);
+      if (note && !options.dryRun) yield* notes.note(`${ids}-${event.id}`, note);
     }
     handled.push(event);
     if (!options.dryRun) {
@@ -217,7 +235,7 @@ export const exportRound = Effect.fn("exportRound")(function* (options: RoundOpt
     const since = lastHeard === undefined ? "ever" : `since ${dayKey(lastHeard)}`;
     log(`the rounds have not reported a round ${since}`);
     if (!options.dryRun) {
-      yield* notifier.note(`${ids}-silent-${today}`, `${NOTE_HEAD} the export rounds on ${side.place.name} have not reported a round ${since}: ${side.place.silent}. \`${side.place.status}\` in the life archive tells which.`);
+      yield* notes.note(`${ids}-silent-${today}`, `${NOTE_HEAD} the export rounds on ${side.place.name} have not reported a round ${since}: ${side.place.silent}. \`${side.place.status}\` in the life archive tells which.`);
     }
   }
 
@@ -243,7 +261,7 @@ export const exportRound = Effect.fn("exportRound")(function* (options: RoundOpt
   const reminder = side.host === (Object.values(side.hosting.hosts).includes("mac") ? "mac" : "site-host") ? signalReminder(coversTo, today) : null;
   if (reminder) {
     log("Signal's export is due (on the captain's Mac)");
-    if (!options.dryRun) yield* notifier.note(reminder.id, reminder.text);
+    if (!options.dryRun) yield* notes.note(reminder.id, reminder.text);
   }
 
   // The rounds: one whose run failed or ended without reporting its end is told once, by the host's word, never the round's.
@@ -254,7 +272,7 @@ export const exportRound = Effect.fn("exportRound")(function* (options: RoundOpt
     log(`the round started ${earlier.at} (${earlier.run}) ${run.failed ? "failed" : "ended without finishing"}`);
     if (!options.dryRun) {
       const when = `${dayKey(Date.parse(earlier.at))} ${timeOfDay(Date.parse(earlier.at))}`;
-      yield* notifier.note(`${ids}-${earlier.run}-ended`,
+      yield* notes.note(`${ids}-${earlier.run}-ended`,
         `${NOTE_HEAD} the export round on ${side.place.name} started ${when} ${run.failed ? "failed before it finished (its run failed: its model may not have started)" : "ended without reporting its end"}; ` +
           `\`${side.place.status}\` in the life archive shows why, and \`${side.place.nudge}\` starts another.`);
     }
@@ -486,7 +504,7 @@ export async function readState(dataDir: string, file: string): Promise<Collecto
  * Changes the state as it is on disk now, not as a run read it at its start: a nudge may have kept a round since, and
  * `change` adds to what it finds.
  */
-async function updateState(dataDir: string, change: (state: CollectorState) => void, file: string): Promise<void> {
+export async function updateState(dataDir: string, change: (state: CollectorState) => void, file: string): Promise<void> {
   const state = await readState(dataDir, file);
   change(state);
   await writeState(dataDir, state, file);

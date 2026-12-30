@@ -18,7 +18,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { archiveFolder, Effect, expandHome, readOnlyAddress, runMain } from "life-archive/sdk/server.ts";
+import { archiveFolder, Effect, expandHome, readOnlyAddress, runMain, signInsPlace } from "life-archive/sdk/server.ts";
 import { EVENTS, GoogleCalendarApi } from "./connectors/google-calendar/api.ts";
 import { clientOf, connect } from "./connectors/google-calendar/connect.ts";
 import { accountAddress, keychainSignIns } from "./connectors/google-calendar/signIns.ts";
@@ -55,7 +55,7 @@ async function done<A>(work: Effect.Effect<A, { message: string }>): Promise<A> 
 async function signIn(): Promise<void> {
   const client = values.client === undefined ? null : clientOf(await readFile(expandHome(values.client), "utf8"));
   await done(connect({ signIns: keychainSignIns(), address: address ?? null, client, open: (url) => Effect.sync(() => void execFile("/usr/bin/open", [url], () => {})), log: (line) => console.log(line) }));
-  if (client) console.log("The client is in the Keychain too, so the JSON file can be deleted.");
+  if (client) console.log(`The client is in ${signInsPlace()} too, so the JSON file can be deleted.`);
   console.log("Next: npm run archive -- enable google-calendar, which reads every calendar you own and keeps up from then on.");
 }
 

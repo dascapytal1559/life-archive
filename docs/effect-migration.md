@@ -2,7 +2,7 @@
 
 The user's call (2026-10-16): "Yeah, let's start moving life archive to Effect."
 The archive moved piece by piece, never in one rewrite, in the phases below, where Effect earned its keep first. Phases A to D were done; phase E, converting the rest as changes touched it, was retired on 10 November 2026 before it converted anything for its own sake (see "Where it ended").
-What stands now is the rule in docs/effect.md, permanent by the captain's call ("ok if C is systematic we'll go C"), and docs/effect-conformance.md, every file checked against it. This page is the move's record: what each phase did and what it taught. Its paths are as they were when each phase was written; much of `server/archive/` and `server/connectors/` has since moved into `modules/friend-map/` (`archive/http.ts` is `modules/friend-map/server/http.ts`, `archive/sqlQuery.ts` is `modules/friend-map/server/sqlQuery.ts`, a chat connector's `read.ts` is under `modules/friend-map/connectors/`).
+What stands now is the rule in docs/effect.md, permanent by the captain's call ("ok if C is systematic we'll go C"). This page is the move's record: what each phase did and what it taught. Its paths are as they were when each phase was written; much of `server/archive/` and `server/connectors/` has since moved into `modules/friend-map/` (`archive/http.ts` is `modules/friend-map/server/http.ts`, `archive/sqlQuery.ts` is `modules/friend-map/server/sqlQuery.ts`, a chat connector's `read.ts` is under `modules/friend-map/connectors/`).
 
 Each phase was its own task, merged on its own, with `npm test` and `npm run typecheck` passing and no change the user can see: the same timings, log lines, answers and stored rows.
 Phases B to D changed code the running server runs, so each ended with a restart of `local.life-archive` and a look at its log.
@@ -115,7 +115,7 @@ The Medical record page has landed (`modules/health/server/`, its route `/life-a
 ### E. Importers and CLI commands, when touched (retired)
 
 - **Was:** convert each connector's `read.ts` and parser, `archive/cli.ts`, `check-data.ts`, `../tools/docs/docs.ts` and the rest of `archive/` as a change touched them, so that a command waiting on a process or a file used Effect's resources and schedules; Health's import (`modules/health/server/pdf.ts`'s one `swift` run) with them.
-- **Retired 10 November 2026**, before any of it was converted for its own sake: under docs/effect.md's rule, a reader that opens and lets go of its files within one call, a synchronous rule and a command's main that closes its handles in a `finally` are plain by design, not waiting to move. docs/effect-conformance.md holds each against the rule. What E would have bought, Effect's resources and schedules for work that needs them, is still the rule wherever a change brings that need.
+- **Retired 10 November 2026**, before any of it was converted for its own sake: under docs/effect.md's rule, a reader that opens and lets go of its files within one call, a synchronous rule and a command's main that closes its handles in a `finally` are plain by design, not waiting to move. What E would have bought, Effect's resources and schedules for work that needs them, is still the rule wherever a change brings that need.
 
 ### The viewer
 

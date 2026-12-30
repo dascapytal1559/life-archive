@@ -10,7 +10,7 @@ export const manifest: ConnectorManifest = {
   needs: [],
   description:
     "The owner's latest nights from Eight Sleep's own connector in ChatGPT, read through the Codex CLI signed in on this computer, " +
-    "no model asked: from 9 in the morning, every two hours until last night is in. Each session is a night for the sleep module, with when he went to bed, " +
+    "no model asked: every two hours, and every ten minutes while he is in bed for the night, so it is in soon after he gets up. Each session is a night for the sleep module, with when he went to bed, " +
     "fell asleep, woke and got up, its stages, snoring and breathing rate; an export's fuller copy takes its place",
   defaultSource: "https://chatgpt.com/",
 };

@@ -107,6 +107,14 @@ function makeArchive(file: string): void {
 }
 
 describe("createBackup", () => {
+  /** A made-up checkout, with no module unless a test writes one: this checkout's own take seconds to load here. */
+  let modulesRoot: string;
+
+  beforeEach(async () => {
+    modulesRoot = join(dir, "checkout");
+    await mkdir(join(modulesRoot, "modules"), { recursive: true });
+  });
+
   it("writes a checked copy to the backups folder and prunes around it", async () => {
     const archive = join(dir, "core.sqlite");
     makeArchive(archive);
@@ -118,7 +126,7 @@ describe("createBackup", () => {
     for (const name of [stale, earlierToday, beforeImport, "keep-me.sqlite"]) await writeFile(join(backups, name), "");
     await writeFile(join(dir, "archive.sqlite.bak-before-something"), "");
 
-    const made = await createBackup(dir, backups, "Before test", { now: NOW });
+    const made = await createBackup(dir, backups, "Before test", { now: NOW, modulesRoot });
 
     expect(made.file).toBe(join(backups, "2026-06-15T120000-before-test.sqlite"));
     expect(made.bytes).toBeGreaterThan(0);
@@ -138,7 +146,7 @@ describe("createBackup", () => {
     await mkdir(backups);
     const stale = backupName(NOW - 50 * HOUR, "stale");
     await writeFile(join(backups, stale), "");
-    await expect(createBackup(dir, backups, "x", { now: NOW, check: () => "row 3 missing from index" })).rejects.toThrow(/integrity check.*\n.*row 3/);
+    await expect(createBackup(dir, backups, "x", { now: NOW, modulesRoot, check: () => "row 3 missing from index" })).rejects.toThrow(/integrity check.*\n.*row 3/);
     expect(await readdir(backups)).toEqual([stale]);
   });
 
@@ -149,7 +157,7 @@ describe("createBackup", () => {
     makeArchive(join(dir, "modules", "sample", "sample.sqlite"));
     const backups = join(dir, "backups");
 
-    const first = await createBackup(dir, backups, "morning", { now: NOW - HOUR });
+    const first = await createBackup(dir, backups, "morning", { now: NOW - HOUR, modulesRoot });
     expect(first.modules).toEqual([join(backups, "2026-06-15T110000-morning.sample.sqlite")]);
     expect(integrityCheck(first.modules[0]!)).toBe("ok");
     const copy = new DatabaseSync(first.modules[0]!, { readOnly: true });
@@ -157,10 +165,33 @@ describe("createBackup", () => {
     copy.close();
     expect((await readdir(backups)).sort()).toEqual(["2026-06-15T110000-morning.sample.sqlite", "2026-06-15T110000-morning.sqlite"]);
 
-    const second = await createBackup(dir, backups, "noon", { now: NOW });
+    const second = await createBackup(dir, backups, "noon", { now: NOW, modulesRoot });
     expect(second.pruned).toEqual(["2026-06-15T110000-morning.sample.sqlite", "2026-06-15T110000-morning.sqlite"]);
     expect((await readdir(backups)).sort()).toEqual(["2026-06-15T120000-noon.sample.sqlite", "2026-06-15T120000-noon.sqlite"]);
     expect(await pruneBackups(backups, { now: NOW + 49 * HOUR })).toEqual(["2026-06-15T120000-noon.sample.sqlite", "2026-06-15T120000-noon.sqlite"]);
+  });
+
+  // The ask of 30 December 2026: each backup before an import held over a gigabyte of databases made again at will.
+  it("leaves out a database its module says to, and copies every one of a module that does not load", async () => {
+    makeArchive(join(dir, "core.sqlite"));
+    const definition = (id: string, exclude: string) =>
+      `import { defineModule } from ${JSON.stringify(new URL("../../sdk/server.ts", import.meta.url).href)};\nexport default defineModule({ id: "${id}", backup: { databases: [], exclude: ["${exclude}"] } });\n`;
+    for (const { id, code, files } of [
+      { id: "orchard", code: `${definition("orchard", "windfalls.sqlite*")}throw new Error("made up");\n`, files: ["orchard.sqlite", "windfalls.sqlite"] },
+      { id: "pond", code: definition("pond", "reeds.sqlite*"), files: ["pond.sqlite", "reeds.sqlite"] },
+    ]) {
+      const installed = join(modulesRoot, "modules", id);
+      await mkdir(installed, { recursive: true });
+      await writeFile(join(installed, "package.json"), JSON.stringify({ name: "made-up", private: true, lifeArchive: true }));
+      await writeFile(join(installed, "module.ts"), code);
+      await mkdir(join(dir, "modules", id), { recursive: true });
+      for (const file of files) makeArchive(join(dir, "modules", id, file));
+    }
+    const backups = join(dir, "backups");
+
+    await createBackup(dir, backups, "before-import-calls", { now: NOW, modulesRoot });
+
+    expect((await readdir(backups)).sort()).toEqual(["orchard.sqlite", "pond.sqlite", "sqlite", "windfalls.sqlite"].map((copy) => `2026-06-15T120000-before-import-calls.${copy}`));
   });
 
   // A part of a backup would fill one of the two kept places.
@@ -176,7 +207,7 @@ describe("createBackup", () => {
     const stale = backupName(NOW - 50 * HOUR, "stale");
     await writeFile(join(backups, stale), "");
     const check = (file: string) => (file.includes(".sample.") ? "row 3 missing from index" : "ok");
-    await expect(createBackup(dir, backups, "x", { now: NOW, check })).rejects.toThrow(/integrity check.*\n.*row 3/);
+    await expect(createBackup(dir, backups, "x", { now: NOW, modulesRoot, check })).rejects.toThrow(/integrity check.*\n.*row 3/);
     expect(await readdir(backups)).toEqual([stale]);
   });
 
@@ -292,7 +323,7 @@ describe("a kept backup's note", () => {
     expect(nasCopies({ repository: null, status: null, keepDays: 7 })).toBe("The settings name no NAS backup (settings.json's nasBackup.repository is unset), so the archive knows of no other copy: this may be the only one. Any copy outside the archive's own (Time Machine, if this Mac runs it) is not known here.");
     expect(nasCopies({ repository: "made-up/restic", status: { lastFailure: "unreachable" }, keepDays: 7 })).toMatch(/^The settings name a NAS backup \(nasBackup\.repository: made-up\/restic\), but its record \(backups\/nas-backup\.json\) holds no run that finished, so the archive knows of no other copy/);
     expect(nasCopies({ repository: "made-up/restic", status: { lastSuccessAt: "2026-06-15T02:00:00.000Z", lastSuccessHost: "nas", snapshots: ["2026-06-09T02:00:00Z", "2026-06-15T02:00:00Z"] }, keepDays: 7 })).toBe(
-      "The NAS backup (nasBackup.repository: made-up/restic) takes a checked copy of core.sqlite and of every module's database each night, and keeps the newest snapshot of each of its last 7 days. Its record says its last run finished 2026-06-15T02:00:00.000Z on nas, with 2 snapshots there (2026-06-09 to 2026-06-15). So the nights' snapshots from before this backup hold what it holds, as each night had it, until they are forgotten: about 7 days after it was taken, this folder is the only copy of anything deleted from the archive since. While it is kept in backups-kept/, this folder goes into each night's snapshot too, and stays in the NAS's for 7 days after it is deleted. Any copy outside the archive's own (Time Machine, if this Mac runs it) is not known here.",
+      "The NAS backup (nasBackup.repository: made-up/restic) takes a checked copy of core.sqlite and of every module's database each night, but one its module leaves out as it can be made again, and keeps the newest snapshot of each of its last 7 days. Its record says its last run finished 2026-06-15T02:00:00.000Z on nas, with 2 snapshots there (2026-06-09 to 2026-06-15). So the nights' snapshots from before this backup hold what it holds, as each night had it, until they are forgotten: about 7 days after it was taken, this folder is the only copy of anything deleted from the archive since. While it is kept in backups-kept/, this folder goes into each night's snapshot too, and stays in the NAS's for 7 days after it is deleted. Any copy outside the archive's own (Time Machine, if this Mac runs it) is not known here.",
     );
   });
 });

@@ -36,6 +36,7 @@ import {
 } from "life-archive/sdk/server.ts";
 import { archivePath } from "../server/storage.ts";
 import { hosting } from "./cuaExports/hosting.ts";
+import { sendUnsent } from "./cuaExports/notes.ts";
 import { recordOutcome } from "./cuaExports/outage.ts";
 import { EXPORT_PLATFORMS, parseEvents, platform, VAULT_STOPS } from "./cuaExports/plan.ts";
 import { exportRound, type ExportSide, nudgeRound, readState, RoundHost, SHARED, writeState } from "./cuaExports/round.ts";
@@ -135,6 +136,7 @@ const status = Effect.gen(function* () {
   console.log(`Rounds on the site host (${host}), ${state.schedule.enabled ? `daily at ${state.schedule.at}` : "not daily (setup --enable)"}, Codex with ${state.schedule.model}.`);
   console.log(`Hosting: ${EXPORT_PLATFORMS.map((p) => `${p.id} ${h.hosts[p.id]}${h.shadow.includes(p.id) ? " (shadowed here)" : ""}`).join(", ")}.`);
   if (state.outage) console.log(`DOWN since ${localTime(new Date(state.outage.since))} (${state.outage.count} failed runs): ${state.outage.message}`);
+  for (const { id, since } of state.unsent ?? []) console.log(`Not taken yet, sent again each run: the note ${id}, since ${localTime(new Date(since))}.`);
   yield* Effect.gen(function* () {
     const shared = yield* RoundHost;
     const runs = yield* shared.runs;
@@ -211,6 +213,7 @@ async function install(): Promise<void> {
 const program = Effect.gen(function* () {
   if (command === "run") {
     const dataDir = dryRun ? archiveFolder() : runArchiveFolder({ job: "site-host-exports", title: NOTES_TITLE, log });
+    yield* sendUnsent({ dataDir, stateFile: STATE_FILE, now: Date.now(), dryRun, log }).pipe(Effect.provide(notifierLayer(log, NOTES_TITLE)));
     const ran = yield* Effect.result(runOnce(dataDir));
     const failure = ran._tag === "Success" ? null : { message: ran.failure.message };
     if (failure) log(`ERROR ${failure.message}`);

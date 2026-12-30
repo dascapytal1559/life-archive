@@ -2,8 +2,8 @@
 // and others, under licences that let it be kept: CDLA Permissive 2.0) inside his regions, downloaded by
 // `npm run module -- places overture` (download.ts) into overture.sqlite in the module's folder of the archive's folder.
 // It is looked up there and nowhere else, so nothing of where he goes leaves the Mac. It is not his data and can be
-// downloaded again at any time, so the NAS backup leaves it out (the core takes only the databases it opens, and this
-// file is the module's own, never named in its `backup`).
+// downloaded again at any time, so the NAS backup leaves it out (module.ts's `backup.exclude`: the core takes every
+// .sqlite in the module's folder that is not named there).
 //
 // A place's name is kept plain beside it (names.ts), so a name finds a place by an index rather than a scan, and its
 // words are kept in a full-text index for the names that hold his words (find.ts's `like`).

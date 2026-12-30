@@ -41,6 +41,7 @@ import { expandHome } from "life-archive/sdk/connector.ts";
 import type { LlmTurnEvent } from "../../events.ts";
 import { moduleSettings, pathSetting, Schema, type Settings } from "life-archive/sdk/server.ts";
 import { type ConversationSource, conversationConnector, filesIn, type Folder, type ReadSession, type Tally } from "../../server/conversations.ts";
+import { COMPUTER_NAME } from "../../server/folders.ts";
 import { mirror, sizeOf } from "../../server/sessionCopies.ts";
 import { t3Sessions } from "../../server/warehouse/context.ts";
 import { type Classify, classifierOf, markerOf } from "../../server/warehouse/markers.ts";
@@ -294,6 +295,11 @@ export const AiUsageSettingsSchema = Schema.Struct({
   // the first mate's in a turn that names no task (server/infinitaryWork.ts).
   infinitaryWork: Schema.optionalKey(
     Schema.Struct({ folders: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))), firstMate: Schema.optionalKey(Schema.String) }),
+  ),
+  // The owner's other computers whose Infinitary sessions are copied here each night, each by its host name and as ssh
+  // reaches it (server/nightlyComputers.ts). A name that begins with a dash would be an option of ssh's.
+  computers: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isPattern(COMPUTER_NAME)), ssh: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][^\s]*$/)) })),
   ),
 });
 

@@ -70,7 +70,7 @@ friend-map-frontend is retired: the captain is folding it into this project. Wha
 
 ## Worktrees
 
-- A worktree holds only what is committed, so the owner's `AGENTS.local.md` is not in a new one. `npm run -s local-orders` links it, and `CLAUDE.local.md`, to the main checkout's (`tools/localOrders.ts`), and never writes over a file that is there. Run it before anything else in a worktree without `AGENTS.local.md`, then read the file. It needs no packages installed.
+- A worktree holds only what is committed, so the owner's `AGENTS.local.md` is not in a new one. `npm run -s local-orders` links it, and `CLAUDE.local.md`, to the main checkout's (`tools/localOrders.ts`), else to `~/.config/life-archive/AGENTS.local.md`, the place for them on a computer whose worktrees have no main checkout that holds them (a bare clone's), and never writes over a file that is there. Run it before anything else in a worktree without `AGENTS.local.md`, then read the file. It needs no packages installed.
 - In a worktree, install the root's packages with `npm run install-packages`, never plain `npm ci`: it clones the main checkout's when they match this lockfile, taking next to no disk space, and runs `npm ci` otherwise.
 
 ## Code rules

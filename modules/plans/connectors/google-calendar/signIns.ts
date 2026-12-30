@@ -1,5 +1,6 @@
-// The Google accounts' sign-ins for reading their calendars, kept through the core's Keychain door (sdk/server.ts's
-// keychainStore: the login Keychain, service KEYCHAIN_SERVICE) and nowhere else: never in a file, a log or a commit.
+// The Google accounts' sign-ins for reading their calendars, kept through the core's door (sdk/server.ts's
+// keychainStore), service KEYCHAIN_SERVICE: in the login Keychain, or with the archive on a locked volume in its sign-ins
+// file there, and nowhere else: never in a log or a commit.
 //
 //   accounts           the addresses signed in to
 //   account:<address>  that account's refresh token, with the OAuth client it was granted to

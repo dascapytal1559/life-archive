@@ -379,6 +379,11 @@ const MIGRATIONS: readonly string[] = [
       mtime_ms REAL NOT NULL
     ) WITHOUT ROWID;
   `,
+  // Forked subagents' files, in which the reader found no turn (warehouse/claude.ts): their bookmarks go, so the next
+  // pass reads them again.
+  `
+  DELETE FROM llm_file WHERE origin = 'claude-code' AND outcome = 'sessions with no turn, left out' AND path GLOB '*/subagents/agent-*';
+  `,
 ];
 
 /** The meta key holding T3's kinds of work as its settings last named them (warehouse/t3Work.ts's T3WorkSettings, JSON). */

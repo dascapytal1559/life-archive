@@ -10,7 +10,7 @@
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect, type CalendarRow } from "life-archive/sdk/server.ts";
 import { testingLifeArchive, type TestingLifeArchive } from "life-archive/sdk/testing.ts";
@@ -49,6 +49,13 @@ afterEach(async () => {
 });
 
 const names = (candidates: readonly Candidate[]) => candidates.map((c) => (c.from === "book" ? `book:${c.place.name}` : `overture:${c.overture.name}, ${c.overture.locality}`));
+
+// README.md's "The open places list": the world's list, not his, so the NAS backup leaves it out, and only it: the place
+// book is his. Its name is README.md's and the privacy policy's.
+it("leaves the open places list out of the NAS backup with its journals, never the place book", () => {
+  const leftOut = (name: string) => placesModule.backup!.exclude!.some((pattern) => matchesGlob(name, pattern));
+  expect(["overture.sqlite", "overture.sqlite-wal", "places.sqlite", "places.sqlite-wal"].filter(leftOut)).toEqual(["overture.sqlite", "overture.sqlite-wal"]);
+});
 
 it("names everything another module could meet by its own id, its tools by what they do, and keeps a street address personal and his words held back", () => {
   expect(placesModule.database?.file).toBe(`${PLACES}.sqlite`);

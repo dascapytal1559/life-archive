@@ -18,7 +18,6 @@
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, matchesGlob, normalize, relative } from "node:path";
-import { moduleDatabases } from "./backups.ts";
 import { CALENDAR_FILE } from "../calendar/db.ts";
 import { BROWSER_FOLDER } from "../exportBrowser/browser.ts";
 import { CORE_FILE } from "./coreDb.ts";
@@ -165,6 +164,39 @@ export async function modulesKept(dataDir: string, modulesRoot?: string): Promis
     if (there) forever.add(`${MODULES_FOLDER}/${id}`);
   }
   return { databases, excludes, forever: [...forever], unloadable };
+}
+
+/** Each module's database in the archive's folder `dataDir` (modules/<id>/<name>.sqlite), by module, named by its file. */
+export async function moduleDatabases(dataDir: string): Promise<Array<{ file: string; name: string }>> {
+  const modules = await readdir(join(dataDir, MODULES_FOLDER), { withFileTypes: true }).catch(() => []);
+  const found: Array<{ file: string; name: string }> = [];
+  for (const module of modules.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const files = await readdir(join(dataDir, MODULES_FOLDER, module.name)).catch(() => [] as string[]);
+    for (const name of files.filter((f) => f.endsWith(".sqlite")).sort()) found.push({ file: join(dataDir, MODULES_FOLDER, module.name, name), name });
+  }
+  return found;
+}
+
+/**
+ * The databases in modules/<id>/ (moduleDatabases) that a backup copies, the night's and the Mac's own (backups.ts): all
+ * but those their module says to leave out (`backup.exclude`: one made again at will, as the AI usage module's word index
+ * is). `kept` is modulesKept's answer for the same `dataDir`; a module that did not load says nothing to leave out, so
+ * all of its are copied.
+ */
+export async function wantedDatabases(dataDir: string, kept: ModulesKept): Promise<Array<{ file: string; name: string }>> {
+  const own = new Set(kept.databases.map(({ file }) => file));
+  return (await moduleDatabases(dataDir)).filter(({ file }) => own.has(file) || !kept.excludes.some((pattern) => matchesGlob(file, pattern)));
+}
+
+/**
+ * The modules' databases the night takes as checked copies: those in modules/<id>/ a backup copies (wantedDatabases),
+ * and each a module keeps itself. One it both keeps itself and stands beside the core's is there once, as its second
+ * copy would find the first there and fail the run. `kept` is modulesKept's answer for the same `dataDir`.
+ */
+export async function takenDatabases(dataDir: string, kept: ModulesKept): Promise<DatabaseCopy[]> {
+  const beside = await wantedDatabases(dataDir, kept);
+  const found = new Set(beside.map(({ file }) => file));
+  return [...beside.map(({ file }) => ({ file, name: relative(dataDir, file) })), ...kept.databases.filter(({ file }) => !found.has(file))];
 }
 
 /**

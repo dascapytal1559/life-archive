@@ -4,8 +4,9 @@
 //
 //   npm run module -- friend-map mac-exports <word>, the friend map module's command (../cli.ts), where <word> is:
 //
-//   (none)              a run: notes for firstmate, downloads taken into the archive and imported, the next plan, and
-//                       the day's round when it is due and its plan has something to do
+//   (none)              a run: Discord's emailed package fetched (macExports/emailedPackage.ts), notes for firstmate,
+//                       downloads taken into the archive and imported, the next plan, and the day's round when it is
+//                       due and its plan has something to do
 //   --dry-run           says what a run would do, and does nothing
 //   status              the schedule, the hosting, the latest rounds, the plan and events, the imports
 //   setup [--at 06:00] [--model <model>] [--[no-]rehearse] [--[no-]enable]
@@ -33,15 +34,17 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Effect, Layer } from "effect";
 import {
-  archiveCommandsLayer, archiveFolder, exportBrowser, exportBrowserEndpoint, handedLogins, installLaunchAgent, jobNode, jobPath, launchdPlist, localBridgeKeyFile, localTime, LOG_FOLDER, notifierLayer, notify, openExportBrowserByHand, REPO, runArchiveFolder, runMain, BrowserTab,
+  archiveCommandsLayer, archiveFolder, exportBrowser, exportBrowserEndpoint, handedLogins, installLaunchAgent, jobNode, jobPath, launchdPlist, localBridgeKeyFile, localTime, LOG_FOLDER, MAIL_KEY, mailAxi, notifierLayer, notify, openExportBrowserByHand, pathSetting, REPO, runArchiveFolder, runMain, BrowserTab,
 } from "life-archive/sdk/server.ts";
 import { archivePath } from "../server/storage.ts";
 import { hosting } from "./cuaExports/hosting.ts";
+import { sendUnsent } from "./cuaExports/notes.ts";
 import { recordOutcome } from "./cuaExports/outage.ts";
 import { EXPORT_PLATFORMS, parseEvents, platform, VAULT_STOPS } from "./cuaExports/plan.ts";
 import { exportRound, type ExportSide, nudgeRound, readState, RoundHost, SHARED, writeState } from "./cuaExports/round.ts";
 import { HANDED, macBridge, serveStdio } from "./macExports/bridge.ts";
 import { downloadPlaces } from "./macExports/downloads.ts";
+import { fetchEmailedPackage } from "./macExports/emailedPackage.ts";
 import { MAC_LABEL, MAC_STATE, macLayer, pruneRuns, readRuns, roundFolder } from "./macExports/host.ts";
 import { runRound } from "./macExports/runner.ts";
 
@@ -68,6 +71,9 @@ function log(line: string): void {
 
 const plain = <A>(work: () => Promise<A>) => Effect.tryPromise({ try: work, catch: (error) => error as Error });
 
+/** Whether a key to the owner's mail is named here: without one, Discord's emailed link is his to open. */
+const readsMail = (): boolean => pathSetting(MAIL_KEY) !== undefined;
+
 /** The Mac's side: its own state file, the settings' hosting, no shadow, and how its notes name it. */
 const side = (): ExportSide => ({
   host: "mac",
@@ -79,6 +85,7 @@ const side = (): ExportSide => ({
     status: STATUS,
     nudge: NUDGE,
     silent: "Claude Code may be signed out on this Mac (`claude` in a terminal signs it in again), or the export browser could not start",
+    fetchesEmailed: readsMail(),
   },
   ownerEvents: Effect.succeed([]),
 });
@@ -127,6 +134,9 @@ const status = Effect.gen(function* () {
   console.log(`Rounds on this Mac, ${state.schedule.enabled ? `daily at ${state.schedule.at}` : "not daily (setup --enable)"}, Claude with ${state.schedule.model}; the export browser ${browser.app}, its profile ${browser.profile}.`);
   console.log(`Hosting: ${EXPORT_PLATFORMS.map((p) => `${p.id} ${h.hosts[p.id]}`).join(", ")}.`);
   if (state.outage) console.log(`DOWN since ${localTime(new Date(state.outage.since))} (${state.outage.count} failed runs): ${state.outage.message}`);
+  for (const { id, since } of state.unsent ?? []) console.log(`Not taken yet, sent again each run: the note ${id}, since ${localTime(new Date(since))}.`);
+  if (state.emailed?.gaveUp) console.log(`Discord's email gave no package: ${state.emailed.gaveUp}.`);
+  if (state.emailed?.failingSince) console.log(`Discord's package could not be looked for in the mail, or downloaded, since ${localTime(new Date(state.emailed.failingSince))}.`);
   const records = yield* plain(() => readRuns(roundFolder(dataDir)));
   yield* Effect.gen(function* () {
     const shared = yield* RoundHost;
@@ -153,9 +163,14 @@ const status = Effect.gen(function* () {
 const runOnce = (dataDir: string) =>
   Effect.gen(function* () {
     const { schedule } = yield* theSetup;
-    const layer = Layer.mergeAll(macLayer(dataDir, yield* theBrowser(dataDir)), archiveCommandsLayer(dataDir), notifierLayer(log, NOTES_TITLE));
+    const browser = yield* theBrowser(dataDir);
+    const layer = Layer.mergeAll(macLayer(dataDir, browser), archiveCommandsLayer(dataDir), notifierLayer(log, NOTES_TITLE));
     if (!schedule.enabled) log("the daily round is off (setup --enable): only a nudge starts one");
-    const result = yield* exportRound({ dataDir, now: Date.now(), dryRun, log, side: side() }).pipe(Effect.provide(layer));
+    const mac = side();
+    if (readsMail() && mac.hosting.hosts.discord === "mac") {
+      yield* fetchEmailedPackage({ dataDir, now: Date.now(), dryRun, log, mail: mailAxi(), downloads: browser.downloads, place: mac.place }).pipe(Effect.provide(layer));
+    }
+    const result = yield* exportRound({ dataDir, now: Date.now(), dryRun, log, side: mac }).pipe(Effect.provide(layer));
     if (!dryRun) yield* plain(() => pruneRuns(roundFolder(dataDir), Date.now()));
     // A stop at a box the vault answers is firstmate's to mend (its note says so), never a notification for the captain.
     for (const e of result.handled.filter((e) => e.kind === "needs-user" && !VAULT_STOPS.includes(e.stop!) && !dryRun)) {
@@ -216,6 +231,7 @@ async function bridge(folder: string): Promise<void> {
 const program = Effect.gen(function* () {
   if (command === "run") {
     const dataDir = dryRun ? archiveFolder() : runArchiveFolder({ job: "mac-exports", title: NOTES_TITLE, log });
+    yield* sendUnsent({ dataDir, stateFile: MAC_STATE, now: Date.now(), dryRun, log }).pipe(Effect.provide(notifierLayer(log, NOTES_TITLE)));
     const ran = yield* Effect.result(runOnce(dataDir));
     const failure = ran._tag === "Success" ? null : { message: ran.failure.message };
     if (failure) log(`ERROR ${failure.message}`);

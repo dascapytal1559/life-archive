@@ -79,12 +79,6 @@ export interface DownloadOrigins {
   readonly phone: string | null;
 }
 
-/** The phone's way to the archive: https at its Tailscale name, the first admitted host that is one (`<machine>.<tailnet>.ts.net`); null when none is. */
-export function phoneOrigin(hosts: readonly string[]): string | null {
-  const host = hosts.find((name) => /^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/i.test(name));
-  return host ? `https://${host.toLowerCase()}` : null;
-}
-
 /** A file's address under the module's route, from `origin`. */
 export const downloadLink = (origin: string, id: string, name: string): string => `${origin.replace(/\/+$/, "")}${moduleApi("inspirations")}/${DOWNLOADS}/${id}/${encodeURIComponent(name)}`;
 

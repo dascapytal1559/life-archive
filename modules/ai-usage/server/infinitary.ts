@@ -8,7 +8,7 @@
 //     sides' words of each call with the first mate, its table call_words), and knowledge/knowledge.db; the
 //     record of every model session, in the Pi session dialect, the first mate's in firstmate/sessions/
 //     and each crewmate's in crewmates/<task>/sessions/ (a Claude-served one's record there, and the first mate's in firstmate/claude/, is instead the app's copy of the Claude client's transcript, <id>.jsonl beside
-//     its <id>.served.jsonl), the retired supervisor's in supervision/sessions/; the Antigravity program's own
+//     its <id>.served.jsonl; a closed task's compressed, compressedConversations.ts), the retired supervisor's in supervision/sessions/; the Antigravity program's own
 //     conversations (its antigravity-cli/conversations/ and brain/, in firstmate/antigravity/ and each crewmate's
 //     crewmates/<task>/antigravity/, never the sign-in token beside them); the pictures the captain attached to his
 //     messages (attachments/); the whole text of a message cut short (overflow/); and the sound of each call, both voices
@@ -57,6 +57,13 @@ export const INFINITARY_TAKE = [
   "calls",
 ];
 export const INFINITARY_DATABASES = ["firstmate.db", "knowledge/knowledge.db"];
+
+/**
+ * What is taken of the data folder on another of the owner's computers (otherComputers.ts): the records of its
+ * sessions and the sound of its calls. Its databases are not among them, as they lie changing on that computer; the
+ * words of its calls are asked of it instead (words/calls.ts).
+ */
+export const INFINITARY_ELSEWHERE_TAKE = ["firstmate/sessions", "firstmate/claude", "crewmates/*/sessions", "calls"];
 
 /** How each Claude account's own folder is named, in the home folder (Infinitary's OWN_FOLDER_PREFIX). */
 export const INFINITARY_CLAUDE_PREFIX = ".claude-infinitary-";

@@ -9,7 +9,7 @@
  * was written for (`>=5.7.0`); one this version is outside, or written for another major, is refused with a plain
  * message (server/modules/judged.ts, which the loader asks before it imports the module).
  */
-export const SDK_VERSION = "5.54.0";
+export const SDK_VERSION = "5.56.0";
 
 /**
  * The name a module imports the SDK by (`life-archive/sdk/server.ts`), from 1.20.0: the root package's own name, whose

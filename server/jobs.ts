@@ -17,18 +17,25 @@ import { isAlive } from "./alive.ts";
 import { logFolder } from "./machine.ts";
 import { run, type RunFailed } from "./childProcess.ts";
 import { ARCHIVE_COMMAND, CHECK_DATA_COMMAND } from "./commandFiles.ts";
-import { archiveFolder, ArchiveNameRetired, ArchiveNotNamed } from "./dataHome.ts";
+import { archiveFolder, ArchiveNameRetired, ArchiveNotNamed, archiveVolume, jobNode, onVolume, REPO } from "./dataHome.ts";
 import { SettingsProblem } from "./settings.ts";
 import { notify } from "./notifier/notifier.ts";
 
 /**
  * The launchd agents that are the life archive's own: its server's (SETUP.md's "Keep it running"), the NAS backup's
  * (archive/nasBackup.ts's LAUNCHD_LABEL), the iPhone's cable trigger's (iphone/onCable.ts), the one that starts it
- * when the phone is plugged in (iphone/plugged.ts) and the night's publish (tools/night/night.ts). No module may declare
+ * when the phone is plugged in (iphone/plugged.ts), the night's publish (tools/night/night.ts) and the one that keeps a
+ * serving checkout on main (tools/followMain/cli.ts). No module may declare
  * one as a thing it installed (sdk/server.ts's `outside`), since removing that module would then unload and remove it
  * (server/modules/loader.ts refuses it).
  */
-export const CORE_LAUNCHD_LABELS: readonly string[] = ["local.life-archive", "local.life-archive-nas-backup", "local.life-archive-iphone", "local.life-archive-iphone-plugged", "local.life-archive-night"];
+export const CORE_LAUNCHD_LABELS: readonly string[] = ["local.life-archive", "local.life-archive-nas-backup", "local.life-archive-iphone", "local.life-archive-iphone-plugged", "local.life-archive-night", "local.life-archive-follow-main"];
+
+/** The agent that keeps a serving checkout on main while its changes merge on another computer (tools/followMain/cli.ts). */
+export const FOLLOW_MAIN_LAUNCHD_LABEL = CORE_LAUNCHD_LABELS[5]!;
+
+/** The nightly NAS backup's agent (archive/nasBackup.ts). */
+export const NAS_BACKUP_LAUNCHD_LABEL = CORE_LAUNCHD_LABELS[1]!;
 
 /** The server's own launchd agent (`npm run keep-running -- install`, server/keep-running.ts; SETUP.md's "Keep it running"). */
 export const SERVER_LAUNCHD_LABEL = CORE_LAUNCHD_LABELS[0]!;
@@ -79,8 +86,11 @@ export function localTime(at: Date): string {
   return `${wall}${offset >= 0 ? "+" : "-"}${pad(offset / 60)}:${pad(offset % 60)}`;
 }
 
-/** Where the jobs log, each to a file of its own: ~/Library/Logs/LifeArchive on macOS, the XDG state folder's elsewhere (machine.ts). */
-export const LOG_FOLDER = logFolder();
+/**
+ * Where the jobs log, each to a file of its own: ~/Library/Logs/LifeArchive on macOS, the XDG state folder's elsewhere
+ * (machine.ts); with the archive on a locked volume, that volume's logs folder, as a log can quote what a job read.
+ */
+export const LOG_FOLDER = onVolume()?.logs ?? logFolder();
 
 /** What runArchiveFolder needs of its job, and what a test stands in for. */
 export interface ScheduledRun {
@@ -201,11 +211,13 @@ export interface LaunchAgent {
   watchPaths?: string[];
   /**
    * How macOS treats it: `Background` (the default), held back to spare the Mac's work; `Standard`, launchd's own
-   * default (priority 20), for a job that must finish in its time (the NAS backup's); or `Interactive`, never throttled,
+   * default (priority 20), for a job that must finish in its time (the NAS backup's, the voice journals'); or `Interactive`, never throttled,
    * as apps are (priority 31), for one a person waits on (the server's, so builds and agents at 20 do not outrank it
    * when the processors run short).
    */
   processType?: "Background" | "Standard" | "Interactive";
+  /** Set on the server's alone: on a locked volume it serves the page that unlocks it, as every other agent waits. */
+  whileLocked?: "serve the page";
 }
 
 /** The variable a job's launcher (launcher.c) sets to its own path: the program a grant the job needs is given to. */
@@ -237,8 +249,25 @@ function scheduleKeys(schedule: JobSchedule): string {
   return `${times.length === 0 ? "" : `<key>StartCalendarInterval</key>${times.length === 1 ? when : `<array>${when}</array>`}\n`}<key>RunAtLoad</key><false/>`;
 }
 
+/** The program that waits for the archive's volume and then becomes the job (volume/when-open.ts). */
+const WHEN_OPEN = join(REPO, "server", "volume", "when-open.ts");
+
+/** The file launchd itself writes the output of an agent logging to `logFile` to: it opens it before it starts the agent, so for an archive on a locked volume it is off the volume, in the machine's log folder. */
+const launchdLog = (logFile: string): string => (archiveVolume() === null ? logFile : join(logFolder(), basename(logFile)));
+
+/**
+ * The agent as an installation on a locked volume runs it: its command started by when-open.ts, which waits for the
+ * volume and sends the job's log to its file there; launchd's own file of it then has the waiting's lines alone.
+ */
+function onLockedVolume(agent: LaunchAgent): LaunchAgent {
+  if (archiveVolume() === null) return agent;
+  const page = agent.whileLocked === "serve the page" ? ["--page", "--backup", NAS_BACKUP_LAUNCHD_LABEL] : [];
+  return { ...agent, program: [jobNode(), "--no-warnings", WHEN_OPEN, "--log", agent.logFile, ...page, "--", ...agent.program] };
+}
+
 /** A launchd agent's plist: its program is its launcher (launcherPath), which runs the agent's command. */
-export function launchdPlist(agent: LaunchAgent): string {
+export function launchdPlist(asked: LaunchAgent): string {
+  const agent = onLockedVolume(asked);
   const watched = agent.watchPaths?.length ? `\n<key>WatchPaths</key><array>${strings(agent.watchPaths)}</array><key>ThrottleInterval</key><integer>60</integer>` : "";
   return agentPlist(agent, `${scheduleKeys(agent.schedule)}${watched}`);
 }
@@ -276,7 +305,7 @@ const agentPlist = (agent: Omit<LaunchAgent, "schedule" | "watchPaths">, when: s
 ${when}
 <key>ProcessType</key><string>${agent.processType ?? "Background"}</string>
 <key>Umask</key><integer>63</integer>
-<key>StandardOutPath</key><string>${escape(agent.logFile)}</string><key>StandardErrorPath</key><string>${escape(agent.logFile)}</string>
+<key>StandardOutPath</key><string>${escape(launchdLog(agent.logFile))}</string><key>StandardErrorPath</key><string>${escape(launchdLog(agent.logFile))}</string>
 </dict></plist>
 `;
 
@@ -310,7 +339,11 @@ async function installAgent(label: string, text: string, source: string): Promis
   requireLaunchd(label);
   const file = join(homedir(), "Library", "LaunchAgents", `${label}.plist`);
   await compile(source, launcherPath(label), label);
-  await mkdir(LOG_FOLDER, { recursive: true });
+  // A new account has none until something puts an agent there.
+  await mkdir(dirname(file), { recursive: true });
+  // launchd opens its own log there before the job starts, and starts nothing when it cannot. A locked volume's log
+  // folder is not made here: it is not there to make, or, before its first passphrase, would be on an open disk.
+  await mkdir(logFolder(), { recursive: true });
   await writeFile(file, text);
   const domain = `gui/${process.getuid?.()}`;
   // Unloaded first, so a second install takes the new plist; not loaded is fine.

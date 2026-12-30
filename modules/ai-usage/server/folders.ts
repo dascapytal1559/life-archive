@@ -6,7 +6,8 @@
 //                   path reads
 //   transcripts/    every LLM transcript on this Mac, kept as its tool wrote it (transcripts.ts)
 //   staging/        what the passes hold while they run and the NAS backup leaves out (module.ts's `backup`): the
-//                   warehouse's lock (llm-warehouse/), and the transcripts' lock and database copies (transcripts/)
+//                   warehouse's lock (llm-warehouse/), the transcripts' lock and database copies (transcripts/), and what is
+//                   being brought from another computer (computers/)
 //
 // A session's file is named in the index (llm_session.file) by its copies folder's name, as it always was:
 // llm/claude-code/<project folder>/<session>.jsonl, transcripts/<source>/<path>.zst. The name says which copy, not where
@@ -27,6 +28,9 @@ export const TRANSCRIPTS_FOLDER = "transcripts";
 
 /** The module's two folders a session's file may be in, by their names. */
 const SESSION_FOLDERS: readonly string[] = [TRANSCRIPTS_FOLDER, LLM_FOLDER];
+
+/** Another computer's name as it can be a folder's on any system (transcripts/<tool>@<computer>/): no path, and no @, which ends the tool's. */
+export const COMPUTER_NAME = /^[A-Za-z0-9][A-Za-z0-9._ -]*$/;
 
 /** What the passes hold while they run, in the module's folder, which the NAS backup leaves out. */
 export const STAGING = "staging";

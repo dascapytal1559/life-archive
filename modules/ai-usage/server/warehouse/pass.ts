@@ -5,7 +5,8 @@
 // (../db.ts's openForPass; or a trial's own: `coreFile`, which holds none of the connectors' sessions, so the trial
 // reads them too). Run by
 // `npm run module -- ai-usage import` and by the nightly job (npm run nas-backup, after it takes the transcripts and before its
-// snapshot, so the snapshot holds the night's index).
+// snapshot, so the snapshot holds the night's index). A session it must read whose copy has left for the NAS is brought
+// back through `nas` and removed again (../awayFiles.ts); a normal night has none.
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -13,6 +14,7 @@ import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import { pathSetting } from "life-archive/sdk/server.ts";
 import { claudeRoots, configuredReading, projectsOf } from "../../connectors/llm-sessions/read.ts";
+import type { FromNas } from "../awayFiles.ts";
 import { openForPass, passLock } from "../db.ts";
 import { type CauseResult, importCauses } from "./causes.ts";
 import { readContext } from "./context.ts";
@@ -22,7 +24,7 @@ import { everySource } from "./sources.ts";
 import { retag, type RetagResult } from "./tags.ts";
 import { type ImportResult, importWarehouse, WarehouseError } from "./warehouse.ts";
 import { openWords, WORDS_DB } from "../words/db.ts";
-import { syncWords, type WordsCounts } from "../words/sync.ts";
+import { syncAllWords, type WordsCounts } from "../words/sync.ts";
 
 /** The llm-sessions connector's settings, as it keeps them in the archive's folder (none when it keeps none). */
 function connectorConfig(dataDir: string): Record<string, unknown> {
@@ -49,11 +51,13 @@ export interface PassOptions {
   /** A trial's own database of the module's, instead of the archive's (`npm run module -- ai-usage --core <file>`). */
   coreFile?: string;
   again?: boolean;
+  /** How the session files on the NAS alone are brought back to be read. */
+  nas: FromNas;
   log?: (line: string) => void;
 }
 
 /** The import and the retag, on the module's database, opened for the pass and closed after it. */
-export const warehousePass = ({ dataDir, coreFile, again = false, log = () => {} }: PassOptions): Effect.Effect<{ imported: ImportResult; causes: CauseResult; retagged: RetagResult & { ms: number }; words: WordsCounts | null }, WarehouseError> =>
+export const warehousePass = ({ dataDir, coreFile, again = false, nas, log = () => {} }: PassOptions): Effect.Effect<{ imported: ImportResult; causes: CauseResult; retagged: RetagResult & { ms: number }; words: WordsCounts | null }, WarehouseError> =>
   Effect.acquireUseRelease(
     Effect.try({
       try: () => openForPass(dataDir, coreFile),
@@ -63,7 +67,7 @@ export const warehousePass = ({ dataDir, coreFile, again = false, log = () => {}
       Effect.gen(function* () {
         const provenance = configuredProvenance();
         const imported = yield* importWarehouse({
-          db, dataDir, sources: everySource(dataDir), again, log, lockDir: passLock(file, "llm-warehouse"),
+          db, dataDir, sources: everySource(dataDir), again, nas, log, lockDir: passLock(file, "llm-warehouse"),
           connector: {
             roots: claudeRoots(join(homedir(), ".claude", "projects"), connectorConfig(dataDir)).map((home) => home.root),
             projects: coreFile ? [] : connectorProjects(dataDir),
@@ -83,17 +87,11 @@ export const warehousePass = ({ dataDir, coreFile, again = false, log = () => {}
         if (context.t3.problem) log(`the rules run without T3's records: ${context.t3.problem}`);
         const retagged = yield* Effect.try({ try: () => retag(db, context), catch: (error) => new WarehouseError({ message: `retagging: ${(error as Error).message}` }) });
         // What was said, after the sessions it is read by; one that fails is said, and the pass is still done.
-        const words = yield* Effect.try({
-          try: () => {
-            const index = openWords(join(dirname(file), WORDS_DB));
-            try {
-              return syncWords(db, index, dataDir, { log: (line) => log(`the word index: ${line}`), classify: classifierOf(provenance) });
-            } finally {
-              index.close();
-            }
-          },
-          catch: (error) => error as Error,
-        }).pipe(Effect.catch((error) => Effect.sync(() => (log(`the word index could not be brought up to date: ${error.message}`), null))));
+        const words = yield* Effect.acquireUseRelease(
+          Effect.try({ try: () => openWords(join(dirname(file), WORDS_DB)), catch: (error) => error as Error }),
+          (index) => syncAllWords(db, index, dataDir, { nas, log: (line) => log(`the word index: ${line}`), classify: classifierOf(provenance) }),
+          (index) => Effect.sync(() => index.close()),
+        ).pipe(Effect.catch((error) => Effect.sync(() => (log(`the word index could not be brought up to date: ${error.message}`), null))));
         return { imported, causes, retagged: { ...retagged, ms: Date.now() - started }, words };
       }),
     ({ db }) => Effect.sync(() => db.close()),

@@ -2,11 +2,17 @@
 // session its tool has since deleted (Claude Code deletes a session 30 days after it last changed), the copy the
 // archive keeps of every transcript (../transcripts.ts: transcripts/<source>/<its path>.zst, its index
 // saying when the tool's file went). A session is found once: a tool's file when it is there, else the archive's copy.
-// The sessions taken by hand from another computer (../otherComputers.ts) are the archive's copies alone. A session this
+// The index still names a copy that has left for the NAS (../transcriptVersions.ts), so its session is still found, at
+// the same size and time: what reads the copy asks for it back first (../awayFiles.ts).
+// The sessions taken from another computer (../otherComputers.ts) are the archive's copies alone. A session this
 // computer keeps a copy of too (the Claude desktop app copies those it runs over SSH) is marked as the other's, where it
 // ran: wholeSession.ts prefers the other computer's copy regardless of which file changed.
+// The archive can move to another computer. A file's place (WarehouseSource.place) is its path without the part that
+// changes with the computer, by which the import knows it again under the new home (movedBookmarks.ts); and the
+// accounts whose folders are not there are the archive's copies alone (absentAccountsSources).
 // Codex's rollout rewritten as .jsonl.zst is the same session as the .jsonl it was: the .jsonl's copy is passed over
-// while the .zst is there.
+// while the .zst is there. A conversation of a closed task that Infinitary compressed (../compressedConversations.ts) goes
+// by its plain path, size and date, so it is the session already read from the plain file.
 //
 // Infinitary's sessions (../infinitary.ts) are read where their client wrote them: a Claude-served one in the Claude
 // account's own folder, as a Claude Code profile's are, and every other (Pi's, and the Antigravity program's, which the
@@ -19,6 +25,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
 import { pathSetting } from "life-archive/sdk/server.ts";
+import { conversationName, plainSizeOf, sameDate } from "../compressedConversations.ts";
 import { transcriptsFolder } from "../folders.ts";
 import { holdsInfinitaryRecords, INFINITARY_CLAUDE_PREFIX, infinitaryData, isInfinitaryRecord, sidecarOf } from "../infinitary.ts";
 import { otherComputers } from "../otherComputers.ts";
@@ -27,6 +34,12 @@ import { GROK_FILES } from "./grok.ts";
 
 /** The transcripts source that keeps Infinitary's Claude accounts' folders (../transcripts.ts). */
 const INFINITARY_CLAUDE_SOURCE = "claude-infinitary";
+
+/** The one that keeps Claude Code's profiles. */
+const CLAUDE_PROFILES_SOURCE = "claude-profiles";
+
+/** What a session's facts call an Infinitary Claude account's folder: infinitary-<account>. */
+const infinitaryAccount = (folder: string): string => folder.slice(".claude-".length);
 
 /** How a source's sessions are laid out, and so read. */
 export type SourceKind = "claude" | "codex" | "grok" | "pi";
@@ -37,6 +50,11 @@ export interface WarehouseSource {
   /** The home it is in, as a session's facts say it: claude, a Claude profile's name, infinitary-<account> (an Infinitary Claude account's), codex, grok, pi, infinitary. */
   account: string;
   root: string;
+  /**
+   * `root` below the folder that is another on another computer (the home, the profiles' folder; Infinitary's data
+   * folder itself, so ""). None for another computer's sessions, which are named by where they were taken from.
+   */
+  place?: string;
   /** The transcripts source its files are kept in, and their folder there (the source's root when ""). */
   copies?: { source: string; prefix: string };
   /** Laid out as Infinitary's data folder: its sessions are its records (../infinitary.ts's isInfinitaryRecord), not where the kind's tool keeps them. */
@@ -45,47 +63,65 @@ export interface WarehouseSource {
   computer?: string;
 }
 
+/** The origin the index keeps a source's sessions under. */
+export const originOf = ({ kind }: WarehouseSource): string => ({ claude: "claude-code", codex: "codex", grok: "grok-cli", pi: "pi" })[kind];
+
 /**
  * Every tool folder on this machine: each tool's own, each Claude
  * Code profile found in `profiles` (CLAUDE_PROFILES_DIR, .env.example: a folder of profiles, each <name>/projects; none
  * unless named), and Infinitary's: each of its Claude accounts' folders in `home`, and its data folder `infinitary`.
  */
 export function warehouseSources(home = homedir(), profiles: string | null = pathSetting("CLAUDE_PROFILES_DIR") ?? null, infinitary = infinitaryData(home)): WarehouseSource[] {
-  const folder = profiles;
-  const named = claudeProfiles(folder);
+  const under = (base: string, place: string) => ({ root: join(base, place), place });
   return [
-    { kind: "claude", account: "claude", root: join(home, ".claude", "projects"), copies: { source: "claude-code", prefix: "projects" } },
-    ...named.map((name): WarehouseSource => ({ kind: "claude", account: name, root: join(folder!, name, "projects"), copies: { source: "claude-profiles", prefix: `${name}/projects` } })),
-    ...infinitaryClaudeFolders(home).map((name): WarehouseSource => ({
-      kind: "claude", account: name.slice(".claude-".length), root: join(home, name, "projects"), copies: { source: INFINITARY_CLAUDE_SOURCE, prefix: `${name}/projects` },
-    })),
-    { kind: "pi", account: "infinitary", root: infinitary, copies: { source: "infinitary", prefix: "" }, layout: "infinitary" },
-    { kind: "codex", account: "codex", root: join(home, ".codex", "sessions"), copies: { source: "codex", prefix: "sessions" } },
-    { kind: "codex", account: "codex", root: join(home, ".codex", "archived_sessions"), copies: { source: "codex", prefix: "archived_sessions" } },
-    { kind: "grok", account: "grok", root: join(home, ".grok", "sessions"), copies: { source: "grok", prefix: "sessions" } },
-    { kind: "pi", account: "pi", root: join(home, ".pi", "agent", "sessions"), copies: { source: "pi", prefix: "sessions" } },
+    { kind: "claude", account: "claude", ...under(home, ".claude/projects"), copies: { source: "claude-code", prefix: "projects" } },
+    ...claudeProfiles(profiles).map((name) => accountSource(CLAUDE_PROFILES_SOURCE, profiles!, name)),
+    ...infinitaryClaudeFolders(home).map((name) => accountSource(INFINITARY_CLAUDE_SOURCE, home, name)),
+    { kind: "pi", account: "infinitary", ...under(infinitary, ""), copies: { source: "infinitary", prefix: "" }, layout: "infinitary" },
+    { kind: "codex", account: "codex", ...under(home, ".codex/sessions"), copies: { source: "codex", prefix: "sessions" } },
+    { kind: "codex", account: "codex", ...under(home, ".codex/archived_sessions"), copies: { source: "codex", prefix: "archived_sessions" } },
+    { kind: "grok", account: "grok", ...under(home, ".grok/sessions"), copies: { source: "grok", prefix: "sessions" } },
+    { kind: "pi", account: "pi", ...under(home, ".pi/agent/sessions"), copies: { source: "pi", prefix: "sessions" } },
   ];
+}
+
+/** One Claude account's sessions: a profile's or an Infinitary account's folder `name` in `base`, kept in the transcripts source `source`. */
+const accountSource = (source: string, base: string, name: string): WarehouseSource => ({
+  kind: "claude", account: source === INFINITARY_CLAUDE_SOURCE ? infinitaryAccount(name) : name, root: join(base, name, "projects"), place: `${name}/projects`, copies: { source, prefix: `${name}/projects` },
+});
+
+/**
+ * The Claude accounts whose sessions the archive in `dataDir` keeps and whose folders `here` (this computer's sources)
+ * does not have, as after a move of the archive: read from the archive's copies, each named where it was taken. Without
+ * them a session such an account shares with one that is here would have a file the import cannot find.
+ */
+export function absentAccountsSources(dataDir: string, here: readonly WarehouseSource[] = warehouseSources()): WarehouseSource[] {
+  return [CLAUDE_PROFILES_SOURCE, INFINITARY_CLAUDE_SOURCE].flatMap((source) => {
+    const present = new Set(here.flatMap(({ copies }) => (copies?.source === source ? [copies.prefix] : [])));
+    return keptHomes(dataDir, source).map((name) => accountSource(source, sourceIndex(dataDir, source)!.root, name)).filter(({ copies }) => !present.has(copies!.prefix));
+  });
 }
 
 /** The other computers' folders of sessions the archive in `dataDir` keeps, each laid out as the same tool's here. */
 export function otherComputersSources(dataDir: string): WarehouseSource[] {
   const here = warehouseSources();
   return otherComputers(dataDir).flatMap(({ tool, computer, source }) => {
-    const homes = tool === "claude-profiles"
-      ? keptProfiles(dataDir, source.name).map((name) => ({ kind: "claude" as const, account: name, prefix: `${name}/projects` }))
-      : here.flatMap(({ kind, account, copies }) => (copies?.source === tool ? [{ kind, account, prefix: copies.prefix }] : []));
-    return homes.map(({ kind, account, prefix }) => ({ kind, account, root: join(source.root, prefix), copies: { source: source.name, prefix }, computer }));
+    // Its accounts are not this computer's, so they are read off what is kept.
+    const homes: Array<Pick<WarehouseSource, "kind" | "account" | "layout"> & { prefix: string }> = tool === CLAUDE_PROFILES_SOURCE || tool === INFINITARY_CLAUDE_SOURCE
+      ? keptHomes(dataDir, source.name).map((name) => ({ kind: "claude", account: tool === INFINITARY_CLAUDE_SOURCE ? infinitaryAccount(name) : name, prefix: `${name}/projects` }))
+      : here.flatMap(({ kind, account, copies, layout }) => (copies?.source === tool ? [{ kind, account, prefix: copies.prefix, layout }] : []));
+    return homes.map(({ kind, account, prefix, layout }) => ({ kind, account, root: join(source.root, prefix), copies: { source: source.name, prefix }, computer, ...(layout ? { layout } : {}) }));
   });
 }
 
-/** The Claude Code profiles with sessions that the transcripts source `name` keeps, by name. */
-function keptProfiles(dataDir: string, name: string): string[] {
+/** The Claude Code homes (profiles, or Infinitary's accounts' folders) with sessions that the transcripts source `name` keeps, by name. */
+function keptHomes(dataDir: string, name: string): string[] {
   const names = Object.keys(sourceIndex(dataDir, name)?.files ?? {}).flatMap((rel) => (rel.split("/")[1] === "projects" ? [rel.split("/")[0]] : []));
   return [...new Set(names)].sort();
 }
 
-/** Every folder of sessions the warehouse reads: this machine's tools', then the other computers' the archive in `dataDir` keeps. */
-export const everySource = (dataDir: string): WarehouseSource[] => [...warehouseSources(), ...otherComputersSources(dataDir)];
+/** Every folder of sessions the warehouse reads: this machine's tools', then, from what the archive in `dataDir` keeps, the accounts' not on it and the other computers'. */
+export const everySource = (dataDir: string): WarehouseSource[] => [...warehouseSources(), ...absentAccountsSources(dataDir), ...otherComputersSources(dataDir)];
 
 /** The Claude Code profiles in `folder` (CLAUDE_PROFILES_DIR): each folder in it with a projects folder, by name; none when there is no folder. */
 export function claudeProfiles(folder: string | null): string[] {
@@ -99,12 +135,18 @@ export interface SessionFile {
   path: string;
   /** Its path below the source's root. */
   rel: string;
-  /** The archive's copy (a .zst; of a Grok session's folder, its chat_history.jsonl's, the others beside it), when the tool no longer has it. */
+  /** The archive's copy (a .zst; of a Grok session's folder, its chat_history.jsonl's, the others beside it), when the tool no longer has it; it may be on the NAS alone. */
   stored?: string;
+  /** Infinitary has compressed it: another file stands in the place of `path` (../compressedConversations.ts), and `size` is the plain one's. */
+  compressed?: boolean;
   size: number;
   mtimeMs: number;
   subagent: boolean;
 }
+
+/** Whether a session file is as `mark` recorded it, by its size and date. */
+export const asBookmarked = (file: SessionFile, mark: { size: number; mtimeMs: number }): boolean =>
+  mark.size === file.size && (file.compressed ? sameDate(mark.mtimeMs, file.mtimeMs) : mark.mtimeMs === file.mtimeMs);
 
 /** Infinitary's Claude accounts' folders in `home` (../infinitary.ts), each with a projects folder, by name. */
 export function infinitaryClaudeFolders(home: string): string[] {
@@ -164,11 +206,14 @@ export function sessionFiles(source: WarehouseSource, dataDir: string | null, on
       return;
     }
     for (const name of names.sort()) {
-      const childRel = rel ? `${rel}/${name}` : name;
-      if (!only(childRel)) continue;
+      const standing = rel ? `${rel}/${name}` : name;
+      const childRel = source.layout === "infinitary" ? conversationName(standing) : standing;
+      if (childRel === null || !only(childRel)) continue;
+      const compressed = childRel === standing ? undefined : join(source.root, standing);
+      if (compressed && existsSync(join(source.root, childRel))) continue;
       let info;
       try {
-        info = statSync(join(source.root, childRel));
+        info = statSync(compressed ?? join(source.root, childRel));
       } catch {
         continue;
       }
@@ -191,7 +236,16 @@ export function sessionFiles(source: WarehouseSource, dataDir: string | null, on
       }
       if (source.layout === "infinitary" && childRel.endsWith(".served.jsonl")) sidecars.add(childRel);
       const session = sessionOf(source, childRel);
-      if (session) found.set(childRel, { source, path: join(source.root, childRel), rel: childRel, size: info.size, mtimeMs: info.mtimeMs, subagent: session.subagent });
+      if (!session) continue;
+      const file = { source, path: join(source.root, childRel), rel: childRel, mtimeMs: info.mtimeMs, subagent: session.subagent };
+      if (compressed === undefined) found.set(childRel, { ...file, size: info.size });
+      else {
+        try {
+          found.set(childRel, { ...file, size: plainSizeOf(compressed), compressed: true });
+        } catch {
+          // Not what the app writes, which the transcripts' pass says; the archive's copy is read, if it has one.
+        }
+      }
     }
   };
   if (source.computer === undefined) walk("", 0);

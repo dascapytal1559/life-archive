@@ -77,6 +77,11 @@ export const SECOND_INSTRUCTION = "Transcribe this audio as sentences: end every
 /** How many times a recording is tried before firstmate is told it failed, and how long between tries. */
 export const ATTEMPTS = 3;
 export const RETRY_AFTER_MS = 15 * 60_000;
+/**
+ * How many times one pass asks Nemotron for a transcript while it only runs out of time (a busy Mac), before
+ * OpenSuperWhisper's stands alone. Its turn on the heavy-run lock is let go between them, so a run waiting for it goes first.
+ */
+export const NEMOTRON_ASKS = 3;
 /** How long one run waits on a recording still arriving, looking again every half minute; the next pass looks after. */
 export const ARRIVING_WAIT_MS = 10 * 60_000;
 const LOOK_AGAIN_MS = 30_000;
@@ -615,7 +620,13 @@ const transcribeOne = Effect.fn("transcribeOne")(function* (input: {
     nemotronSaid = `Nemotron was skipped: ${tools.nemotronMissing}${asked.labelled ? ", so the conversation has no speakers" : ""}.`;
     log(`${recording.name}: ${nemotronSaid}`);
   } else {
-    const first = yield* tools.nemotron(assetPath, INSTRUCTION, asked).pipe(Effect.catch((error) => Effect.succeed(error)));
+    const ask = (instruction: string) =>
+      tools.nemotron(assetPath, instruction, asked).pipe(
+        Effect.tapError((error) => Effect.sync(() => error.timedOut && log(`${recording.name}: ${error.message}; it is asked at most ${NEMOTRON_ASKS} times`))),
+        Effect.retry({ times: NEMOTRON_ASKS - 1, while: (error) => error.timedOut === true }),
+        Effect.catch((error) => Effect.succeed(error)),
+      );
+    const first = yield* ask(INSTRUCTION);
     // Never ran, as it did not get its turn among the big local models (nor the second ask, below): the recording is tried again at a
     // later pass, rather than kept with OpenSuperWhisper's transcript alone.
     if (first instanceof TranscribeFailed && first.turn) return yield* first;
@@ -623,12 +634,12 @@ const transcribeOne = Effect.fn("transcribeOne")(function* (input: {
     if (!(got instanceof TranscribeFailed) && !punctuated(got.text)) {
       log(`${recording.name}: Nemotron came back without punctuation; asking again, in other words`);
       // The same stretches: the diarizer is not run again.
-      const second = yield* tools.nemotron(assetPath, SECOND_INSTRUCTION, asked).pipe(Effect.catch((error) => Effect.succeed(error)));
+      const second = yield* ask(SECOND_INSTRUCTION);
       if (second instanceof TranscribeFailed && second.turn) return yield* second;
       if (!(second instanceof TranscribeFailed) && punctuated(second.text)) got = second;
     }
     if (got instanceof TranscribeFailed) {
-      nemotronSaid = `Nemotron failed (${got.message}); OpenSuperWhisper's transcript stands alone.`;
+      nemotronSaid = `Nemotron failed (${got.message}${got.timedOut ? `, each of the ${NEMOTRON_ASKS} times it was asked` : ""}); OpenSuperWhisper's transcript stands alone.`;
       log(`${recording.name}: ${nemotronSaid}`);
     } else {
       nemotron = got;

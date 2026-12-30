@@ -9,6 +9,7 @@ import { BASE_ALONE_KEY, CORE_FILE, MARKED_DOWN_KEY, openCore, READY_MARKS_KEY }
 import { NO_ENV_FILE, REPO } from "./dataHome.ts";
 import { upgradePages } from "./pagesUpgrade.ts";
 import { loadSettings, SETTINGS_FILE } from "./settings.ts";
+import { TIME_ZONE } from "../src/time.ts";
 
 /** Made-up modules whose marks went down, standing in for MARKED_DOWN's. */
 const MARKED_DOWN_HERE = ["garden", "orchard"];
@@ -119,7 +120,8 @@ describe("the upgrades of what is on by default", () => {
       ].join("\n");
       const ran = spawnSync(process.execPath, ["--no-warnings", "--input-type=module", "-e", script], {
         encoding: "utf8",
-        env: { LIFE_ARCHIVE_DATA: folder, [NO_ENV_FILE]: "1", HOME: folder, PATH: "", ...env },
+        // The settings here name no zone, so the process takes the machine's: it is told the one the core was made in, or it refuses the core.
+        env: { LIFE_ARCHIVE_DATA: folder, [NO_ENV_FILE]: "1", HOME: folder, PATH: "", TZ: TIME_ZONE, ...env },
       });
       expect(ran.status, ran.stderr).toBe(0);
       return ran.stdout.trim();

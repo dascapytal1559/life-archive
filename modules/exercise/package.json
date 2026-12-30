@@ -10,7 +10,7 @@
     "pmtiles": "^4.5.0"
   },
   "lifeArchive": {
-    "sdk": ">=5.42.0",
+    "sdk": ">=5.56.0",
     "mark": "unfinished",
     "name": "Fitness",
     "tracks": "Every workout from Polar and Garmin, one activity each, as a training log with heart-rate zones, splits and routes on a map.",

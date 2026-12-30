@@ -17,6 +17,8 @@ import { isPlaceholderName as pageIsPlaceholderName } from "../page/src/names.ts
 import { HIDDEN_BY_DEFAULT as PAGE_HIDDEN_BY_DEFAULT, hiddenTags, hides } from "../page/src/demos/hideChoices.ts";
 import { EXAMPLES } from "../page/src/demo/examples.ts";
 import * as pageQuery from "../page/src/demo/query.ts";
+import { setTimeZone } from "../page/src/time.ts";
+import { TIME_ZONE, wallClock } from "life-archive/sdk/server.ts";
 import { answerQuery, checkQuery, parseQuery, QUERY_WORDS, runQuery, valueKey, type QueryPerson } from "./query.ts";
 import { deletesWhenEmpty, HIDDEN_BY_DEFAULT } from "./tags.ts";
 
@@ -57,7 +59,9 @@ describe("the page's copies of the archive's name check and query language", () 
 
   it("check, run and answer a query over the same people as the archive does, refusing the same ones", () => {
     // Made-up people covering each word of the language: tags, fields, flags, counts, the last time they spoke, groups.
-    const at = (day: string) => Date.parse(`${day}T12:00:00`);
+    // The page counts its days in the zone the archive's handshake names, and in the machine's until then.
+    setTimeZone(TIME_ZONE);
+    const at = (day: string) => wallClock(day, "12:00");
     const people: QueryPerson[] = [
       { id: 1, tags: ["climbing", "is-chess"], archived: null, shouldReachOut: true, fields: { location: ["new-york"], platform: ["messenger"] }, messageCount: 250, directMessageCount: 200, groupMessageCount: 50, lastMessageAt: at("2024-12-20") },
       { id: 2, tags: ["archive"], archived: "you", shouldReachOut: false, fields: { location: ["melbourne"], platform: ["whatsapp"] }, messageCount: 3, directMessageCount: 3, groupMessageCount: 0, lastMessageAt: at("2025-01-31") },

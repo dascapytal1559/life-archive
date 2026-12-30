@@ -21,7 +21,7 @@ import { placesAroundLayer } from "./server/around.ts";
 import { placesByNameLayer } from "./server/byName.ts";
 import { recordPlaces } from "./server/demoRecord.ts";
 import { placesRoute } from "./server/http.ts";
-import { OvertureCopy, overtureFile } from "./server/overture.ts";
+import { OVERTURE_FILE, OvertureCopy, overtureFile } from "./server/overture.ts";
 import { PLACES_PRIVACY } from "./server/privacy.ts";
 import { PLACES_DATABASE, PlaceBook } from "./server/store.ts";
 import { Where } from "./server/where.ts";
@@ -54,4 +54,6 @@ export default defineModule({
   // The static demo keeps the made-up places (docs/demo.md).
   demo: { record: recordPlaces },
   privacy: PLACES_PRIVACY,
+  // The core opens the place book and takes it by itself; the open list is the world's, downloaded again at any time.
+  backup: { databases: [], exclude: [`${OVERTURE_FILE}*`] },
 });

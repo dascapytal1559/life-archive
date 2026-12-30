@@ -1,11 +1,12 @@
 // The password of the iPhone's encrypted backup, which the importers that read the backup (extract-wechat,
 // extract-calls, take-from-backup, the top-up) are handed only when the backup is encrypted: from the login Keychain,
-// through the core's door (sdk/server.ts's keychainStore; a module never calls `security` itself), else typed at a
-// prompt in the terminal with nothing shown (off macOS, where there is no Keychain, the prompt is the only way). It is
-// never a file, an argument, an environment variable, a log line or printed (AGENTS.md). A run with no terminal and no
-// saved password (the top-up's, off macOS) cannot read an encrypted backup, and says so.
+// or the sign-ins file of an archive on a locked volume, through the core's door (sdk/server.ts's keychainStore; a module
+// never calls `security` itself), else typed at a prompt in the terminal with nothing shown (off macOS, where there is no
+// Keychain, the prompt is the only way). It is never in a file of its own, an argument, an environment variable, a log
+// line or printed (AGENTS.md). A run with no terminal and no saved password (the top-up's, off macOS) cannot read an
+// encrypted backup, and says so.
 //
-// `npm run module -- friend-map iphone-backup-password save` keeps it in the Keychain (backupPasswordCommand.ts).
+// `npm run module -- friend-map iphone-backup-password save` keeps it there (backupPasswordCommand.ts).
 
 import { Effect } from "effect";
 import { keychainStore, type SecretStore } from "life-archive/sdk/server.ts";

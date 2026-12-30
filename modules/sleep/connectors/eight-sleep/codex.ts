@@ -7,7 +7,7 @@
 // takes no other name; Codex runs read-only, in an empty folder, with the owner's own MCP servers and extras off, and
 // every request it makes back is refused.
 //
-// Codex is started for one read and stopped after it: a read a day needs no process kept running.
+// Codex is started for one read and stopped after it: a read takes about five seconds, and none is due for minutes.
 
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -34,8 +34,10 @@ export class ReadFailed extends Data.TaggedError("ReadFailed")<{ readonly messag
 /** One read of one tool: its answer as the connector gave it. */
 export type Read = (tool: keyof typeof SLEEP_TOOLS, window: Window) => Effect.Effect<Record<string, unknown>, SignedOut | ReadFailed>;
 
-export const NOT_INSTALLED = "Codex is not installed: install the Codex CLI, then run codex login";
-export const NOT_SIGNED_IN = "Codex is not signed in with ChatGPT: run codex login";
+/** The command that signs Codex in where the archive reads it: its home, when it is not Codex's own (the core sets it for an archive on a locked volume). */
+const LOGIN = process.env.CODEX_HOME ? `CODEX_HOME='${process.env.CODEX_HOME.replaceAll("'", "'\\''")}' codex login` : "codex login";
+export const NOT_INSTALLED = `Codex is not installed: install the Codex CLI, then run ${LOGIN}`;
+export const NOT_SIGNED_IN = `Codex is not signed in with ChatGPT: run ${LOGIN}`;
 export const RECONNECT = "reconnect needed: connect Eight Sleep again in ChatGPT's settings, under Apps";
 
 /** Codex's name for the server that holds every connector added in ChatGPT. */

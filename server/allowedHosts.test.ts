@@ -12,6 +12,14 @@ describe("allowedHosts", () => {
   it("reads exact names from a comma-separated list", () => {
     expect(allowedHosts(" Mac.tail1234.ts.net ,other.example ")).toEqual(["mac.tail1234.ts.net", "other.example"]);
   });
+
+  // The owner's ask: a tailnet name may be listed with the port it is served on, for the links to the archive.
+  it("admits a name listed with a port, at whatever port the browser says", () => {
+    const listed = allowedHosts("mac.tail1234.ts.net:8443");
+    expect(hostAllowed("mac.tail1234.ts.net:8443", listed)).toBe(true);
+    expect(hostAllowed("mac.tail1234.ts.net", listed)).toBe(true);
+    expect(hostAllowed("other.tail1234.ts.net:8443", listed)).toBe(false);
+  });
 });
 
 describe("hostAllowed", () => {

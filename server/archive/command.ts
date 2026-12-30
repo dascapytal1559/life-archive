@@ -20,7 +20,7 @@
 // something from his chats or his conversations with agents, or, for read-messages, for exactly the messages he approved. Each such read is kept in the trail of content reads (contentLog.ts; `content-log` shows
 // it), with the reader an agent names in LIFE_ARCHIVE_READER and the captain's
 // words in --why. With --redacted they print every text as its length, and with --testing a module's command reads a
-// testing folder made afresh (every module's made-up data) instead, so its answer's shape can be learned without
+// testing folder made afresh (that module's made-up data) instead, so its answer's shape can be learned without
 // reading content.
 //
 // Every command that changes what the captain decides is one changeset in a change log (changes.ts: friend map's of
@@ -73,7 +73,7 @@ class Stop {
 /**
  * The modules the settings leave on, their claims judged as the server judges them (server/modules/claims.ts): one refused is said once on stderr and left out, broken. A settings file that
  * cannot be used stops the command in its own words, and a switch naming no installed module is said so on stderr and
- * switches nothing. With `testing`, every module, as the testing folder below holds every module's made-up data,
+ * switches nothing. With `testing`, every module, so any module's command can answer over its made-up data,
  * whatever the settings leave on.
  */
 async function modulesOn(testing: boolean): Promise<Modules> {
@@ -210,18 +210,6 @@ function versionOf(file: string): number | null {
   }
 }
 
-/** A testing folder made afresh in a temporary folder, with every module's made-up data (npm run testing-data's, small). */
-async function testingFolder(): Promise<string> {
-  const made = await mkdtemp(join(tmpdir(), "life-archive-testing-"));
-  const stores = openModuleStores(await loadModules({ all: true }), made);
-  try {
-    for (const module of stores.on) await module.definition.fixtures?.write(made, { folder: made, ...(module.db ? { db: module.db } : {}) });
-  } finally {
-    closeModuleStores(stores);
-  }
-  return made;
-}
-
 /**
  * `npm run archive -- <argv>`, in this process: what it prints goes to the console, and it resolves to the exit status.
  * The archive's folder is the one the environment names (cli.ts sets it from --data before anything loads, as
@@ -268,18 +256,19 @@ async function commandOf(argv: readonly string[]): Promise<number> {
     console.error("--testing is for timeline and search");
     return 1;
   }
-  // --testing runs on a testing folder made afresh with every module's made-up data (below), and never opens the real
-  // one, nor needs one named.
+  // --testing runs on a temporary folder populated with the command's own module's made-up data (below), and never
+  // opens the real archive, nor needs one named.
   const archiveNamed = values.testing ? null : archiveFolder();
   // A command no one has is refused before the archive is opened, which can bring its schema up to date. The modules on
   // name theirs; one broken as the archive opens is said by run() below.
-  if (!isCoreCommand(command) && !modules.on.some((m) => m.definition.commands?.names.includes(command))) {
+  const commandOwner = isCoreCommand(command) ? null : modules.on.find((m) => m.definition.commands?.names.includes(command));
+  if (!isCoreCommand(command) && !commandOwner) {
     console.error(`unknown command ${command}\n\n${HELP}`);
     return 1;
   }
   // The modules the settings leave on are loaded with the archive, their databases open (server/modules/store.ts), so
   // their connectors run, their rows are in the calendar's rebuild and their commands have what they are given.
-  const dataDir = archiveNamed ?? (await testingFolder());
+  const dataDir = archiveNamed ?? (await mkdtemp(join(tmpdir(), "life-archive-testing-")));
   // Nor is a folder that is not there made, as the server makes none: an archive started there would stand in for the
   // real one, moved or not yet in place. A folder that is there and empty is a new archive.
   if (!existsSync(dataDir)) {
@@ -425,18 +414,29 @@ async function commandOf(argv: readonly string[]): Promise<number> {
     return settings;
   }
 
-  const stores = openModuleStores(modules, dataDir);
+  // Over --testing, only the command's own module is opened and populated, and no hook is asked: the temporary folder
+  // is removed as soon as the read answers, so building other modules' made-up data, the calendar or the days' closes
+  // would all be thrown away.
+  const opened = values.testing && commandOwner ? { ...modules, on: [commandOwner] } : modules;
+  const stores = openModuleStores(opened, dataDir);
   for (const broken of unsaid(stores.broken)) console.error(`Module ${broken.id} is broken, and left out: ${broken.problem}`);
   let archive: Archive;
   try {
+    if (values.testing) {
+      for (const store of stores.on) await store.definition.fixtures?.write(dataDir, { folder: dataDir, ...(store.db ? { db: store.db } : {}) });
+    }
     // A command asks only the hooks it reads (compose.ts's Composing): each module's answers for its calendar rows, its
     // editors for `edits`, what it does with erased rows, as a command may erase one, and its nights, as a command may
     // import some (the days' closes are worked out again after it); its routes, services, tools
     // and work are the server's to ask for, and stay uncalled here; and for `refile` what each would re-file.
-    archive = await Archive.open(dataDir, { stores, hooks: ["events", "rowsErased", "nightsSlept", ...(command === "edits" ? (["edits"] as const) : command === "refile" ? (["refileDay"] as const) : [])] });
+    archive = await Archive.open(dataDir, {
+      stores,
+      hooks: values.testing ? [] : ["events", "rowsErased", "nightsSlept", ...(command === "edits" ? (["edits"] as const) : command === "refile" ? (["refileDay"] as const) : [])],
+    });
   } catch (error) {
     console.error((error as Error).message);
     closeModuleStores(stores);
+    if (values.testing) await rm(dataDir, { recursive: true, force: true });
     return 1;
   }
   try {

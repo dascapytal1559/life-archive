@@ -14,6 +14,7 @@ data, and they decide how you may read it.
 | Node | 24.24.0 exactly (`.node-version`; `package.json`'s `devEngines` pins the same). Any version manager that reads `.node-version` (nvm, fnm, mise), or the Vite+ shims (`export PATH="$HOME/.vite-plus/bin:$PATH"`). Every command stops on another version and says so. | the same |
 | git | yes | yes |
 | Reading PDFs | `swift` (`xcode-select --install`), for the health module's imports and the made-up data (step 2) | `pdftotext` (`poppler-utils`), for the same |
+| Small system programs | built in | `ps` and `pgrep` (`procps`), `lsof` and `curl`: most installs have them, a bare container has not |
 | Backups to a NAS | `restic` (`brew install restic`), only for `npm run nas-backup` | not yet (below) |
 
 Nothing else: the databases are Node's own SQLite, and the page is served by the server itself.
@@ -34,9 +35,6 @@ Open <http://127.0.0.1:4651/life-archive/> and look around with the person: Even
 record, Inspirations. The testing data switches every module on, so this is how every part looks with data in it, and
 they can see what they might add. Their own archive starts as the base alone. Stop the server
 (Ctrl-C) when done; the testing folder can be deleted.
-
-A few tests fail on a machine outside the testing data's time zone (Australia/Melbourne), and a few on Linux; neither
-means the copy is broken ("Linux: what works and what does not yet", below).
 
 Then read, in this order: [README.md](README.md), [docs/running.md](docs/running.md),
 [docs/settings.md](docs/settings.md), [modules/friend-map/docs/people.md](modules/friend-map/docs/people.md) and
@@ -198,7 +196,12 @@ WantedBy=default.target
 `systemctl --user restart life-archive` restarts it.
 
 **From a phone**, through Tailscale: `tailscale serve` in front of the port, and the machine's tailnet name in
-`LIFE_ARCHIVE_ALLOWED_HOSTS` (`.env.local`); the server refuses any other host name.
+`LIFE_ARCHIVE_ALLOWED_HOSTS` (`.env.local`), with its port when Tailscale serves it on another than 443
+(`your-mac.tail1234.ts.net:8443`); the server refuses any other host name.
+
+**On a locked volume** (a Mac only, and never the default): the archive's folder can sit on an encrypted volume that stays
+locked after a restart until you unlock it from your phone, everything that needs the archive waiting meanwhile
+([docs/locked-volume.md](docs/locked-volume.md)).
 
 ## 9. Connect your agents
 
@@ -250,8 +253,9 @@ launcher too, so installing it afterwards can need them given again.
 | Voice journals, as they arrive at night and each morning | `npm run module -- journal install` | macOS, OpenSuperWhisper |
 | Instagram, Facebook, Messenger and Discord exports, asked for and imported each day | `npm run module -- friend-map mac-exports install`, then `npm run module -- friend-map mac-exports setup --enable` ([docs/data.md](docs/data.md)'s "Exports on this Mac") | macOS, Chrome Beta, Claude Code signed in |
 | Gift card balances, every 15 minutes | `npm run module -- gift-cards install` (a run: `npm run module -- gift-cards check`; on Linux, run `check` from cron) | macOS, the export browser, the gift card vault on the tailnet ([modules/gift-cards/jobs/balance-check](modules/gift-cards/jobs/balance-check/README.md)) |
+| The checkout that serves kept on main, where changes merge on another computer | `npm run follow-main -- install --from <remote or address>` ([docs/running.md](docs/running.md)'s "When changes merge on another computer") | macOS, main readable from here without a prompt |
 | The night's publish, started by whoever reviews the night | `npm run -s night -- install` ([docs/publishing-each-night.md](docs/publishing-each-night.md)'s "The night's job") | macOS, a signed-in `wrangler`, a remote named `public` for the public commit |
-| Encrypted backup to a NAS, after each module's nightly work (AI usage's transcripts, LLM warehouse and T3 usage) | `npm run nas-backup -- install` (a run: `npm run nas-backup`) | macOS (it keeps restic's password in the Keychain), restic, a NAS over ssh |
+| Encrypted backup to a NAS, after each module's nightly work (AI usage's transcripts, LLM warehouse and T3 usage) | `npm run nas-backup -- install` (a run: `npm run nas-backup`) | macOS (it keeps restic's password in the Keychain, or on a locked volume beside the archive), restic, a NAS over ssh |
 
 Without a NAS, back the archive's folder up with whatever backs up the rest of the disk. The archive's own backups,
 kept inside it (taken before a schema changes, and by `npm run archive -- backup <name>` before a change by hand;
@@ -272,7 +276,8 @@ where their agents will see it:
   (`ln -s AGENTS.local.md CLAUDE.local.md`) so both agents read the same orders.
 
 Both stay in this checkout. In a git worktree of it, `AGENTS.md` has the agent run `npm run -s local-orders` first, which
-links the two there.
+links the two there. On a computer where the worktrees' main checkout has no such file, or that has only a bare clone,
+keep it at `~/.config/life-archive/AGENTS.local.md`: the same command links that one.
 
 ## Linux: what works and what does not yet
 
@@ -282,19 +287,19 @@ coding-agent sessions, Polar's export, and the health module's PDFs (through `pd
 container) with Node 24.24.0, from a clone of this repository: `npm ci`, the typecheck, a
 new archive from steps 3 to 6 with two modules added, imports from each of Friend Map's export connectors, the server
 started as "Keep it running"'s systemd unit starts it with every page in Chromium, the agents' door, and each job's
-install refusing as "Scheduled jobs" says, all worked. The tests that failed there assume the machine's time zone is the
-testing data's own, a Mac's words and log folder, or an installed `ssh` (or met what Rosetta adds, docs/linux-run.md). A
+install refusing as "Scheduled jobs" says, all worked. `npm test` last passed whole on 30 December 2026, on Debian 12
+(arm64, in a container holding what step 1 names, certificates and time zone data), once in UTC and once in Los Angeles's time zone. A
 container cannot show systemd running the service, the keyring or the desktop's notifications. A job run from cron or a systemd timer says its lines on its output, for that to keep; what the archive itself keeps of one (the mark
 that a refusal was said today) is in `~/.local/state/life-archive/logs/` (under `$XDG_STATE_HOME` when it names one),
 where macOS's jobs log to
 `~/Library/Logs/LifeArchive/`.
 
 Not yet: the iPhone-backup importers and the iPhone's top-up over the cable (written for a Finder backup, and read with macOS's `plutil`), the jobs that act on the iPhone and its cable trigger (Xcode's XCTest and `devicectl`, docs/iphone.md: macOS only by nature), the Mac's own databases (iMessage, call history,
-WhatsApp for Mac: macOS only by nature), the voice journals (OpenSuperWhisper is a Mac app), Polar's and Garmin's live
+WhatsApp for Mac: macOS only by nature), the voice journals (OpenSuperWhisper is a Mac app), the archive on a locked volume (docs/locked-volume.md: APFS and `diskutil`; use the disk's own encryption), Polar's and Garmin's live
 connections, the plans module's Google Calendar sign-ins and so its google-calendar connector (`npm run module -- plans
 connect`, kept in the Keychain through the core's door, `server/keychain.ts`: off macOS the sign-in says it needs a Mac;
 the plans already kept, their table and their check against where you were, work anywhere) and the NAS backup (all keep
-their secrets in the Keychain), a HEIC photo as
+their secrets in the Keychain, or on a Mac's locked volume), a HEIC photo as
 your own photo on friend map's page (turned into a JPEG by macOS's `sips`; a JPEG, PNG or WebP works anywhere), the photos
 module over a real library, and so the day reconcile's look at a day's photos (it reads a Mac's Photos library, and fetches a photo at full size through a Mac app of its own; its page
 and its made-up library, made-up day and all, work anywhere), and launchd itself

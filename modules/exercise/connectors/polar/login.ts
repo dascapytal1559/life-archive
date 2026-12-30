@@ -2,7 +2,7 @@
 // Polar"). Only he can do it: it opens Polar's own page in his browser, where he signs in and grants access.
 //
 //   1. The API client he registered at https://admin.polaraccesslink.com (its redirect URL REDIRECT_URL): asked for
-//      once, its id and secret typed here (the secret unseen) and kept in the Keychain (secrets.ts); --new-client asks again.
+//      once, its id and secret typed here (the secret unseen) and kept (secrets.ts says where); --new-client asks again.
 //   2. Polar's authorisation page, opened in his browser, which sends the browser back to REDIRECT_URL: a listener on
 //      this Mac alone (127.0.0.1 and ::1), only while the login waits (10 minutes at most), takes the one answer whose
 //      `state` is the one sent, and stops.
@@ -10,8 +10,8 @@
 //      Basic), at once: a code is good once, for 10 minutes.
 //   4. Him registered with the client (POST /v3/users) under the archive's own id for him, its settings' memberId
 //      (made the first time); already registered is fine. A 403 is consents to accept at https://account.polar.com.
-//   5. The token kept in the Keychain, the settings' memberId written and the connector switched on, so the server
-//      polls from its next look. Nothing secret is ever printed or written to a file.
+//   5. The token kept where secrets.ts says, the settings' memberId written and the connector switched on, so the server
+//      polls from its next look. Nothing secret is ever printed or written anywhere else.
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -19,7 +19,7 @@ import { Data, Deferred, Duration, Effect } from "effect";
 import { accessLink, ACCESSLINK } from "./api.ts";
 import type { PolarSecrets } from "./secrets.ts";
 import { readSettings, updateSettings } from "./settings.ts";
-import { ARCHIVE_TITLE, envSetting } from "life-archive/sdk/server.ts";
+import { ARCHIVE_TITLE, envSetting, signInsPlace } from "life-archive/sdk/server.ts";
 
 /** The port the login listens on, which the client's redirect URL names: POLAR_LOGIN_PORT, else 4655. */
 export const LOGIN_PORT = Number(envSetting("POLAR_LOGIN_PORT") ?? 4655);
@@ -66,7 +66,7 @@ export const polarLogin = (options: LoginOptions): Effect.Effect<{ memberId: str
     const keychain = <A>(effect: Effect.Effect<A, { message: string }>) => effect.pipe(Effect.mapError((error) => failed(error.message)));
 
     let client = options.newClient ? null : yield* keychain(secrets.client);
-    if (client) log("Using the API client the Keychain holds (--new-client to give another).");
+    if (client) log(`Using the API client ${signInsPlace()} holds (--new-client to give another).`);
     else {
       log(`Your API client, from https://admin.polaraccesslink.com (its redirect URL must be ${redirect}):`);
       const id = (yield* options.ask("Client ID: ")).trim();
@@ -74,7 +74,7 @@ export const polarLogin = (options: LoginOptions): Effect.Effect<{ memberId: str
       if (!id || !secret) return yield* failed("a client ID and secret are both needed");
       client = { id, secret };
       yield* keychain(secrets.setClient(client));
-      log("Kept the client in the Keychain.");
+      log(`Kept the client in ${signInsPlace()}.`);
     }
 
     const state = randomBytes(16).toString("hex");
@@ -100,7 +100,7 @@ export const polarLogin = (options: LoginOptions): Effect.Effect<{ memberId: str
     );
     yield* keychain(secrets.setToken(token));
     yield* Effect.tryPromise({ try: () => updateSettings(options.settingsFile, { enabled: true, memberId }), catch: (error) => failed((error as Error).message) });
-    log(`Connected: ${registered === "registered" ? "registered with your client" : "already registered with your client"}, the token kept in the Keychain, and the polar connector switched on.`);
+    log(`Connected: ${registered === "registered" ? "registered with your client" : "already registered with your client"}, the token kept in ${signInsPlace()}, and the polar connector switched on.`);
     if (settings.trustedHeartRate === undefined) {
       log(`Its heart rate is trusted only once you say so: add "trustedHeartRate": [{"device": "Polar Flow app", "sensor": "Polar H10"}] to ${options.settingsFile} (docs/events.md's "Workouts from Polar").`);
     }

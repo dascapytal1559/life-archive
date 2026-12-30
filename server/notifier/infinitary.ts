@@ -7,7 +7,7 @@ import { basename } from "node:path";
 import { Effect } from "effect";
 import { run, RunFailed } from "../childProcess.ts";
 import { pathSetting } from "../dataHome.ts";
-import type { Notes } from "./notifier.ts";
+import type { Notes, PhoneNote } from "./notifier.ts";
 
 /**
  * The command INFINITARY_AXI names (the environment, then .env.local), or null where it names none. "off" is none: an
@@ -37,7 +37,8 @@ export function inboxId(id: string): string {
 /** How many of Infinitary's rules wake on a note, from the command's `--json` answer; undefined when it does not say. */
 function listening(answer: string): number | undefined {
   try {
-    return (JSON.parse(answer) as { listening?: number }).listening;
+    const count = (JSON.parse(answer) as { listening?: unknown } | null)?.listening;
+    return Number.isInteger(count) && (count as number) >= 0 ? (count as number) : undefined;
   } catch {
     return undefined;
   }
@@ -49,18 +50,46 @@ function listening(answer: string): number | undefined {
  */
 export const NOTE_ANSWER_MS = 30_000;
 
+/** One note from `source` into the inbox: its answer. */
+const drop = (command: string, source: string, id: string, text: string) =>
+  run(command, ["note", "--json", "--source", source, "--request-id", inboxId(id), "--", text], { foreground: true }).pipe(
+    Effect.timeoutOrElse({ duration: NOTE_ANSWER_MS, orElse: () => Effect.fail(new RunFailed({ message: `${basename(command)} did not answer within ${NOTE_ANSWER_MS / 1000} s` })) }),
+    // The command says why on its output, which a failed run does not keep.
+    Effect.mapError((failed) => new RunFailed({ message: `${failed.message} (is Infinitary open, with its command turned on in Settings?)`, code: failed.code })),
+    Effect.map(({ stdout }) => stdout),
+  );
+
+/**
+ * What a note for the owner's phone says it is from. Infinitary has no way for a command to reach the phone itself: a
+ * rule of the owner's listens to each of these and has the first mate show them a card, which their phone is sent, and
+ * how loudly is the card's. docs/locked-volume.md's "The notice on the phone" says what each rule asks.
+ */
+export const PHONE_SOURCES = { now: "life-archive-phone", quiet: "life-archive-phone-quiet" } as const;
+
+/**
+ * Notes for the owner's phone through `command`: "no route" when it says no rule took the note, so nothing went on to
+ * the phone. An answer that does not say is a failure, for the sender to send again: the inbox keeps one note for an id.
+ */
+export const infinitaryPhoneNotes = (command: string, log: (line: string) => void): PhoneNote => (id, { text, link, quiet }) =>
+  drop(command, quiet ? PHONE_SOURCES.quiet : PHONE_SOURCES.now, id, `${text}\n${link}`).pipe(
+    Effect.flatMap((answer) => {
+      const count = listening(answer);
+      return count === undefined ? Effect.fail(new RunFailed({ message: `${basename(command)} did not say whether a rule took the note` })) : Effect.succeed(count === 0 ? ("no route" as const) : ("taken" as const));
+    }),
+    Effect.tap((went) => Effect.sync(() => log(`noted infinitary: ${id}${went === "taken" ? "" : " (saved; no rule listens)"}`))),
+  );
+
 /**
  * Notes into Infinitary's inbox through `command`, each logged as sent. It takes a note only while the app is open and
  * its command turned on, and keeps nothing otherwise: the note fails, for its sender to send again, as one the command
  * has not answered within NOTE_ANSWER_MS does, once the command has been stopped (childProcess.ts's `run`, interrupted).
+ * The command runs in the foreground whatever its sender is: at a Background job's priority it could miss that time on a
+ * busy Mac.
  */
 export const infinitaryNotes = (command: string, log: (line: string) => void): Notes => ({
   note: (id, text) =>
-    run(command, ["note", "--json", "--source", "life-archive", "--request-id", inboxId(id), "--", text]).pipe(
-      Effect.timeoutOrElse({ duration: NOTE_ANSWER_MS, orElse: () => Effect.fail(new RunFailed({ message: `${basename(command)} did not answer within ${NOTE_ANSWER_MS / 1000} s` })) }),
-      Effect.tap(({ stdout }) => Effect.sync(() => log(`noted infinitary: ${id}${listening(stdout) === 0 ? " (saved; no rule listens)" : ""}`))),
-      // The command says why on its output, which a failed run does not keep.
-      Effect.mapError((failed) => new RunFailed({ message: `${failed.message} (is Infinitary open, with its command turned on in Settings?)`, code: failed.code })),
+    drop(command, "life-archive", id, text).pipe(
+      Effect.tap((answer) => Effect.sync(() => log(`noted infinitary: ${id}${listening(answer) === 0 ? " (saved; no rule listens)" : ""}`))),
       Effect.asVoid,
     ),
 });

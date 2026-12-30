@@ -5,7 +5,7 @@ The core keeps the calendar and the trail of content reads; the modules under `m
 README.md says what it is, SETUP.md how to set one up, and `docs/` how it works; read `modules/friend-map/docs/people.md`'s "People" before changing anyone's name, aliases, tags or links.
 `docs/agent-rules.md` holds the full text of every rule summarised below; read the section a summary names before acting on it.
 
-If an `AGENTS.local.md` exists beside this file, read it first: it holds this installation's owner's own orders, and it wins where the two differ. It is never committed, so a git worktree starts without it: in one that has none, run `npm run -s local-orders` before anything else, which links the main checkout's and says whether there is one to read.
+If an `AGENTS.local.md` exists beside this file, read it first: it holds this installation's owner's own orders, and it wins where the two differ. It is never committed, so a git worktree starts without it: in one that has none, run `npm run -s local-orders` before anything else, which links the main checkout's (else this computer's, `~/.config/life-archive/AGENTS.local.md`) and says whether there is one to read.
 
 ## Running
 

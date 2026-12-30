@@ -10,7 +10,7 @@ import { TestClock } from "effect/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunFailed } from "../childProcess.ts";
 import { inboxId, infinitaryNotes, NOTE_ANSWER_MS } from "./infinitary.ts";
-import { Notifier, notifierLayer } from "./notifier.ts";
+import { Notifier, notifierLayer, phoneNotes } from "./notifier.ts";
 
 let home: string;
 
@@ -39,6 +39,28 @@ describe("Infinitary's inbox", () => {
     // As the command answers with the app closed or its command off: the sender hears, to send it again.
     await writeFile(command, "#!/bin/sh\nexit 1\n");
     await expect(send()).rejects.toThrow("is Infinitary open");
+  });
+
+  // The owner's ask: one notification on their phone after a restart, quiet at night. The inbox tells a rule from the
+  // source alone, and answers how many took the note (its docs/axi-commands.md).
+  it("gets a note for the owner's phone from a source of its own, quiet or not, and one no rule takes has gone nowhere", async () => {
+    const command = join(home, "infinitary-axi");
+    const send = (quiet: boolean) => Effect.runPromise(phoneNotes(() => {})("archive-locked:1", { text: "The archive is locked.", link: "https://your-mac.tail1234.ts.net/life-archive/", quiet }));
+    vi.stubEnv("INFINITARY_AXI", "off");
+    expect(await send(false)).toBe("no route");
+    // A rule for the first source alone, as its owner may have made only one.
+    await writeFile(command, `#!/bin/sh\nprintf '%s\\n' "$@" > "${join(home, "noted")}"\n[ "$4" = life-archive-phone ] && echo '{"listening": 1}' || echo '{"listening": 0}'\n`);
+    await chmod(command, 0o755);
+    vi.stubEnv("INFINITARY_AXI", command);
+    expect(await send(false)).toBe("taken");
+    expect((await readFile(join(home, "noted"), "utf8")).split("\n").slice(6)).toEqual(["--", "The archive is locked.", "https://your-mac.tail1234.ts.net/life-archive/", ""]);
+    expect(await send(true)).toBe("no route");
+    expect((await readFile(join(home, "noted"), "utf8")).split("\n")[3]).toBe("life-archive-phone-quiet");
+    // An answer that does not say whether a rule took it is sent again, under the id the inbox keeps one note for.
+    for (const answer of ["", "noted", "{}", '{"listening": null}', '{"listening": "1"}', '{"listening": true}', '{"listening": -1}', '{"listening": 0.5}']) {
+      await writeFile(command, `#!/bin/sh\necho '${answer}'\n`);
+      await expect(send(false), answer).rejects.toThrow("did not say whether a rule took the note");
+    }
   });
 
   it("is never given an id it refuses: a space, a line break, an accent and a length past 128 go", () => {

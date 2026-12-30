@@ -23,6 +23,8 @@
 //     <path>.changed-<n>.pages.zst, with a whole copy now and then for them to be laid over (databaseVersions.ts).
 //   - A file its tool deleted (Codex rewriting a quiet rollout.jsonl as rollout.jsonl.zst, Claude Code's 30 days) stays,
 //     marked gone in the index.
+//   - A conversation of a closed task that Infinitary compressed (compressedConversations.ts) is the file it was, under
+//     its plain name: read out of zstd only when its size or date is not what is recorded.
 // A file whose size and modification time are those recorded is not read again.
 //
 // Each source's index, transcripts/<source>.json, records each file's size, modification time, sha-256, its
@@ -42,12 +44,13 @@ import { createHash, type Hash } from "node:crypto";
 import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { type FileHandle, lstat, mkdir, open, readdir, readFile, rename, rm, stat, statfs, truncate } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, matchesGlob, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, matchesGlob, relative } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { constants, createZstdCompress, zstdDecompressSync } from "node:zlib";
 import { Data, Effect } from "effect";
 import { atomicWrite, CORE_FILE, holdLock, LOCALE, pathSetting, THIS_MACHINE } from "life-archive/sdk/server.ts";
+import { conversationName, decompressTo, plainSizeOf, sameDate, standingFile } from "./compressedConversations.ts";
 import { chainOf, dropCopy, keepPages, pageCopy, pagesFile, readVersion, versionFile } from "./databaseVersions.ts";
 import { transcriptsFolder, transcriptsStaging } from "./folders.ts";
 import { INFINITARY_CLAUDE_TAKE, INFINITARY_DATABASES, INFINITARY_TAKE, infinitaryData } from "./infinitary.ts";
@@ -78,11 +81,19 @@ export interface TranscriptSource {
   once?: boolean;
   /**
    * Files kept here that leave this Mac whole, every version, once their tool's file has not changed for `afterDays`
-   * (transcriptVersions.ts): those under these paths in the source (a file or a folder), never a database's newest.
-   * Only files whose stored copies nothing in the archive reads: the LLM warehouse and the word index read Claude
-   * Code's, Codex's, Grok's and Pi's sessions here once their tools have deleted them (warehouse/sources.ts).
+   * (transcriptVersions.ts): those under these paths in the source (a file or a folder), or all of them, never a
+   * database's newest. What reads a stored copy here brings one that left back first (awayFiles.ts): the LLM warehouse,
+   * the word index and the conversations' pages read a session so once its tool has deleted it (warehouse/sources.ts).
    */
-  leaves?: { under: string[]; afterDays: number };
+  leaves?: { under?: string[]; afterDays: number };
+  /** Laid out as Infinitary's data folder, whose closed tasks' conversations may stand compressed (compressedConversations.ts). */
+  compresses?: boolean;
+  /**
+   * Another computer's source whose new and changed files were first brought here (nightlyComputers.ts): the folder they
+   * lie in, each at its path in `root`, and every file that computer has, by which one is told gone (null when that
+   * list is not whole, and none is).
+   */
+  brought?: { folder: string; has: ReadonlySet<string> | null };
 }
 
 const home = homedir();
@@ -90,31 +101,36 @@ const appSupport = join(home, "Library", "Application Support");
 const profiles = pathSetting("CLAUDE_PROFILES_DIR") ?? null;
 const t3State = pathSetting("T3_CODE_STATE") ?? null;
 
+/**
+ * Every tool's sessions, with the files beside them: a stored copy leaves for the NAS once unchanged for 30 days, and is
+ * then on one disk of it alone, as the captain agreed on 30 December 2026 for the Mac's disk.
+ */
+const SESSIONS_LEAVE = { afterDays: 30 };
+
 /** Claude Code's profiles, each a folder of `root`: on this computer CLAUDE_PROFILES_DIR's, on another its own (otherComputers.ts). */
-export const claudeProfilesSource = (root: string): TranscriptSource => ({ name: "claude-profiles", about: "Claude Code's other profiles", root, take: ["*/projects", "*/history.jsonl", "*/file-history"] });
+export const claudeProfilesSource = (root: string): TranscriptSource => ({ name: "claude-profiles", about: "Claude Code's other profiles", root, take: ["*/projects", "*/history.jsonl", "*/file-history"], leaves: SESSIONS_LEAVE });
 
 /** Every LLM transcript store this archive knows on a Mac. */
 export const TRANSCRIPT_SOURCES: TranscriptSource[] = [
   // Every Claude Code session (the CLI, the desktop app's Code tab, every firstmate crew), its subagents and tools'
   // output, the prompt history and the rewind snapshots; never .claude.json, settings or credentials.
-  { name: "claude-code", about: "Claude Code", root: join(home, ".claude"), take: ["projects", "history.jsonl", "file-history"] },
+  { name: "claude-code", about: "Claude Code", root: join(home, ".claude"), take: ["projects", "history.jsonl", "file-history"], leaves: SESSIONS_LEAVE },
   // Claude Code's other profiles, each a folder of CLAUDE_PROFILES_DIR's, when it is named (.env.example).
   ...(profiles ? [claudeProfilesSource(profiles)] : []),
   // Codex's rollouts, as .jsonl and as the .jsonl.zst it later rewrites them to, and its prompt history; never auth.json.
-  { name: "codex", about: "Codex", root: join(home, ".codex"), take: ["sessions", "archived_sessions", "history.jsonl"] },
-  { name: "grok", about: "the Grok CLI", root: join(home, ".grok"), take: ["sessions"] },
-  { name: "pi", about: "Pi", root: join(home, ".pi", "agent"), take: ["sessions"] },
+  { name: "codex", about: "Codex", root: join(home, ".codex"), take: ["sessions", "archived_sessions", "history.jsonl"], leaves: SESSIONS_LEAVE },
+  { name: "grok", about: "the Grok CLI", root: join(home, ".grok"), take: ["sessions"], leaves: SESSIONS_LEAVE },
+  { name: "pi", about: "Pi", root: join(home, ".pi", "agent"), take: ["sessions"], leaves: SESSIONS_LEAVE },
   { name: "opencode", about: "OpenCode", root: join(home, ".local", "share", "opencode"), take: ["opencode.db"], databases: ["opencode.db"] },
   // T3 Code's own database, T3_CODE_STATE, when it is named.
   ...(t3State ? [{ name: "t3code", about: "T3 Code's own threads", root: dirname(t3State), take: [basename(t3State)], databases: [basename(t3State)] }] : []),
   // Infinitary's own record of every conversation (infinitary.ts): its database, each model session's record in its
   // data folder, the Antigravity program's conversations, the captain's attached pictures and messages cut short, and
-  // the sound of each call with the first mate, whose copy leaves for the NAS once it is 30 days old, as a dictation's
-  // does (its words stay, in the database and words/calls.ts's record); and
-  // the Claude Code folder of each Claude account it signs in, where the Claude client writes the first mate's and the
+  // the sound of each call with the first mate (its words stay on this Mac, in the database and words/calls.ts's
+  // record); and the Claude Code folder of each Claude account it signs in, where the Claude client writes the first mate's and the
   // crewmates' sessions. Never its accounts, sign-ins or keys.
-  { name: "infinitary", about: "Infinitary's own conversations and records", root: infinitaryData(), take: INFINITARY_TAKE, databases: INFINITARY_DATABASES, leaves: { under: ["calls"], afterDays: 30 } },
-  { name: "claude-infinitary", about: "Claude Code's folders of Infinitary's Claude accounts", root: home, take: INFINITARY_CLAUDE_TAKE },
+  { name: "infinitary", about: "Infinitary's own conversations and records", root: infinitaryData(), take: INFINITARY_TAKE, databases: INFINITARY_DATABASES, leaves: SESSIONS_LEAVE, compresses: true },
+  { name: "claude-infinitary", about: "Claude Code's folders of Infinitary's Claude accounts", root: home, take: INFINITARY_CLAUDE_TAKE, leaves: SESSIONS_LEAVE },
   // OpenSuperWhisper's dictations: each recording's .wav (the app deletes one only when the captain does) and the
   // database that holds their transcripts; never its whisper-models/ (weights that can be downloaded again). A
   // recording's copy leaves for the NAS once it is 30 days old, and then the home server's warehouse lets the app's
@@ -125,10 +141,10 @@ export const TRANSCRIPT_SOURCES: TranscriptSource[] = [
     take: ["recordings", "recordings.sqlite"], databases: ["recordings.sqlite"], leaves: { under: ["recordings"], afterDays: 30 },
   },
   // Taken once: they no longer change.
-  { name: "t3-usage-archive", about: "the retired machines' copies", root: join(home, ".t3-usage-archive"), take: ["*"], once: true },
+  { name: "t3-usage-archive", about: "the retired machines' copies", root: join(home, ".t3-usage-archive"), take: ["*"], once: true, leaves: SESSIONS_LEAVE },
   { name: "cursor", about: "Cursor", root: join(appSupport, "Cursor", "User", "globalStorage"), take: ["state.vscdb"], databases: ["state.vscdb"], once: true },
-  { name: "windsurf", about: "Windsurf", root: join(home, ".codeium", "windsurf"), take: ["cascade"], once: true },
-  { name: "claude-desktop", about: "the Claude desktop app's own sessions", root: join(appSupport, "Claude"), take: ["claude-code-sessions", "local-agent-mode-sessions"], once: true },
+  { name: "windsurf", about: "Windsurf", root: join(home, ".codeium", "windsurf"), take: ["cascade"], once: true, leaves: SESSIONS_LEAVE },
+  { name: "claude-desktop", about: "the Claude desktop app's own sessions", root: join(appSupport, "Claude"), take: ["claude-code-sessions", "local-agent-mode-sessions"], once: true, leaves: SESSIONS_LEAVE },
 ];
 
 /**
@@ -286,15 +302,16 @@ export const captureTranscripts = ({ dataDir, sources, log = () => {}, now = Dat
 const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun, room }: { dataDir: string; staging: string; now: number; dryRun: boolean; room: Room }): Effect.Effect<SourceResult, TranscriptsError> => {
   /**
    * Before a file that will be read: the room left must still be the pass's minimum after it (twice its size for a
-   * database, which is copied before it is stored). The pass stops there with what it has taken saved, and the next
-   * carries on: the first pass over a big source (OpenSuperWhisper's recordings, several GB) can fill a disk the start's check let in.
+   * database or a compressed conversation, which is copied before it is stored). The pass stops there with what it has
+   * taken saved, and the next carries on: the first pass over a big source (OpenSuperWhisper's recordings, several GB) can fill a disk the start's check let in.
    */
-  const ensureRoom = (src: TranscriptSource, { rel, size, mtimeMs }: FoundFile, entry: StoredFile | undefined) => {
+  const ensureRoom = (src: TranscriptSource, file: FoundFile, entry: StoredFile | undefined) => {
+    const { rel, size } = file;
     const database = isDatabase(src, rel);
-    if (entry && !database && entry.size === size && entry.mtimeMs === mtimeMs) return Effect.void;
+    if (!database && asRecorded(file, entry)) return Effect.void;
     return files(room.free).pipe(
       Effect.flatMap((free) => {
-        const needed = room.minFreeBytes + size * (database ? 2 : 1);
+        const needed = room.minFreeBytes + size * (database || file.compressed ? 2 : 1);
         return free < needed
           ? Effect.fail(new TranscriptsError({ message: `stopped at ${src.name}/${rel}: this Mac has ${bytes(free)} free, under the ${bytes(needed)} (the ${bytes(room.minFreeBytes)} it leaves and the file's own ${bytes(size)}); what was taken is kept, and the next pass carries on` }))
           : Effect.void;
@@ -324,22 +341,27 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
       return result;
     };
     if (source.once && index.takenOnceAt) return { ...finish(), skipped: "once" as const };
-    if (!existsSync(source.root)) return { ...finish(), skipped: "not there" as const };
+    const { brought } = source;
+    const from = brought?.folder ?? source.root;
+    if (!existsSync(from)) return { ...finish(), skipped: "not there" as const };
 
     const at = new Date(now).toISOString();
     let unsaved = 0;
     const vanished = new Set<string>();
     const save = Effect.suspend(() => (dryRun || unsaved === 0 ? Effect.void : files(() => atomicWrite(indexFile, JSON.stringify(index))).pipe(Effect.tap(() => Effect.sync(() => (unsaved = 0))))));
     /** One file's step: runs to its end once begun, and its index entry is changed only once its bytes are stored. */
-    const take = (rel: string, path: string) =>
+    const take = (file: FoundFile, { rel, path } = file) =>
       Effect.uninterruptible(
         Effect.tryPromise({
           try: async () => {
             const entry = index.files[rel];
-            if (dryRun) return dryOutcome(path, entry);
+            if (dryRun) return dryOutcome(file, entry);
+            const store = join(storeDir, rel);
+            const copy = join(staging, `${source.name}-${rel.replaceAll("/", "-")}`);
+            const appends = !away[rel]?.[entry?.versions ?? 0];
             const taken = isDatabase(source, rel)
-              ? await takeDatabase(path, join(storeDir, rel), entry, join(staging, `${source.name}-${rel.replaceAll("/", "-")}`))
-              : await takeFile(path, join(storeDir, rel), entry, { appends: !away[rel]?.[entry?.versions ?? 0] });
+              ? await takeDatabase(path, store, entry, copy)
+              : file.compressed ? await takeCompressed(file, store, entry, copy, { appends }) : await takeFile(path, store, entry, { appends });
             index.files[rel] = taken.entry;
             if (taken.problem) result.problems.push(`${rel}: ${taken.problem}`);
             if (taken.outcome !== "same" || entry?.goneAt || entry?.mtimeMs !== taken.entry.mtimeMs) unsaved++;
@@ -365,18 +387,19 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
       );
 
     yield* Effect.gen(function* () {
-      const found = yield* files(() => walk(source));
+      const found = yield* files(() => walk({ ...source, root: from }));
       result.links = found.links;
       result.secrets = found.secrets;
       result.problems.push(...found.problems);
       for (const file of found.files) {
         if (!dryRun) yield* ensureRoom(source, file, index.files[file.rel]);
-        yield* take(file.rel, file.path);
+        yield* take(file);
       }
       // Every file not found is gone, but under a folder that could not be read.
-      const seen = new Set(found.files.map((f) => f.rel).filter((rel) => !vanished.has(rel)));
-      for (const [rel, entry] of Object.entries(index.files)) {
-        if (seen.has(rel) || entry.goneAt || found.unread.some((folder) => rel === folder || rel.startsWith(`${folder}/`))) continue;
+      const seen = brought ? brought.has : new Set(found.files.map((f) => f.rel).filter((rel) => !vanished.has(rel)));
+      for (const [rel, entry] of seen ? Object.entries(index.files) : []) {
+        // Infinitary may have changed the form it stands in since the walk: the next pass takes it.
+        if (seen!.has(rel) || entry.goneAt || (source.compresses && !brought && standingFile(join(from, rel)) !== null) || found.unread.some((folder) => rel === folder || rel.startsWith(`${folder}/`))) continue;
         result.gone++;
         if (!dryRun) {
           entry.goneAt = at;
@@ -406,18 +429,23 @@ interface FoundFile {
   path: string;
   size: number;
   mtimeMs: number;
+  /** A conversation Infinitary compressed: `path` is that file, `rel` and `size` the plain one's. */
+  compressed?: boolean;
 }
+
+/** Whether a file, by its size and time, is still what was last taken of it. */
+const asRecorded = ({ size, mtimeMs, compressed }: FoundFile, entry: StoredFile | undefined): boolean =>
+  entry !== undefined && entry.size === size && (compressed ? sameDate(entry.mtimeMs, mtimeMs) : entry.mtimeMs === mtimeMs);
 
 /** Whether a source takes this file as a checked copy of a SQLite store. */
 const isDatabase = (source: TranscriptSource, rel: string): boolean => source.databases?.includes(rel) ?? false;
 
 /** What a dry run says a file's step would do: by its size and time alone, a database's by its stamp. */
-async function dryOutcome(path: string, entry: StoredFile | undefined): Promise<{ outcome: Outcome; read: number }> {
+async function dryOutcome(file: FoundFile, entry: StoredFile | undefined): Promise<{ outcome: Outcome; read: number }> {
   if (!entry) return { outcome: "new", read: 0 };
-  const { size, mtimeMs } = await stat(path);
-  if (entry.stamp !== undefined) return { outcome: entry.stamp === (await databaseStamp(path)) ? "same" : "replaced", read: 0 };
-  if (size === entry.size && mtimeMs === entry.mtimeMs) return { outcome: "same", read: 0 };
-  return { outcome: size > entry.size ? "grown" : "replaced", read: 0 };
+  if (entry.stamp !== undefined) return { outcome: entry.stamp === (await databaseStamp(file.path)) ? "same" : "replaced", read: 0 };
+  if (asRecorded(file, entry)) return { outcome: "same", read: 0 };
+  return { outcome: file.size > entry.size ? "grown" : "replaced", read: 0 };
 }
 
 /** A database's file and -wal as size:mtime, which change with any write. */
@@ -459,6 +487,18 @@ async function takeDatabase(path: string, store: string, entry: StoredFile | und
     };
   } finally {
     await dropCopy(copy);
+  }
+}
+
+/** A conversation Infinitary compressed, taken as the plain file it holds, written out at `copy` meanwhile. */
+async function takeCompressed(file: FoundFile, store: string, entry: StoredFile | undefined, copy: string, { appends }: { appends: boolean }): Promise<Taken> {
+  if (entry && asRecorded(file, entry)) return { outcome: "same", entry: { ...entry, goneAt: undefined }, read: 0 };
+  try {
+    await decompressTo(file.path, copy);
+    const taken = await takeFile(copy, store, entry, { appends });
+    return { ...taken, entry: { ...taken.entry, mtimeMs: file.mtimeMs } };
+  } finally {
+    await rm(copy, { force: true });
   }
 }
 
@@ -565,8 +605,19 @@ async function walk(source: TranscriptSource): Promise<{ files: FoundFile[]; lin
       return;
     }
     if (info.isSymbolicLink()) found.links++;
-    else if (info.isFile()) found.files.push({ rel, path, size: info.size, mtimeMs: info.mtimeMs });
-    else if (info.isDirectory()) {
+    else if (info.isFile()) {
+      const own = source.compresses ? conversationName(rel) : rel;
+      if (own === rel) found.files.push({ rel, path, size: info.size, mtimeMs: info.mtimeMs });
+      else if (own !== null && !existsSync(join(source.root, own))) {
+        try {
+          found.files.push({ rel: own, path, size: plainSizeOf(path), mtimeMs: info.mtimeMs, compressed: true });
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+          found.problems.push(`${rel}: ${(error as NodeJS.ErrnoException).code ?? (error as Error).message}`);
+          found.unread.push(own);
+        }
+      }
+    } else if (info.isDirectory()) {
       let entries: string[];
       try {
         entries = await readdir(path);
@@ -770,8 +821,9 @@ export function bytes(n: number): string {
 const files = <A>(work: () => Promise<A>): Effect.Effect<A, TranscriptsError> =>
   Effect.tryPromise({ try: work, catch: (error) => new TranscriptsError({ message: (error as Error).message }) });
 
-/** A path for the log, under ~ when it is in the home folder. */
+/** A path for the log, under ~ when it is in the home folder; another computer's, which begins with its name, as it is. */
 export function shown(path: string): string {
+  if (!isAbsolute(path)) return path;
   const rel = relative(home, path);
   return rel.startsWith("..") ? path : `~/${rel}`;
 }

@@ -82,7 +82,7 @@ export default defineModule({
         rowsByTheClock(rows, calendar, log),
       ], { concurrency: "unbounded", discard: true });
     }),
-  outside: [{ kind: "by-hand", what: "the Google Calendar sign-ins in the login Keychain (service life-archive-plans), and the app's access in each Google account (myaccount.google.com, Security, third-party connections); the events agents added, on his Google calendars" }],
+  outside: [{ kind: "by-hand", what: "the Google Calendar sign-ins (npm run module -- plans disconnect <address> forgets each; service life-archive-plans in the login Keychain, or in a locked volume's sign-ins file), and the app's access in each Google account (myaccount.google.com, Security, third-party connections); the events agents added, on his Google calendars" }],
   fixtures: {
     what: "a made-up account's plans over the location history's made-up days, the places they are taught by, and a made-up calendar shared with someone, shown only once backed",
     write: async (dataDir, { db }) => {

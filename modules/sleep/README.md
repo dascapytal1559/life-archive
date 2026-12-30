@@ -1,12 +1,12 @@
 # The sleep module
 
-Every night the owner's sleep tracker recorded, last night from Eight Sleep's connector each morning and every night whole from its data export, and the **Sleep** page in the rail (`/life-archive/sleep`, after the Medical record): the recent nights as he would read them and the trends over weeks and months. The nights were the health module's, a tab of its page, until the captain gave sleep a page of its own (30 November 2026).
+Every night the owner's sleep tracker recorded, last night from Eight Sleep's connector soon after he gets up and every night whole from its data export, and the **Sleep** page in the rail (`/life-archive/sleep`, after the Medical record): the recent nights as he would read them and the trends over weeks and months. The nights were the health module's, a tab of its page, until the captain gave sleep a page of its own (30 November 2026).
 
 It runs inside a life archive, never on its own: the core loads `module.ts` (its server half) and `viewer.tsx` (its page half), and the module imports the core through the SDK alone (`life-archive/sdk/`). Each night's sleep is on the Events calendar, and the nights are listed in the Events page's Tables as Sleep (below).
 
 - `module.ts`: its database, its connectors, its route, its tool for agents, its made-up nights and its lines of the privacy policy.
 - `connectors/eight-sleep-export/`: Eight Sleep's data export (`read.ts`), each session of its `sleep_nights.ndjson` read as its night (`night.ts`).
-- `connectors/eight-sleep/`: the latest nights, read each morning from Eight Sleep's connector in ChatGPT through the Codex CLI (`codex.ts`, the two sleep reads it may call; `read.ts`, when it looks; `sessions.ts`, a session as its night). Of the heart rate and HRV it gives Eight Sleep's own one figure a night, kept apart from those worked out from an export's readings, and of the temperatures nothing, and an export's copy of a night takes its place.
+- `connectors/eight-sleep/`: the latest nights, read soon after he gets up from Eight Sleep's connector in ChatGPT through the Codex CLI (`codex.ts`, the two sleep reads it may call; `read.ts`, when it looks; `sessions.ts`, a session as its night). Of the heart rate and HRV it gives Eight Sleep's own one figure a night, kept apart from those worked out from an export's readings, and of the temperatures nothing, and an export's copy of a night takes its place.
 - `events.ts`: its kind of event, `sleep_night`, with its check.
 - `server/db.ts`: `sleep.sqlite` in `modules/sleep/` of the archive's folder: `sleep_night`, a row a session as the tracker recorded it. The first time the module opens it, it moves the health module's `modules/health/health.sqlite`, where the nights were kept before, to its place (the same schema; refused, and the module broken, while both files are there).
 - `server/nights.ts`: how an import of sessions lands, and what the Sources tab says each connector brought.

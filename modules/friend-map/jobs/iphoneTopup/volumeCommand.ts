@@ -1,15 +1,15 @@
-// The password of the encrypted volume the iPhone's backups are on, kept in the login Keychain for the top-up, which
-// unlocks the volume when macOS left it locked (volume.ts):
+// The password of the encrypted volume the iPhone's backups are on, kept for the top-up, which unlocks the volume when
+// macOS left it locked (volume.ts says where):
 //
 //   npm run module -- friend-map iphone-backup-volume-password <word>, where <word> is:
 //
 //   save     takes the password on its standard input (a pipe), or typed twice with nothing shown at a terminal, checks
 //            that it unlocks the volume the folder of backups is on (diskutil's -verify, which unlocks nothing), and
-//            keeps it in the Keychain; it keeps nothing when the check fails, or when there is no such volume to check
-//   forget   removes it from the Keychain
+//            keeps it; it keeps nothing when the check fails, or when there is no such volume to check
+//   forget   removes it
 //
-// The password is never a file, printed, logged, an argument or an environment variable of this command's. Off macOS
-// there is no Keychain and no such volume.
+// The password is never in a file of its own, printed, logged, an argument or an environment variable of this command's.
+// Off macOS there is no Keychain and no such volume.
 
 import "life-archive/sdk/command.ts";
 import { homedir } from "node:os";
@@ -18,7 +18,7 @@ import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Effect } from "effect";
-import type { SecretStore } from "life-archive/sdk/server.ts";
+import { signInsPlace, type SecretStore } from "life-archive/sdk/server.ts";
 import { hiddenLine } from "../../connectors/backupPassword.ts";
 import { finderBackups } from "../../connectors/iphoneBackup.ts";
 import { liveVolumes, VOLUME_PASSWORD_NAME, volumeOf, volumePasswordStore, Volumes } from "./volume.ts";
@@ -33,7 +33,7 @@ export const saveVolumePassword = Effect.fn("saveVolumePassword")(function* (pas
   if (state === null) return yield* Effect.fail(new Error(`there is no ${name} volume (is its disk connected?): nothing saved`));
   if (!(yield* volumes.opens(state.uuid, password))) return yield* Effect.fail(new Error(`the password does not unlock the ${name} volume: nothing saved`));
   yield* store.set(VOLUME_PASSWORD_NAME, password);
-  return `The ${name} volume's password is saved in the Keychain; it unlocks the volume, and the top-up unlocks it with it when it is locked.`;
+  return `The ${name} volume's password is saved in ${signInsPlace()}; it unlocks the volume, and the top-up unlocks it with it when it is locked.`;
 });
 
 /** The password as given: its standard input, less one line ending, when that is a pipe; else typed twice at the terminal. */
@@ -56,7 +56,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (word === "save") console.log(await Effect.runPromise(saveVolumePassword(await given(), store, finderBackups(homedir())).pipe(Effect.provide(liveVolumes))));
     else {
       await Effect.runPromise(store.remove(VOLUME_PASSWORD_NAME));
-      console.log("The iPhone Backup volume's password is no longer in the Keychain.");
+      console.log(`The iPhone Backup volume's password is no longer in ${signInsPlace()}.`);
     }
   } catch (error) {
     console.error((error as Error).message);

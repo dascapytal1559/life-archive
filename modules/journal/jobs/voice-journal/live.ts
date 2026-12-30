@@ -44,6 +44,9 @@ export function plist({ node, repo, logFile, recordings }: { node: string; repo:
     path: jobPath(node),
     schedule: AT,
     watchPaths: [recordings],
+    // A Background job's children keep its priority (4) and its throttled disk: on a busy Mac Nemotron's 21 GB model
+    // then does not load and answer within its time limit (voiceTools.ts's nemotronTimeoutMs).
+    processType: "Standard",
     logFile,
   });
 }

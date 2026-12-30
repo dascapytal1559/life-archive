@@ -95,8 +95,10 @@ cased; and `guard/allow.json` (`{"multi": [...]}`), phrases that match a name an
 Each is printed as its file, line, column and rule, never the text found.
 
 To settle one, change the line: made-up data takes a plainly made-up value (an address at `example.com`, a street called
-Example Street, a number set aside for fiction). A phrase that is a product's or a shop's and no person's goes in the
-archive's own `guard/allow.json`, by the captain or firstmate, never in this repository, which would publish it.
+Example Street, a number set aside for fiction). An address only a service sends from, which code has to name, is let
+through whole by `server/privacyScan/scan.ts`: GitHub's and Discord's noreply, and nobody else's there. A phrase that is
+a product's or a shop's and no person's goes in the archive's own `guard/allow.json`, by the captain or firstmate, never
+in this repository, which would publish it.
 
 **Pictures.** A picture's pixels cannot be searched for a name, so a person opens each one. `tools/night/pictures.json` keeps
 those someone has looked at, each by the SHA-256 of its bytes with where it is and what it shows. A new picture, or one that

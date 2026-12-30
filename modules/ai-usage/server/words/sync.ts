@@ -25,12 +25,18 @@
 // a turn), and over every session after the warehouse's pass (../warehouse/pass.ts: each night) and by hand (`npm run
 // module -- ai-usage words`, `--again` to make it all again). The event index is only read. A sync over every session
 // puts in the words of Infinitary's calls too, which are in no session (calls.ts).
+//
+// A session whose file is on the NAS alone (../awayFiles.ts) keeps the words the index holds of it, and its turns without
+// any get a row saying why. syncAllWords, which the passes over every session run, then brings back the files of what
+// still lacks words, or of every session with `again`, a part at a time, and reads those sessions as any other.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { Effect } from "effect";
 import { type Db, transaction } from "life-archive/sdk/server.ts";
 import { charsOf } from "../../connectors/llm-sessions/entries.ts";
+import { AwayCopies, AwayNeeded, type AwayFile, type FromNas, inTurn, type Waiting } from "../awayFiles.ts";
 import { callsAfter, ContentMovedError, readsBack, readTurns } from "../content.ts";
 import { sessionFileAt } from "../folders.ts";
 import { asSaid, filesToRead, severalFiles } from "../sessionFiles.ts";
@@ -55,6 +61,8 @@ export interface WordsCounts {
   removed: number;
   unchanged: number;
   sessions: number;
+  /** Sessions to read whose files are on the NAS alone and did not come back (syncAllWords). */
+  onNas?: number;
 }
 
 /** A turn as the event index has it, with what reading it needs. */
@@ -105,6 +113,10 @@ const SAME: ReadonlyArray<keyof SaidRow & keyof IndexTurn> = ["event", "native",
 export interface SyncOptions {
   /** Only the sessions these events of the index are or are in (an import's touched events); every session unless said. */
   events?: Iterable<number>;
+  /** Only these sessions (llm_session ids), as a sync over every session reads them. */
+  sessions?: readonly number[];
+  /** Given each session to read whose files are on the NAS alone, left as the index has it. */
+  onNas?: (waiting: Waiting<number>) => void;
   /** Every turn read again, its row or not (`--again`). */
   again?: boolean;
   log?: (line: string) => void;
@@ -119,13 +131,16 @@ export interface SyncOptions {
 /** Sessions to a transaction of the word index. */
 const BATCH = 20;
 
+/** Why a turn has no words while its session's file is on the NAS alone; read once the file is brought back. */
+export const ON_NAS = "its file is on the NAS alone";
+
 /**
  * Brings the word index `words` up to date with the event index `ai` (see the top), reading the conversations' copies
  * in the archive's folder `dataDir`.
  */
-export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events, again = false, log = () => {}, classify, kept: copies = () => keptCopies(dataDir), trail = () => chatReads(dataDir) }: SyncOptions = {}): WordsCounts {
+export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events, sessions: only, onNas = () => {}, again = false, log = () => {}, classify, kept: copies = () => keptCopies(dataDir), trail = () => chatReads(dataDir) }: SyncOptions = {}): WordsCounts {
   const counts: WordsCounts = { read: 0, unread: 0, removed: 0, unchanged: 0, sessions: 0 };
-  const sessions = events === undefined ? null : sessionsOf(ai, [...events]);
+  const sessions = events !== undefined ? sessionsOf(ai, [...events]) : (only === undefined ? null : [...only]);
   if (sessions !== null && sessions.length === 0) return counts;
   const turns = indexTurns(ai, sessions);
   const rows = new Map(saidRows(words, sessions).map((row) => [row.turn, row]));
@@ -153,15 +168,19 @@ export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events
     });
   }
   const todo = new Set<number>();
+  /** Turns the index has as they are, read again only as they could not be read before. */
+  const retried = new Set<number>();
   for (const turn of turns) {
     const row = rows.get(turn.turn);
     // A full sync tries again what could not be read (its copy may have come since), but a subagent's session or what is left out.
-    const retry = sessions === null && row?.unread != null && !turn.subagent && row.unread !== CHATS_LEFT_OUT;
-    if (!again && !retry && row && SAME.every((key) => row[key] === turn[key])) {
+    const retry = events === undefined && row?.unread != null && !turn.subagent && row.unread !== CHATS_LEFT_OUT;
+    const same = row !== undefined && SAME.every((key) => row[key] === turn[key]);
+    if (!again && !retry && same) {
       counts.unchanged++;
       continue;
     }
     todo.add(turn.turn);
+    if (!again && same && row.unread !== ON_NAS) retried.add(turn.turn);
   }
   const done = () => {
     if (sessions === null) {
@@ -187,16 +206,62 @@ export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events
   let kept: ReadonlyMap<string, string> | undefined;
   const keptCopy = (file: string) => (kept ??= copies()).get(file);
   const reads = trail();
-  // A row of another turn under the same event (one the index made again) goes too, so an event is in one row.
-  const removeEvent = words.prepare("DELETE FROM said WHERE event = ?");
+  const holding = words.prepare("SELECT turn FROM said WHERE event = ? AND turn <> ?");
+  const setAside = words.prepare("UPDATE said SET event = -turn WHERE turn = ?");
+  const inIndex = ai.prepare("SELECT 1 FROM llm_turn WHERE id = ?");
+  /**
+   * An event is in one row, so another turn's row under this turn's event gives it up. One whose turn the index still
+   * has (an index made again numbers its events anew) keeps its words, which may be nowhere else while its file is on
+   * the NAS alone: it waits under an event no turn has until its own turn is placed or read. One whose turn has gone goes.
+   */
+  const freeEvent = ({ event, turn }: IndexTurn) => {
+    const other = holding.get(event, turn) as { turn: number } | undefined;
+    if (other) (inIndex.get(other.turn) ? setAside : remove).run(other.turn);
+  };
   const insert = words.prepare(
     `INSERT INTO said (turn, event, native, size, session, session_event, origin, project, file, role, pair, at, position, text, unread)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const place = words.prepare("UPDATE said SET event = ?, at = ?, session = ?, session_event = ?, project = ?, file = ?, pair = ?, position = ? WHERE turn = ?");
+  const away = new AwayCopies(dataDir);
+  /** A session whose files are on the NAS alone: its rows' words stay, in the turn's place as it is now, and a turn with no row gets one saying why. */
+  const keepAway = (session: readonly IndexTurn[], needs: AwayFile[]) => {
+    let lacking = again;
+    for (const turn of session) {
+      if (!todo.has(turn.turn)) continue;
+      const row = rows.get(turn.turn);
+      if (row && row.native === turn.native && row.size === turn.size) {
+        if (!retried.has(turn.turn)) {
+          freeEvent(turn);
+          place.run(turn.event, turn.at, turn.session, turn.session_event, turn.project, turn.file, turn.pair, turn.position, turn.turn);
+        }
+        if (row.unread === ON_NAS) lacking = true;
+        counts.unchanged++;
+        continue;
+      }
+      lacking = true;
+      remove.run(turn.turn);
+      freeEvent(turn);
+      insert.run(turn.turn, turn.event, turn.native, turn.size, turn.session, turn.session_event, turn.origin, turn.project, turn.file, turn.role, turn.pair, turn.at, turn.position, null, ON_NAS);
+      counts.unread++;
+    }
+    if (lacking) onNas({ item: session[0]!.session, needs });
+  };
   for (let i = 0; i < batches.length; i += BATCH) {
-    const read = batches.slice(i, i + BATCH).map((session) => ({ session, texts: sessionWords(session, several.get(session[0].session) ?? [], dataDir, classifying, keptCopy, reads) }));
+    const read = batches.slice(i, i + BATCH).map((session) => {
+      try {
+        return { session, texts: sessionWords(session, several.get(session[0].session) ?? [], dataDir, classifying, keptCopy, reads, away) };
+      } catch (error) {
+        if (error instanceof AwayNeeded) return { session, needs: error.needs };
+        throw error;
+      }
+    });
     transaction(words, () => {
-      for (const { session, texts } of read) {
+      for (const { session, texts, needs } of read) {
+        if (needs) {
+          keepAway(session, needs);
+          continue;
+        }
         counts.sessions++;
         session.forEach((turn, n) => {
           const said = texts[n];
@@ -204,7 +269,7 @@ export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events
           // A turn read for its neighbours alone changes only to be left out.
           if (!todo.has(turn.turn) && (!leftOut || rows.get(turn.turn)?.unread === CHATS_LEFT_OUT)) return;
           remove.run(turn.turn);
-          removeEvent.run(turn.event);
+          freeEvent(turn);
           insert.run(
             turn.turn, turn.event, turn.native, turn.size, turn.session, turn.session_event, turn.origin, turn.project, turn.file, turn.role,
             turn.pair, turn.at, turn.position, "text" in said ? stripCredentials(said.text) : null, "unread" in said ? said.unread : null,
@@ -218,6 +283,36 @@ export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events
   }
   return done();
 }
+
+/**
+ * Brings the word index up to date with every session, those whose files are on the NAS alone among them: syncWords, then
+ * each such session that lacks words (every one with `again`) once `nas` has brought its files back, a part at a time.
+ * One whose files do not come back keeps what the index holds of it, and is counted and said.
+ */
+export const syncAllWords = (ai: Db, words: DatabaseSync, dataDir: string, { nas, ...options }: Omit<SyncOptions, "events" | "sessions" | "onNas"> & { nas: FromNas }): Effect.Effect<WordsCounts, Error> =>
+  Effect.gen(function* () {
+    const { log = () => {} } = options;
+    const sync = (more: SyncOptions = {}) => Effect.try({
+      try: () => {
+        const waiting: Array<Waiting<number>> = [];
+        return { counts: syncWords(ai, words, dataDir, { ...options, ...more, onNas: (one) => waiting.push(one) }), waiting };
+      },
+      catch: (error) => error as Error,
+    });
+    const { counts, waiting } = yield* sync();
+    if (waiting.length > 0) log(`${waiting.length} ${waiting.length === 1 ? "session needs files" : "sessions need files"} that are on the NAS alone`);
+    const stuck = yield* inTurn({
+      dataDir, nas, waiting, log,
+      work: (sessions) => sync({ sessions }).pipe(Effect.map((part) => {
+        for (const key of ["read", "unread", "removed", "sessions"] as const) counts[key] += part.counts[key];
+        return part.waiting;
+      })),
+    });
+    const why = new Map<string, number>();
+    for (const one of stuck) why.set(one.why, (why.get(one.why) ?? 0) + 1);
+    for (const [reason, n] of why) log(`${n} ${n === 1 ? "session keeps" : "sessions keep"} the words the index had: on the NAS alone, and not brought back (${reason})`);
+    return { ...counts, onNas: stuck.length };
+  });
 
 /** Where the exchange before the one `session[index]` is in begins: its prompts, whatever replies it has. */
 function exchangeBefore(session: readonly IndexTurn[], index: number): number {
@@ -318,8 +413,8 @@ function saidRows(words: DatabaseSync, sessions: number[] | null): SaidRow[] {
 
 type Words = { text: string } | { unread: string };
 
-/** The words of `turns` (one session's, in order), each its text or why it could not be read; `files`, the session's when it is in several. */
-function sessionWords(turns: IndexTurn[], files: readonly string[], dataDir: string, classify: () => Classify, keptCopy: (file: string) => string | undefined, trail: readonly ChatRead[]): Words[] {
+/** The words of `turns` (one session's, in order), each its text or why it could not be read; `files`, the session's when it is in several. AwayNeeded when a file they need is on the NAS alone. */
+function sessionWords(turns: IndexTurn[], files: readonly string[], dataDir: string, classify: () => Classify, keptCopy: (file: string) => string | undefined, trail: readonly ChatRead[], away: AwayCopies): Words[] {
   const first = turns[0];
   const reads = trail.filter(({ reader }) => mayBeBy(reader, first));
   const all = (unread: string): Words[] => turns.map(() => ({ unread }));
@@ -345,6 +440,8 @@ function sessionWords(turns: IndexTurn[], files: readonly string[], dataDir: str
   const asIndexed = (turn: IndexTurn) => read.map((heard) => heard.get(turn.native)).find((said) => said !== undefined && (turn.size === null || charsOf(said.text) === turn.size));
   for (const path of paths) {
     if (read.length > 0 && turns.every(asIndexed)) break;
+    const needs = away.sessionNeeds(first.origin === "grok-cli", path);
+    if (needs.length > 0) throw new AwayNeeded(needs);
     try {
       read.push(warehouseWords(first.origin, path, first.account ?? "", classify()));
     } catch (error) {

@@ -1,19 +1,19 @@
-// The encrypted iPhone backup's password, kept in the login Keychain for the imports that read the backup
-// (backupPassword.ts):
+// The encrypted iPhone backup's password, kept for the imports that read the backup (backupPassword.ts says
+// where):
 //
 //   npm run module -- friend-map iphone-backup-password <word>, where <word> is:
 //
-//   save                        asks for the password, typed twice with nothing shown, and keeps it in the Keychain.
+//   save                        asks for the password, typed twice with nothing shown, and keeps it.
 //                               When the backup Finder took last is encrypted, it first checks that the password
 //                               opens it, and keeps nothing when it does not; one not yet finished cannot check it,
 //                               and the password is kept unchecked.
 //   check [<backup folder>]     says whether the backup (Finder's last, by default) is encrypted, whether the saved
 //                               password (or, with none saved, the one typed) opens it, and whether it holds the
 //                               phone's call history
-//   forget                      removes it from the Keychain
+//   forget                      removes it
 //
-// The password is never a file, printed, logged, an argument or an environment variable; what is said of it is whether
-// it opens the backup. Off macOS there is no Keychain: each import that opens an encrypted backup asks for it instead.
+// The password is never in a file of its own, printed, logged, an argument or an environment variable; what is said of
+// it is whether it opens the backup. Off macOS there is no Keychain: each import that opens an encrypted backup asks for it instead.
 
 import "life-archive/sdk/command.ts";
 import { homedir } from "node:os";
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Effect } from "effect";
 import { archiveFolder } from "life-archive/sdk/connector.ts";
-import type { SecretStore } from "life-archive/sdk/server.ts";
+import { signInsPlace, type SecretStore } from "life-archive/sdk/server.ts";
 import { WrongBackupPassword } from "./backupCrypto.ts";
 import { backupPassword, hiddenLine, PASSWORD_NAME, passwordStore } from "./backupPassword.ts";
 import { CALL_HISTORY_DOMAIN, CALL_HISTORY_PATH } from "./call-history/extract.ts";
@@ -75,7 +75,7 @@ export async function savePassword(password: string, store: SecretStore, against
     : check!.kind === "unencrypted" ? `${against.location} is not encrypted yet, so it could not be checked: run check after the first encrypted backup`
     : check!.kind === "unfinished" ? `${against.location} has not finished, so it could not be checked: let it finish, or take it again, then run check`
     : `it opens ${against.location}`;
-  return [`The iPhone backup's password is saved in the Keychain; ${checked}.`];
+  return [`The iPhone backup's password is saved in ${signInsPlace()}; ${checked}.`];
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -99,7 +99,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       if (store === null) console.log("This is not a Mac: no password is kept here to forget.");
       else {
         await Effect.runPromise(store.remove(PASSWORD_NAME));
-        console.log("The iPhone backup's password is no longer in the Keychain.");
+        console.log(`The iPhone backup's password is no longer in ${signInsPlace()}.`);
       }
     } else throw new Error(usage);
   } catch (error) {

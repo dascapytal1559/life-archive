@@ -45,7 +45,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Data, Effect } from "effect";
-import { ArchiveCommands, dayKey, durationText, EXPORTS_FOLDER, takeLock } from "life-archive/sdk/server.ts";
+import { ArchiveCommands, dayKey, durationText, EXPORTS_FOLDER, signInsPlace, takeLock } from "life-archive/sdk/server.ts";
 import { APP_CALLS_IDS } from "../../connectors/call-history/apps.ts";
 import { copyCalls, type ExtractedCalls } from "../../connectors/call-history/extract.ts";
 import { readStatus, withBackup } from "../../connectors/iphoneBackup.ts";
@@ -498,7 +498,7 @@ const openVolume = Effect.fn("openVolume")(function* (options: TopupOptions) {
   if (state.success === null || !state.success.locked) return { kind: "none" } satisfies VolumeOpened;
   if (options.dryRun) return { kind: "dry-run", name } satisfies VolumeOpened;
   const password = yield* Effect.result(Effect.tryPromise(() => options.volumePassword?.() ?? Promise.resolve(null)));
-  if (password._tag === "Failure") return { kind: "failed", why: `the ${name} volume is locked, and its password could not be read from the Keychain (${errorText(password.failure)})` } satisfies VolumeOpened;
+  if (password._tag === "Failure") return { kind: "failed", why: `the ${name} volume is locked, and its password could not be read from ${signInsPlace()} (${errorText(password.failure)})` } satisfies VolumeOpened;
   if (password.success === null) return { kind: "failed", why: `the ${name} volume is locked, and no password for it is saved (${VOLUME_SAVE_COMMAND})` } satisfies VolumeOpened;
   const unlocked = yield* Effect.result(volumes.unlock(state.success.uuid, password.success));
   if (unlocked._tag === "Failure") return { kind: "failed", why: `the ${name} volume is locked, and unlocking it failed (${unlocked.failure.message})` } satisfies VolumeOpened;

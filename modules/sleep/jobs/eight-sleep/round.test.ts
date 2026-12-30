@@ -7,16 +7,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { ArchiveCommands, type Mail, MailFailed, type MailFound, moduleDatabaseFile, Notifier, openModuleDatabase, RunFailed } from "life-archive/sdk/server.ts";
+import { ArchiveCommands, type Mail, MailFailed, type MailFound, moduleDatabaseFile, Notifier, openModuleDatabase, RunFailed, wallClock } from "life-archive/sdk/server.ts";
 import { SLEEP_DATABASE } from "../../server/db.ts";
 import { SLEEP } from "../../wire.ts";
 import { CONNECTOR, EXPORT_FILE, EXPORT_SENDER, exportIn, PLATFORM_FOLDER } from "./mail.ts";
 import { type RoundOptions, watchRound } from "./round.ts";
 import { EMPTY_STATE, readState, type RoutineState, stateFile, writeState } from "./state.ts";
 
-// Times made in this machine's own zone, as the routine reckons its days.
-const at = (wall: string) => new Date(wall).getTime();
-const iso = (wall: string) => new Date(wall).toISOString();
+// Times in the archive's zone, as the routine reckons its days, whatever the machine's is.
+const at = (wall: string) => wallClock(wall.slice(0, 10), wall.slice(11, 16));
+const iso = (wall: string) => new Date(at(wall)).toISOString();
 const NOW = at("2026-12-08T09:00:00");
 /** Eight Sleep's sender, as a search says it. */
 const EIGHT_SLEEP = `Privacy <privacy${EXPORT_SENDER}>`;
@@ -63,6 +63,7 @@ function fakeArchive(found: Array<Omit<MailFound, "subject">>, failing?: string,
     });
   const mail: Mail = {
     search: (query) => asked(["search", query], found.map((one) => ({ ...one, subject: "Your data" }))),
+    words: () => Effect.die("the routine reads no message"),
     image: () => Effect.die("the routine asks for no image"),
     attachment: (id, name) => asked(["attachment", String(id), name], { name, content: Buffer.from(EXPORT) }),
   };

@@ -215,6 +215,7 @@ describe("a picture from his email", () => {
   /** Made-up mail: message 7 holds IMG_0001.PNG and IMG_0002.HEIC, any other is not there, and none is answered for 500. */
   const mail: Mail = {
     search: () => Effect.die("the inventory searches no mail"),
+    words: () => Effect.die("the inventory reads no message"),
     attachment: () => Effect.die("the inventory asks for no attachment"),
     image: (message, image) => {
       const failed = (words: string, unanswered = false) => Effect.fail(new MailFailed({ message: words, unanswered }));

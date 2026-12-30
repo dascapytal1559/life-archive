@@ -32,6 +32,7 @@ export const FRIEND_MAP_PRIVACY: ModulePrivacy = {
   ],
   guards: [
     "the Events tables' drawers read a hangout's or a call's note only when he opens it to edit, each read kept in the trail; the tables, the calendar and the record of edits never hold its words; at the agents' door every key reads his notes and drafts directly (`friend_map_people`: his note for a person and his drafts to them; `friend_map_catch_ups`: his notes on hangouts and calls), and the call log keeps a call's op, never their words",
+    "this Mac's exports (`jobs/macExports/emailedPackage.ts`) ask his mail service (mail-axi), with the archive's key, only while a Discord data package is awaited: for the headers of messages about one, and the words of the one that answers the request, looked through for its link and kept nowhere; that service's log keeps each search and read; the link, with which anyone could download the package, is in no log, note or state",
   ],
   open: [
     "people's tags and locations (a city, a state or a country)",

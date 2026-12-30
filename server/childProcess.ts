@@ -61,14 +61,25 @@ export const stopProcess = (running: Running, graceMs = STOP_GRACE_MS): Effect.E
 export class RunFailed extends Data.TaggedError("RunFailed")<{ readonly message: string; readonly code?: number }> {}
 
 /**
- * Runs a program, held in a scope until it has exited (interrupted, it is stopped: SIGTERM, then SIGKILL after 5 s):
- * its output, or a RunFailed with its exit code and the end of what it wrote to stderr.
+ * `program` with `args`, out of the background a Background launchd job (jobs.ts's processType) holds everything it
+ * starts in: priority 4 and a throttled disk. taskpolicy's `-a` is the one of its flags that lifts it (31 and up; `-B`,
+ * the tiers and a clamp left it at 4 on macOS 27), and changes nothing under a Standard job. It becomes the program, so
+ * the process started is the one stopped. Off macOS there is no such background, and the program runs as it is.
  */
-export const run = (program: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string } = {}): Effect.Effect<{ stdout: string }, RunFailed> =>
+const inForeground = (program: string, args: string[]): string[] =>
+  process.platform === "darwin" ? ["/usr/sbin/taskpolicy", "-a", program, ...args] : [program, ...args];
+
+/**
+ * Runs a program, held in a scope until it has exited (interrupted, it is stopped: SIGTERM, then SIGKILL after 5 s):
+ * its output, or a RunFailed with its exit code and the end of what it wrote to stderr. `foreground` runs it as macOS
+ * runs an app's programs, though a Background launchd job starts it (inForeground).
+ */
+export const run = (program: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string; foreground?: boolean } = {}): Effect.Effect<{ stdout: string }, RunFailed> =>
   Effect.scoped(
     Effect.gen(function* () {
+      const [started, ...given] = options.foreground ? inForeground(program, args) : [program, ...args];
       const { child, exited } = yield* spawnScoped(() =>
-        spawn(program, args, { cwd: options.cwd, env: options.env, stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] }),
+        spawn(started!, given, { cwd: options.cwd, env: options.env, stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] }),
       );
       let stdout = "";
       let stderr = "";

@@ -30,10 +30,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
-import { admittedHosts, AiService, archiveUrl, defineModule, Effect, Layer, liveVoiceTools } from "life-archive/sdk/server.ts";
+import { AiService, archiveUrl, defineModule, Effect, Layer, liveVoiceTools, tailnetOrigin } from "life-archive/sdk/server.ts";
 import { writeMadeUpInspirations } from "./fixtures/inspirations.ts";
 import { inspirationsAgents } from "./server/agents.ts";
-import { downloadsFolder, keepDownloadsSwept, phoneOrigin } from "./server/downloads.ts";
+import { downloadsFolder, keepDownloadsSwept } from "./server/downloads.ts";
 import { INSPIRATION_HELP, INSPIRATION_OPTIONS, runInspirationCommand } from "./server/cli.ts";
 import { INSPIRATIONS_DATABASE, INSPIRATIONS_DB } from "./server/db.ts";
 import { Embedder, embedderLayer } from "./server/embedder.ts";
@@ -70,7 +70,7 @@ export default defineModule<AiService | Embedder | FetchFibers>({
         fetch: (link, platform, temp) => (platform === X ? fetchXPost(link, temp, fetchSetup(log)) : fetchOnHost(link, platform, temp, fetchSetup(log))),
         download: (link, platform, temp) => (platform === X ? downloadXPost(link, temp, macX) : downloadOnHost(link, platform, temp, visitReach())),
         // His files are answered on the archive's own address, and on the tailnet's for his phone.
-        origins: { mac: archiveUrl(), phone: phoneOrigin(admittedHosts()) },
+        origins: { mac: archiveUrl(), phone: tailnetOrigin() },
       },
       (effect) => Effect.provide(effect, liveVoiceTools()),
     ),

@@ -8,7 +8,8 @@
 //                                                           their content
 //   event-content <event> | --latest <origin>[/<how>] [--last <n>] [--why <words>] [--json] [--redacted]
 //                                                           the text behind an event of the index, read from the
-//                                                           archive's copy (content.ts), kept in the trail of content
+//                                                           archive's copy (content.ts), brought back from the NAS
+//                                                           first when it has left, kept in the trail of content
 //                                                           reads before it is printed, with the reader and --why
 //   transcripts-search <words...> [--all] [--before <time>] [--limit <n>] [--why <words>] [--json]
 //   transcripts-read <turn> [--around <n>] [--why <words>] [--json]
@@ -19,8 +20,8 @@
 // `npm run module -- ai-usage` (cli.ts) is the warehouse's, T3's and the transcripts' own command.
 
 import { homedir } from "node:os";
-import { dayKey, isDay, LOCALE, type ModuleLive, type ModuleStore, readerFromEnvironment, type ReadScope, redactText, timeOfDay, when, zonePlace } from "life-archive/sdk/server.ts";
-import { latestLlmSession, readLlmContent } from "./content.ts";
+import { dayKey, isDay, LOCALE, type ModuleLive, type ModuleStore, openNasRestic, readerFromEnvironment, type ReadScope, redactText, runPromise, timeOfDay, when, zonePlace } from "life-archive/sdk/server.ts";
+import { latestLlmSession, openLlmContent } from "./content.ts";
 import { manifest as grokBot } from "../connectors/grok-bot/manifest.ts";
 import { manifest as llmSessions } from "../connectors/llm-sessions/manifest.ts";
 import { EVENT_KINDS, EventIndex, type EventRow } from "./events.ts";
@@ -110,7 +111,7 @@ export async function aiUsageCommand(command: string, args: readonly string[], p
     if (latest === null) throw new Error(`no session of ${values.latest} among the agents' conversations in the index (their origins: ${CONVERSATION_ORIGINS.join(", ")})`);
     event = latest;
   } else event = id(args[0], "event");
-  const read = readLlmContent(db, folder, event);
+  const read = await runPromise(openLlmContent(db, folder, event, { nas: { restic: openNasRestic } }));
   if (!read) throw new Error(`no event ${args[0]}`);
   // Kept in the trail before it is printed.
   const scope: ReadScope = { event, kind: read.kind, latest: values.latest, last };

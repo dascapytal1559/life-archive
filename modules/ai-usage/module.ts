@@ -9,7 +9,7 @@
 // door's calendar_day says a day's AI usage by, fourth among the kinds); its four tables (server/tabs/: LLM,
 // Prompts, Agent sessions, LLM tags), which the Events page's Tables lists; its route at the core's old addresses
 // (server/http.ts: Usage's answer, server/usage.ts, and a session's pages from a row's drawer); its commands of `npm run archive` (server/commands.ts: events, event-content);
-// its nightly work before the NAS backup's snapshot (server/nightly.ts: the transcripts, the warehouse's pass, T3's
+// its nightly work before the NAS backup's snapshot (server/nightly.ts: the transcripts, other computers' among them, the warehouse's pass, T3's
 // filing) and the folders it keeps for ever; its made-up data for the testing data (fixtures/); and its lines of the
 // privacy policy (server/privacy.ts); and its two tools at the agents' door, ai_usage_transcripts_search and ai_usage_transcripts_read,
 // over the word index of what was said (server/words/). `npm run module -- ai-usage` is its own command (cli.ts), and demo.ts its half of the static

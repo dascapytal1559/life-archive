@@ -124,10 +124,10 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
     // Agreed 9 December 2026: the NAS holds the only copy of what left, and nothing looked whether it still does.
     const look = (nas = Effect.succeed(restic) as Effect.Effect<Restic, Error>) => runPromise(checkAway({ dataDir, restic: nas, log: (line) => lines.push(line) }));
     for (let i = 0; i < 3; i++) await night();
-    expect(await look(Effect.fail(new Error("the NAS must not be asked")))).toEqual({ versions: 0, lost: [] });
+    expect(await look(Effect.fail(new Error("the NAS must not be asked")))).toEqual({ versions: 0, looked: 0, lost: [] });
     await snapshot(NIGHT);
     await leave(NIGHT + 3 * DAY);
-    expect(await look()).toEqual({ versions: 2, lost: [] });
+    expect(await look()).toEqual({ versions: 2, looked: 2, lost: [] });
     // The record of version 1 says another size than the snapshot holds, and version 9 is one it never held.
     const kept = JSON.parse(readFileSync(awayFile(dataDir, "store"), "utf8")) as AwayVersions;
     const record: AwayVersions[string] = { ...kept["threads.db"], 9: kept["threads.db"][2] };

@@ -1,6 +1,7 @@
 // What was said on the captain's calls with Infinitary's first mate, by both sides, which its database keeps in its
 // table call_words (one row a stretch of one side's words, `who` captain or voice) until the captain deletes the call.
-// Two steps, each night (../nightly.ts):
+// Another of the owner's computers whose Infinitary the settings name is asked for its own calls' words the same night
+// (../nightlyComputers.ts), and they are kept with these. Two steps, each night (../nightly.ts):
 //
 //   takeCalls    copies the words into calls.sqlite in modules/ai-usage/ of the archive's folder. A call deleted in
 //                Infinitary since stays there, marked gone, as a dictation does. The word index cannot be the record of
@@ -64,7 +65,11 @@ const CALLS_DATABASE: ModuleDatabase = {
 
 const callsFile = (folder: string): string => join(moduleFolder(folder, AI_USAGE), CALLS_DB);
 
-interface CallWordsRow {
+/** Whether an Infinitary database keeps calls' words (one from before it did has no such table), and then all of them: sqlite3's -json gives the second as CallWordsRow too. */
+export const HAS_CALL_WORDS = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'call_words'";
+export const CALL_WORDS = "SELECT call_id AS call, piece, started_at AS started, length_ms AS length, at_ms AS at, seq, who, words FROM call_words ORDER BY started_at, call_id, at_ms, seq";
+
+export interface CallWordsRow {
   call: string;
   piece: string;
   started: number;
@@ -81,10 +86,8 @@ function callWords(data: string): CallWordsRow[] | null {
   if (!existsSync(file)) return null;
   const source = new DatabaseSync(readOnlyAddress(file), { readOnly: true });
   try {
-    if (!source.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'call_words'").get()) return null;
-    return source
-      .prepare("SELECT call_id AS call, piece, started_at AS started, length_ms AS length, at_ms AS at, seq, who, words FROM call_words ORDER BY started_at, call_id, at_ms, seq")
-      .all() as unknown as CallWordsRow[];
+    if (Object.values(source.prepare(HAS_CALL_WORDS).get()!)[0] === 0) return null;
+    return source.prepare(CALL_WORDS).all() as unknown as CallWordsRow[];
   } finally {
     source.close();
   }
@@ -100,15 +103,24 @@ export interface CallsTaken {
 /** The words of Infinitary's calls (in its data folder `data`) taken into the archive's folder `folder` (see the top); null when there are none to read there, which marks nothing gone. */
 export function takeCalls(folder: string, data: string, now = Date.now()): CallsTaken | null {
   const rows = callWords(data);
-  if (rows === null) return null;
+  return rows === null ? null : keepCalls(folder, data, rows, now);
+}
+
+/**
+ * Every call's words in one Infinitary's data folder (`data`, its path on its own computer) kept in the archive's folder
+ * `folder`. A call is the Infinitary's that last had it (its first mate can move to another computer), and only
+ * that Infinitary's are found deleted: another's are not in `rows`.
+ */
+export function keepCalls(folder: string, data: string, rows: readonly CallWordsRow[], now = Date.now()): CallsTaken {
+  const project = join(data, "firstmate", "home");
   const calls = new Map<string, CallWordsRow[]>();
   for (const row of rows) calls.set(row.call, [...(calls.get(row.call) ?? []), row]);
   const { db } = openModuleDatabase(callsFile(folder), CALLS_DATABASE);
   try {
     return transaction(db, () => {
-      const known = db.prepare("SELECT id, length_ms AS length, gone_at AS gone FROM call WHERE call_id = ?");
+      const known = db.prepare("SELECT id, length_ms AS length, project, gone_at AS gone FROM call WHERE call_id = ?");
       const add = db.prepare("INSERT INTO call (call_id, started_at, length_ms, project) VALUES (?, ?, ?, ?)");
-      const change = db.prepare("UPDATE call SET length_ms = ?, gone_at = NULL, revision = revision + 1 WHERE id = ?");
+      const change = db.prepare("UPDATE call SET length_ms = ?, project = ?, gone_at = NULL, revision = revision + 1 WHERE id = ?");
       const keep = db.prepare(
         `INSERT INTO piece (call, piece, who, at_ms, seq, words) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (call, piece) DO UPDATE SET words = excluded.words WHERE words <> excluded.words`,
@@ -118,15 +130,15 @@ export function takeCalls(folder: string, data: string, now = Date.now()): Calls
       let changed = 0;
       for (const [callId, pieces] of calls) {
         const length = Math.max(...pieces.map((piece) => piece.length));
-        const before = known.get(callId) as { id: number; length: number; gone: number | null } | undefined;
-        const id = before?.id ?? Number(add.run(callId, pieces[0]!.started, length, join(data, "firstmate", "home")).lastInsertRowid);
+        const before = known.get(callId) as { id: number; length: number; project: string; gone: number | null } | undefined;
+        const id = before?.id ?? Number(add.run(callId, pieces[0]!.started, length, project).lastInsertRowid);
         let differs = Number(drop.run(id, JSON.stringify(pieces.map(({ piece }) => piece))).changes);
         for (const { piece, who, at, seq, words } of pieces) differs += Number(keep.run(id, piece, who, at, seq, words).changes);
-        if (before && differs === 0 && before.length === length && before.gone === null) continue;
-        if (before) change.run(length, id);
+        if (before && differs === 0 && before.length === length && before.project === project && before.gone === null) continue;
+        if (before) change.run(length, project, id);
         changed++;
       }
-      const gone = db.prepare("UPDATE call SET gone_at = ?, revision = revision + 1 WHERE gone_at IS NULL AND call_id NOT IN (SELECT value FROM json_each(?))").run(now, JSON.stringify([...calls.keys()]));
+      const gone = db.prepare("UPDATE call SET gone_at = ?, revision = revision + 1 WHERE gone_at IS NULL AND project = ? AND call_id NOT IN (SELECT value FROM json_each(?))").run(now, project, JSON.stringify([...calls.keys()]));
       return { calls: calls.size, changed, gone: Number(gone.changes) };
     });
   } finally {
@@ -134,10 +146,11 @@ export function takeCalls(folder: string, data: string, now = Date.now()): Calls
   }
 }
 
-/** What a take did, in a line, counts only. */
-export function callsLine(taken: CallsTaken | null): string {
-  if (taken === null) return "Infinitary's calls: no words of any here to read";
-  return `Infinitary's calls: the words of ${taken.calls} read, ${taken.changed} new or changed; ${taken.gone} found deleted in it since, kept here`;
+/** What a take did, in a line, counts only; `computer` is the other computer they were asked of. */
+export function callsLine(taken: CallsTaken | null, computer?: string): string {
+  const of = computer === undefined ? "Infinitary's calls" : `Infinitary's calls on ${computer}`;
+  if (taken === null) return `${of}: no words of any ${computer === undefined ? "here" : "there"} to read`;
+  return `${of}: the words of ${taken.calls} read, ${taken.changed} new or changed; ${taken.gone} found deleted in it since, kept here`;
 }
 
 export class CallsError extends Data.TaggedError("CallsError")<{ readonly message: string }> {}

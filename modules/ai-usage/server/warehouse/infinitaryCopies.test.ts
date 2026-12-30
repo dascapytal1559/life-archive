@@ -4,7 +4,7 @@
 // the computer the session ran on among them.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
@@ -14,6 +14,7 @@ import { dayKey, type Db, setMeta } from "life-archive/sdk/server.ts";
 import { calendarTokens } from "../calendarTokens.ts";
 import { INFINITARY_FILED_KEY, openAiUsage } from "../db.ts";
 import { transcriptsFolder } from "../folders.ts";
+import { compressConversation } from "../../fixtures/compressedConversation.ts";
 import { usageAnswer } from "../usage.ts";
 import { openWords } from "../words/db.ts";
 import { syncWords } from "../words/sync.ts";
@@ -126,4 +127,28 @@ it("passes Infinitary's copy over when the archive has the client's file, which 
   mkdirSync(join(root, "home", ".claude-infinitary-aa11bb22", "projects"), { recursive: true });
   expect(await pass(sources())).toMatchObject({ files: 1, indexed: 1 });
   expect(bookmarked()).toEqual([{ path: join(root, "home", rel), outcome: "indexed" }]);
+});
+
+// What is asked: a conversation Infinitary compressed is the same one. One read plain is not read again, and one first
+// met compressed is indexed under its plain name, its words found while no other copy of it is here.
+it("reads a conversation Infinitary has compressed as the plain file it was", async () => {
+  const copy = copyIn(join(root, "infinitary"));
+  utimesSync(copy, 1_798_000_000.1234567, 1_798_000_000.1234567);
+  const sources = warehouseSources(join(root, "home"), null, join(root, "infinitary"));
+  expect(await pass(sources)).toMatchObject({ files: 1, indexed: 1 });
+  compressConversation(copy);
+  compressConversation(copy.replace(/\.jsonl$/, ".served.jsonl"));
+  expect(await pass(sources)).toMatchObject({ files: 1, read: 0 });
+
+  db.exec("DELETE FROM llm_file; DELETE FROM llm_turn; DELETE FROM llm_session; DELETE FROM event");
+  expect(await pass(sources)).toMatchObject({ files: 1, indexed: 1, leftOut: {} });
+  expect(indexed()).toEqual([{ file: copy, device: null }]);
+  expect(bookmarked()).toEqual([{ path: copy, outcome: "indexed" }]);
+  const words = openWords(join(root, "words.sqlite"));
+  try {
+    syncWords(db, words, dataDir, { kept: () => keptCopies(dataDir, sources), trail: () => [] });
+    expect(words.prepare("SELECT text FROM said ORDER BY position").all()).toEqual([{ text: "Sow the broad beans." }, { text: "Sown in two rows." }]);
+  } finally {
+    words.close();
+  }
 });

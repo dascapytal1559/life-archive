@@ -24,7 +24,7 @@ import { joinPieces, longClock, NEMOTRON_MAX_SECONDS, parsePiece, parseSegments,
 
 /**
  * A transcription that did not come back. `lasting` when trying again cannot help (OpenSuperWhisper set to Whisper,
- * say); `timedOut` when Nemotron ran past the time its recording's length gives it (a configuration error, or a hang);
+ * say); `timedOut` when Nemotron ran past the time its recording's length gives it (a Mac too busy for it, a configuration error, or a hang);
  * `turn` when Nemotron never ran, as it did not get its turn on the heavy-run lock (modelTurn.ts): `waited`, its
  * wait ran past its limit, so nothing is wrong and a later try runs it; `refused`, the lock could not be taken.
  */

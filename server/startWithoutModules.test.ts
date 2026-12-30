@@ -25,6 +25,7 @@ import { gardenEnv } from "./fixtures/garden.ts";
 import { CORE_ONLY_FILE } from "./manager/coreOnly.ts";
 import { MCP_PATH } from "./mcp/http.ts";
 import { McpKeys } from "./mcp/keys.ts";
+import { TIME_ZONE } from "../src/time.ts";
 import type { ModulesAnswer } from "../viewer/modulesWire.ts";
 import type { PageSettings } from "../viewer/wire.ts";
 
@@ -38,8 +39,8 @@ const TRIPWIRE = "pond";
 const ENDER = "shed";
 /** A ready module settings.json switches off, which ends the process too, were it ever imported, and which a start with modules would offer to add. */
 const DORMANT = "orchard";
-/** The made-up archive's settings.json. */
-const SETTINGS = `{"pages":"all","modules":{"${DORMANT}":false}}\n`;
+/** The made-up archive's settings.json, in the zone its core is made in here: without it the server would take the machine's, and refuse the core. */
+const SETTINGS = `{"timeZone":"${TIME_ZONE}","pages":"all","modules":{"${DORMANT}":false}}\n`;
 /** A backup two days old and more, which the prune deletes. */
 const OLD_BACKUP = "2020-01-01T000000-made-up.sqlite";
 const NOTE = { since: "2026-11-19T08:00:00.000Z", why: "shed ends the server as it starts" };

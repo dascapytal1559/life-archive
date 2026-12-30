@@ -17,6 +17,11 @@
 //
 // A subagent's file (<project folder>/<session id>/subagents/agent-<id>.jsonl) is a session of its own, its lines all
 // the subagent's (isSidechain), its id <session id>/agent-<id> and its parent the session.
+//
+// A forked subagent's file opens with a fork-context-ref, then a copy of the parent's message that called it under a new
+// entry id (the message's id and usage are the parent's, and each fork the message called has a copy), then its brief,
+// as text beside that call's result. Its session begins at the brief, a prompt; what is before it is the parent's, and
+// counts there.
 
 import { basename, dirname } from "node:path";
 import { charsOf, type Entry, joinReply, promptText, SYNTHETIC_MODEL } from "../../connectors/llm-sessions/entries.ts";
@@ -37,6 +42,13 @@ export function turnStart(entry: Entry, { subagent = false } = {}): { start: "pr
   if (source !== undefined) return { start: "prompt", source };
   if (typeof content === "string" || blocks?.some((b) => b?.type === "text" || b?.type === "image")) return { start: "prompt" };
   return null;
+}
+
+/** Whether a user entry is a forked subagent's brief: words beside the result of the call that made it. */
+function isForkBrief(entry: Entry): boolean {
+  const content = (entry.message as { content?: unknown } | undefined)?.content;
+  const blocks = Array.isArray(content) ? (content as Array<{ type?: unknown }>) : [];
+  return entry.type === "user" && ["tool_result", "text"].every((type) => blocks.some((b) => b?.type === type));
 }
 
 /** A message's usage as tokens: input counts the cached tokens too. */
@@ -93,6 +105,8 @@ export function readClaudeSession(
   let cost: number | undefined;
   let current: Gathering | null = null;
   let calls: ToolCall[] = [];
+  /** In a forked subagent's file, before its brief: the lines are its parent's. */
+  let parents = false;
   const flush = () => {
     if (current?.first && current.texts.length + current.toolCalls > 0) {
       const model = mostOf(current.models);
@@ -116,6 +130,10 @@ export function readClaudeSession(
     project ??= text(entry, "cwd");
     entrypoint ??= text(entry, "entrypoint");
     version = text(entry, "version") ?? version;
+    if (subagent && entry.type === "fork-context-ref") parents = true;
+    const start = turnStart(entry, { subagent }) ?? (parents && isForkBrief(entry) ? { start: "prompt" as const } : null);
+    if (start) parents = false;
+    if (parents) continue;
     const at = msOf(entry.timestamp);
     if (at !== null) {
       startedAt = Math.min(startedAt, at);
@@ -123,7 +141,6 @@ export function readClaudeSession(
     }
     if (entry.type === "cost-state" && typeof entry.totalCostUSD === "number") cost = entry.totalCostUSD;
     const uuid = text(entry, "uuid");
-    const start = turnStart(entry, { subagent });
     if (start) {
       if (uuid === undefined || at === null) {
         tally("entries with no id or time, passed over");

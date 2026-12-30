@@ -8,6 +8,9 @@
 // exported. The environment naming one decides: LIFE_ARCHIVE_DATA=/tmp/testing runs on that folder alone, whatever
 // .env.local names.
 //
+// The folder may be on a locked volume (LIFE_ARCHIVE_VOLUME, docs/locked-volume.md): while that is not open, archiveFolder
+// refuses as it does with none named, saying where to unlock it.
+//
 // FRIEND_MAP_DATA, the name friend-map gave the folder while the archive was friend-map's, is refused wherever it is
 // set (ArchiveNameRetired), never passed over: a habit like FRIEND_MAP_DATA=/tmp/testing in the environment would
 // otherwise run on the real archive .env.local names.
@@ -29,6 +32,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { listedAddresses, phoneOrigin } from "./hostNames.ts";
+import { ArchiveLocked, type ArchiveVolume, isOpen, refuseOutside, VolumeMisset, volumeFolders, volumeOn } from "./volume/volume.ts";
 
 // From this file's own path, not `new URL("..", import.meta.url)`: a component's test (jsdom) has that URL rewritten
 // to one no file is at. With the folder's closing slash, as a URL of a folder has it.
@@ -71,11 +76,46 @@ export class ArchiveNotNamed extends Error {
   }
 }
 
-/** The archive's folder (see the top of this file): the one named, else ArchiveNotNamed. */
+/**
+ * The archive's folder (see the top of this file): the one named, else ArchiveNotNamed. On a locked volume
+ * (LIFE_ARCHIVE_VOLUME) it throws ArchiveLocked while the volume is not open, so nothing opens an empty archive in its place.
+ */
 export function archiveFolder({ root = REPO, env = process.env }: { root?: string; env?: NodeJS.ProcessEnv } = {}): string {
   const named = namedArchiveFolder({ root, env });
   if (named === null) throw new ArchiveNotNamed(root);
+  refuseLocked({ root, env });
   return named;
+}
+
+/** The locked volume this process's archive is on; null with none, the default, and for a process on another archive's folder than .env.local's. */
+export function archiveVolume({ root = REPO, env = process.env }: { root?: string; env?: NodeJS.ProcessEnv } = {}): ArchiveVolume | null {
+  const uuid = ownArchiveSetting("LIFE_ARCHIVE_VOLUME", { root, env });
+  if (!uuid) return null;
+  const folder = namedArchiveFolder({ root, env });
+  if (folder === null) throw new ArchiveNotNamed(root);
+  return volumeOn(uuid, folder);
+}
+
+/** ArchiveLocked while the archive is on a volume that is not open, and VolumeMisset when its folder leads off the open one. */
+export function refuseLocked(options: { root?: string; env?: NodeJS.ProcessEnv } = {}): void {
+  const volume = archiveVolume(options);
+  if (!volume) return;
+  if (!isOpen(volume)) throw new ArchiveLocked(archivePage(options));
+  refuseOutside(volume, namedArchiveFolder(options)!);
+}
+
+/** The archive's origin as another device reaches it, at the tailnet name LIFE_ARCHIVE_ALLOWED_HOSTS lists; null when it lists none. */
+export const tailnetOrigin = (options: { root?: string; env?: NodeJS.ProcessEnv } = {}): string | null =>
+  phoneOrigin(listedAddresses(envSetting("LIFE_ARCHIVE_ALLOWED_HOSTS", options)));
+
+/** The archive's page as its owner opens it: at the tailnet name, else on this machine. */
+export const archivePage = (options: { root?: string; env?: NodeJS.ProcessEnv } = {}): string =>
+  `${tailnetOrigin(options) ?? archiveUrl(options).replace(/\/+$/, "")}/life-archive/`;
+
+/** What the archive keeps on its volume beside its folder (temporary files, Codex's home, logs, sign-ins); null with no volume. */
+export function onVolume(options: { root?: string; env?: NodeJS.ProcessEnv } = {}): ReturnType<typeof volumeFolders> | null {
+  const volume = archiveVolume(options);
+  return volume && volumeFolders(volume);
 }
 
 /**
@@ -206,15 +246,22 @@ function envFile(path: string): Record<string, string> {
   }
 }
 
+/**
+ * What an entry point refuses in one sentence, exiting 2: no archive's folder named, its old name set, or its volume
+ * locked or misnamed.
+ */
+export const isFolderRefusal = (error: unknown): error is ArchiveNotNamed | ArchiveNameRetired | ArchiveLocked | VolumeMisset =>
+  error instanceof ArchiveNotNamed || error instanceof ArchiveNameRetired || error instanceof ArchiveLocked || error instanceof VolumeMisset;
+
 // Every entry point (the root's scripts, each module's command and jobs, the connectors' scripts) that meets
-// ArchiveNotNamed or ArchiveNameRetired where nothing catches it, or in a promise nobody awaits, says its one sentence alone and exits 2, so
+// one of those refusals where nothing catches it, or in a promise nobody awaits, says its one sentence alone and exits 2, so
 // the refusal is said once, here where it is made. A monitor, not a handler: every other error is left to Node, or to
 // the process's own handler, exactly as before. Written straight to standard error, as an exit does not wait for a pipe.
 // Not in vitest's workers, which report what a test throws themselves, nor in a page of the static demo, which bundles
 // this file for what it exports and has no process (docs/demo.md's "How the pages run with no server").
 if (typeof process === "object" && !process.env.VITEST) {
   process.on("uncaughtExceptionMonitor", (error) => {
-    if (!(error instanceof ArchiveNotNamed || error instanceof ArchiveNameRetired)) return;
+    if (!isFolderRefusal(error)) return;
     writeSync(2, `${error.message}\n`);
     process.exit(2);
   });

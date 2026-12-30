@@ -14,9 +14,13 @@
 // same transaction as its events, BATCH files to a transaction; a session whose files are as bookmarked is not read again,
 // so a pass cut short goes on where it stopped (`again` reads every file again), unless what came of it
 // may change with no change to the file (RETRIED: it failed, it could not be read, or its session was not in the index
-// to measure yet), which is read again every pass. The sessions are written
+// to measure yet), which is read again every pass. A bookmark is by the file's path, so once the archive runs on another
+// computer each is first carried to the same file there (movedBookmarks.ts). The sessions are written
 // as the files are read, so a session's file read again brings its rows up to date, as a connector's do, and takes out
-// the turns an earlier reader misread in it (holdsLines). One pass at
+// the turns an earlier reader misread in it (holdsLines). A session whose kept copy has left for the NAS (awayFiles.ts)
+// keeps its rows and its bookmark, and is not read, unless it must be: `again`, an index without it, or a moved archive's.
+// Its files are then brought back a part at a time after everything that is here is read, and removed again; one that
+// does not come back is named in the log and left exactly as the index has it. One pass at
 // a time, in any process (its lock, modules/ai-usage/staging/llm-warehouse/.lock in the archive's folder). Written in Effect (docs/effect.md): each batch
 // is one step that runs to its end, so a signal stops the pass between two batches.
 
@@ -27,6 +31,8 @@ import { zstdDecompressSync } from "node:zlib";
 import { Data, Effect } from "effect";
 import { type EventCounts, holdLock, transaction, type Db } from "life-archive/sdk/server.ts";
 import { projectFolder, type ReadOptions, readSession } from "../../connectors/llm-sessions/read.ts";
+import { AwayCopies, type AwayFile, AwayNeeded, type FromNas, inTurn, NO_NAS, type Waiting } from "../awayFiles.ts";
+import { standingFile } from "../compressedConversations.ts";
 import { EventWriter } from "../events.ts";
 import { stagingFolder } from "../folders.ts";
 import { isInfinitaryRecordAt } from "../infinitary.ts";
@@ -36,7 +42,8 @@ import { type Classify, markerOf } from "./markers.ts";
 import { readCodexSession } from "./codex.ts";
 import { grokFiles, readGrokSession } from "./grok.ts";
 import { readPiSession } from "./pi.ts";
-import { isClaudeCopies, type SessionFile, warehouseFiles, type WarehouseSource } from "./sources.ts";
+import { carryBookmarks } from "./movedBookmarks.ts";
+import { asBookmarked, isClaudeCopies, originOf, type SessionFile, warehouseFiles, type WarehouseSource } from "./sources.ts";
 import { wholeSession, type Part } from "./wholeSession.ts";
 import { type Tally, type Tokens, WAREHOUSE_CONNECTOR, type WarehouseSession } from "./types.ts";
 
@@ -69,6 +76,8 @@ export interface ImportOptions {
   lockDir?: string;
   /** How a prompt's text is classified (markers.ts): the tools' own shapes unless said, an orchestrator's first where one is configured. */
   classify?: Classify;
+  /** How the files that left for the NAS are brought back to be read; none is unless said. */
+  nas?: FromNas;
 }
 
 export interface ImportResult {
@@ -81,6 +90,8 @@ export interface ImportResult {
   counts: EventCounts;
   /** Turns taken out of the index: lines an earlier reader took for the session's turns, which its file still holds. */
   removed: number;
+  /** Files to read that are on the NAS alone and were not brought back: their sessions stay as the index has them. */
+  onNas: number;
   tallies: Record<string, number>;
   ms: number;
 }
@@ -94,15 +105,20 @@ export const importWarehouse = (options: ImportOptions): Effect.Effect<ImportRes
       const started = now();
       const files = warehouseFiles(options.sources, dataDir);
       const byPath = new Map(files.map((file) => [file.path, file]));
-      const bookmarks = new Map((db.prepare("SELECT path, size, mtime_ms, session, outcome FROM llm_file").all() as Array<{
-        path: string; size: number; mtime_ms: number; session: string | null; outcome: string;
+      const carried = transaction(db, () => carryBookmarks(db, options.sources, files));
+      if (carried > 0) log(`${carried} session files known from another home found here`);
+      const bookmarks = new Map((db.prepare("SELECT path, origin, size, mtime_ms, session, outcome FROM llm_file").all() as Array<{
+        path: string; origin: string; size: number; mtime_ms: number; session: string | null; outcome: string;
       }>).map((b) => [b.path, b]));
+      const away = new AwayCopies(dataDir);
+      const needsOf = (file: SessionFile): AwayFile[] => (file.stored ? away.sessionNeeds(file.source.kind === "grok", file.stored) : []);
       const todo = options.again ? files : files.filter((f) => {
         const b = bookmarks.get(f.path);
-        return !b || b.size !== f.size || b.mtime_ms !== f.mtimeMs || RETRIED.test(b.outcome);
+        // One that failed was read again on each of the 30 nights before it left: the NAS is not asked for it every night.
+        return !b || !asBookmarked(f, { size: b.size, mtimeMs: b.mtime_ms }) || (RETRIED.test(b.outcome) && needsOf(f).length === 0);
       });
       log(`${files.length} session files found, ${todo.length} to read${options.again ? " (every one again)" : ""}`);
-      const result: ImportResult = { files: files.length, read: 0, indexed: 0, measured: 0, leftOut: {}, counts: {}, removed: 0, tallies: {}, ms: 0 };
+      const result: ImportResult = { files: files.length, read: 0, indexed: 0, measured: 0, leftOut: {}, counts: {}, removed: 0, onNas: 0, tallies: {}, ms: 0 };
       const tally: Tally = (name, n = 1) => {
         if (n > 0) result.tallies[name] = (result.tallies[name] ?? 0) + n;
       };
@@ -140,6 +156,8 @@ export const importWarehouse = (options: ImportOptions): Effect.Effect<ImportRes
           }
           if (!peer) throw new Error("another file of the session is unavailable");
           if (parts.some((p) => p.file === peer)) continue;
+          const needs = needsOf(peer);
+          if (needs.length > 0) throw new AwayNeeded(needs);
           const other = readPart(peer, classify, () => {}).session;
           if (typeof other === "string" || other.event.id !== session.event.id || other.origin !== session.origin) {
             throw new Error("another file of the session could not be read as that session");
@@ -149,52 +167,88 @@ export const importWarehouse = (options: ImportOptions): Effect.Effect<ImportRes
         return wholeSession(parts);
       };
 
-      for (let i = 0; i < todo.length; i += BATCH) {
-        const batch = todo.slice(i, i + BATCH);
-        yield* Effect.uninterruptible(Effect.try({
-          try: () => transaction(db, () => {
-            for (const file of batch) {
-              // Each file in a savepoint of its own: one that fails is said and bookmarked as failed (read again next
-              // pass), and the rest of the batch goes on.
-              let read: { outcome: string; session: string | null; removed?: number };
-              try {
-                read = transaction(db, () => readOne(file, { db, tally, writerOf, connectorFolders, classify, reading, together }));
-              } catch (error) {
-                read = { outcome: `failed: ${(error as Error).message}`, session: null };
-                log(`could not index ${file.path}: ${(error as Error).message}`);
+      let done = 0;
+      /** Reads these files, a batch at a time; answers those that need others on the NAS first, untouched. */
+      const readAll = (those: readonly SessionFile[]) => Effect.gen(function* () {
+        const later: Array<Waiting<SessionFile>> = [];
+        for (let i = 0; i < those.length; i += BATCH) {
+          const batch = those.slice(i, i + BATCH);
+          yield* Effect.uninterruptible(Effect.try({
+            try: () => transaction(db, () => {
+              for (const file of batch) {
+                // Each file in a savepoint of its own: one that fails is said and bookmarked as failed (read again next
+                // pass), and the rest of the batch goes on.
+                let read: { outcome: string; session: string | null; removed?: number };
+                try {
+                  const needs = needsOf(file);
+                  if (needs.length > 0) throw new AwayNeeded(needs);
+                  read = transaction(db, () => readOne(file, { db, tally, writerOf, connectorFolders, classify, reading, together, measured: bookmarks.get(file.path)?.outcome === "measured" }));
+                } catch (error) {
+                  if (error instanceof AwayNeeded) {
+                    later.push({ item: file, needs: error.needs });
+                    continue;
+                  }
+                  read = { outcome: `failed: ${(error as Error).message}`, session: null };
+                  log(`could not index ${file.path}: ${(error as Error).message}`);
+                }
+                const { outcome } = read;
+                // A failed read must not unlink a previously indexed file: a later sibling would replace the whole
+                // session with a partial reading. Keep the link and retry both rather than change its last good rows.
+                const session = read.session ?? (RETRIED.test(outcome) ? bookmarks.get(file.path)?.session ?? null : null);
+                result.read++;
+                result.removed += read.removed ?? 0;
+                if (outcome === "indexed") result.indexed++;
+                else if (outcome === "measured") result.measured++;
+                else result.leftOut[outcome] = (result.leftOut[outcome] ?? 0) + 1;
+                db.prepare(
+                  `INSERT INTO llm_file (path, origin, size, mtime_ms, session, outcome, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (path) DO UPDATE SET origin = excluded.origin, size = excluded.size, mtime_ms = excluded.mtime_ms, session = excluded.session, outcome = excluded.outcome, read_at = excluded.read_at`,
+                ).run(file.path, originOf(file.source), file.size, file.mtimeMs, session, outcome, now());
               }
-              const { outcome } = read;
-              // A failed read must not unlink a previously indexed file: a later sibling would replace the whole
-              // session with a partial reading. Keep the link and retry both rather than change its last good rows.
-              const session = read.session ?? (RETRIED.test(outcome) ? bookmarks.get(file.path)?.session ?? null : null);
-              result.read++;
-              result.removed += read.removed ?? 0;
-              if (outcome === "indexed") result.indexed++;
-              else if (outcome === "measured") result.measured++;
-              else result.leftOut[outcome] = (result.leftOut[outcome] ?? 0) + 1;
-              db.prepare(
-                `INSERT INTO llm_file (path, origin, size, mtime_ms, session, outcome, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-                 ON CONFLICT (path) DO UPDATE SET origin = excluded.origin, size = excluded.size, mtime_ms = excluded.mtime_ms, session = excluded.session, outcome = excluded.outcome, read_at = excluded.read_at`,
-              ).run(file.path, originOf(file.source), file.size, file.mtimeMs, session, outcome, now());
-            }
-          }),
-          catch: (error) => new WarehouseError({ message: `reading ${batch[0]?.path ?? "a batch"} and the files after it: ${(error as Error).message}` }),
-        }));
-        if ((i / BATCH) % 20 === 0) log(`read ${Math.min(i + BATCH, todo.length)} of ${todo.length}`);
+            }),
+            catch: (error) => new WarehouseError({ message: `reading ${batch[0]?.path ?? "a batch"} and the files after it: ${(error as Error).message}` }),
+          }));
+          done += batch.length;
+          if ((i / BATCH) % 20 === 0) log(`read ${done} of ${todo.length}`);
+        }
+        return later;
+      });
+      // What is on the NAS alone is read last, each with the session's other files that are there too, so none is brought back twice.
+      const ofSession = new Map<string, SessionFile[]>();
+      const sessionKey = (path: string) => {
+        const b = bookmarks.get(path);
+        return b?.session && b.outcome !== "measured" ? `${b.origin} ${b.session}` : null;
+      };
+      for (const file of files) {
+        const key = sessionKey(file.path);
+        if (key !== null) ofSession.set(key, [...(ofSession.get(key) ?? []), file]);
       }
+      const allNeeds = (file: SessionFile): AwayFile[] => (ofSession.get(sessionKey(file.path) ?? "") ?? [file]).flatMap(needsOf);
+      const here: SessionFile[] = [];
+      const waiting: Array<Waiting<SessionFile>> = [];
+      for (const file of todo) {
+        const needs = allNeeds(file);
+        if (needs.length > 0) waiting.push({ item: file, needs });
+        else here.push(file);
+      }
+      waiting.push(...(yield* readAll(here)));
+      if (waiting.length > 0) log(`${waiting.length} of them need files that are on the NAS alone`);
+      const stuck = yield* inTurn({ dataDir, nas: options.nas ?? NO_NAS, waiting, work: readAll, log });
+      for (const { item, why } of stuck) log(`on the NAS alone, and left as the index has it: ${item.path} (${why})`);
+      result.onNas = stuck.length;
       result.ms = now() - started;
       db.prepare("UPDATE source SET finished_at = ?, status = 'ok', counts_json = ? WHERE id = ?").run(now(), JSON.stringify({ events: result.counts, leftOut: result.leftOut, tallies: result.tallies }), sourceId);
       return result;
     }),
   );
 
-const originOf = (source: WarehouseSource): string => ({ claude: "claude-code", codex: "codex", grok: "grok-cli", pi: "pi" })[source.kind];
-
-/** A session file's bytes: the tool's, or the archive's copy when it is gone; a Codex .zst decompressed. */
+/** A session file's bytes: the tool's, or the archive's copy when it is gone; a Codex .zst, or a conversation Infinitary compressed, decompressed. */
 function bytesOf(file: SessionFile): Buffer {
   if (file.stored) return storedSession(file.stored);
-  const raw = readFileSync(file.path);
-  return file.path.endsWith(".zst") ? zstdDecompressSync(raw) : raw;
+  // As it stands now: Infinitary may have changed a conversation's form since the files were listed.
+  const path = standingFile(file.path) ?? file.path;
+  const raw = readFileSync(path);
+  return path.endsWith(".zst") ? zstdDecompressSync(raw) : raw;
 }
 
 function readPart(file: SessionFile, classify: Classify, tally: Tally): { session: WarehouseSession | string; buffer: Buffer | null } {
@@ -221,7 +275,7 @@ function readPart(file: SessionFile, classify: Classify, tally: Tally): { sessio
 /** Reads one file and writes what it gives: "indexed", "measured" (a connector's session), or why it was left out; the session's id, and how many of its turns went. */
 function readOne(
   file: SessionFile,
-  { db, tally, writerOf, connectorFolders, classify, reading, together }: { db: Db; tally: Tally; writerOf: (origin: string, computer: string | null) => EventWriter; connectorFolders: Map<string, string>; classify: Classify; reading: ReadOptions; together: (file: SessionFile, session: WarehouseSession) => Part },
+  { db, tally, writerOf, connectorFolders, classify, reading, together, measured }: { db: Db; tally: Tally; writerOf: (origin: string, computer: string | null) => EventWriter; connectorFolders: Map<string, string>; classify: Classify; reading: ReadOptions; together: (file: SessionFile, session: WarehouseSession) => Part; measured: boolean },
 ): { outcome: string; session: string | null; removed?: number } {
   let part: ReturnType<typeof readPart>;
   try {
@@ -243,14 +297,24 @@ function readOne(
       return { outcome: "measured", session: id };
     }
   }
+  // One the connector kept in a project's folder on the computer the archive moved from, which its settings may not name
+  // here: read as the warehouse's it would write over the connector's rows. Its tool's file is gone, so nothing is missed.
+  if (measured && file.stored && measure(db, session) > 0) return { outcome: "measured", session: id };
   const whole = together(file, session);
-  // Infinitary's copy is read only for a session that ran on another computer, which nothing in it names.
-  const computer = isClaudeCopies(whole.file.source) ? null : (whole.file.source.computer ?? hostname());
+  // Infinitary's copy is read only for a session that ran on another computer, which nothing in it names. Any other
+  // session indexed before keeps its computer: its file may have come here with the archive.
+  const computer = isClaudeCopies(whole.file.source) ? null : (whole.file.source.computer ?? indexedComputer(db, session) ?? hostname());
   const writer = writerOf(session.origin, computer);
   indexSession(db, writer, whole.session, computer === null ? undefined : `computer:${computer}`);
   const misread = writer.turnsBut(id, whole.session.turns.map((turn) => turn.id)).filter((turn) => holdsLines(buffer, turn)).map((turn) => turn.id);
   if (misread.length > 0) writer.removeTurns(misread);
   return { outcome: "indexed", session: id, removed: misread.length };
+}
+
+/** The computer the index already says a session ran on; null when it has no such session, or does not say. */
+function indexedComputer(db: Db, session: WarehouseSession): string | null {
+  const device = db.prepare("SELECT d.key FROM event e JOIN device d ON d.id = e.device_id WHERE e.origin = ? AND e.native_id = ? AND e.detail = 'llm_session'").get(session.origin, session.event.id) as { key: string } | undefined;
+  return device?.key.startsWith("computer:") ? device.key.slice("computer:".length) : null;
 }
 
 /**

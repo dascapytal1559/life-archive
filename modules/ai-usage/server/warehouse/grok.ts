@@ -33,8 +33,8 @@ export function grokFiles(folder: string): GrokFiles {
     names = new Set();
   }
   const read = (name: string) => {
-    let version = 0;
-    while (names.has(versionFile(name, version + 1))) version++;
+    // The newest here, not the first gap's: version 1 may have left for the NAS (../transcriptVersions.ts) before the CLI added to the session.
+    const version = Math.max(0, ...[...names].map((kept) => storedVersion(name, kept)));
     try {
       return version > 0 && !names.has(name) ? storedSession(join(folder, versionFile(name, version))) : readFileSync(join(folder, name));
     } catch {
@@ -42,6 +42,13 @@ export function grokFiles(folder: string): GrokFiles {
     }
   };
   return { "summary.json": read("summary.json"), "chat_history.jsonl": read("chat_history.jsonl"), "updates.jsonl": read("updates.jsonl"), "usage.json": read("usage.json") };
+}
+
+/** Which version of `name` the stored file `kept` is (versionFile's names); 0 when it is another file. */
+function storedVersion(name: string, kept: string): number {
+  if (!kept.startsWith(`${name}.`)) return 0;
+  const changed = /^\.changed-(\d+)\.zst$/.exec(kept.slice(name.length));
+  return changed ? Number(changed[1]) + 1 : kept === versionFile(name, 1) ? 1 : 0;
 }
 
 const json = (buffer: Buffer | null): Record<string, unknown> | null => {

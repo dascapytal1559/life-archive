@@ -1,5 +1,6 @@
 // Which Host names, besides localhost, may reach the server: LIFE_ARCHIVE_ALLOWED_HOSTS, a comma-separated
-// list of exact names (the Mac's Tailscale name, so Tailscale Serve can reach it from the phone).
+// list of exact names (the Mac's Tailscale name, so Tailscale Serve can reach it from the phone), each with its port when
+// it is served on one (hostNames.ts).
 // Vite reads the list (vite.config.ts) and server/main.ts gates every request and websocket upgrade with
 // it before anything handles them, which keeps DNS-rebinding pages off the page and the API alike
 // (see docs/console.md: the page on the tailnet).
@@ -7,13 +8,10 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { envSetting } from "./dataHome.ts";
+import { listedAddresses } from "./hostNames.ts";
 
-export function allowedHosts(value: string | undefined): string[] {
-  return (value ?? "")
-    .split(",")
-    .map((host) => host.trim().toLowerCase())
-    .filter((host) => host !== "");
-}
+/** The names `value` lists, without their ports: a name is admitted at any port, and a page at one port is refused at another by its Origin (jsonApi.ts's fromOwnPage). */
+export const allowedHosts = (value: string | undefined): string[] => listedAddresses(value).map((address) => address.replace(/:\d+$/, ""));
 
 /** The names the server admits besides localhost, as it reads them as it starts: LIFE_ARCHIVE_ALLOWED_HOSTS. */
 export function admittedHosts(): string[] {

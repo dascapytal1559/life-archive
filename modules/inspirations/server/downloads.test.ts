@@ -14,7 +14,7 @@ import { serve } from "life-archive/sdk/testing.ts";
 import { wordsEmbedder } from "../testing/embedder.ts";
 import { newTestInspirations } from "../testing/open.ts";
 import { standInFfmpeg, type StandInFfmpeg } from "../testing/standInFfmpeg.ts";
-import { type Download, downloadedFileAt, downloadLink, downloadsFolder, fileNames, findDownload, finishDownload, joinedExtension, KEEP_DAYS, newDownloadFolder, phoneOrigin, RECORD, sweepDownloads } from "./downloads.ts";
+import { type Download, downloadedFileAt, downloadLink, downloadsFolder, fileNames, findDownload, finishDownload, joinedExtension, KEEP_DAYS, newDownloadFolder, RECORD, sweepDownloads } from "./downloads.ts";
 import { Embedder } from "./embedder.ts";
 import { inspirationsRoute } from "./http.ts";
 import { canonicalLink } from "./links.ts";
@@ -82,10 +82,9 @@ describe("a download, finished on this Mac", () => {
   });
 
   it("links each file on this Mac and, at the archive's Tailscale name, on the phone", () => {
-    expect(phoneOrigin(["photos.example.com", "your-mac.tail1234.ts.net"])).toBe("https://your-mac.tail1234.ts.net");
-    expect(phoneOrigin(["photos.example.com"])).toBeNull();
-    expect(phoneOrigin([])).toBeNull();
     expect(downloadLink("https://your-mac.tail1234.ts.net/", "made-up-id", "x-1 2.mp4")).toBe("https://your-mac.tail1234.ts.net/life-archive/api/m/inspirations/downloads/made-up-id/x-1%202.mp4");
+    // The owner's ask: a link kept its port, which the phone needs when the archive is served on another than https's own.
+    expect(downloadLink("https://your-mac.tail1234.ts.net:8443", "made-up-id", "x-1.mp4")).toBe("https://your-mac.tail1234.ts.net:8443/life-archive/api/m/inspirations/downloads/made-up-id/x-1.mp4");
   });
 });
 

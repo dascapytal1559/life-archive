@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { Context, Effect, Layer } from "effect";
 import { run, type RunFailed } from "../childProcess.ts";
 import { isTestingFolder, namedArchiveFolder } from "../dataHome.ts";
-import { infinitaryCommand, infinitaryNotes } from "./infinitary.ts";
+import { infinitaryCommand, infinitaryNotes, infinitaryPhoneNotes } from "./infinitary.ts";
 
 /** What a notifier does: one note, by its id. */
 export interface Notes {
@@ -51,6 +51,15 @@ export const notifierLayer = (log: (line: string) => void, title: string) =>
       return (command ? infinitaryInbox(command, log) : desktopNotes(log, title)).note(id, text);
     },
   });
+
+/** One note for the owner's phone: a line, the page it opens, and whether it waits quietly for the morning. "no route" when nothing here passes it on to a phone. */
+export type PhoneNote = (id: string, note: { readonly text: string; readonly link: string; readonly quiet: boolean }) => Effect.Effect<"taken" | "no route", RunFailed>;
+
+/** The installation's way to the owner's phone: Infinitary's, or none, as this Mac's own notifications stay on its screen. */
+export const phoneNotes = (log: (line: string) => void): PhoneNote => (id, note) => {
+  const command = infinitaryCommand();
+  return command ? infinitaryPhoneNotes(command, log)(id, note) : Effect.succeed("no route");
+};
 
 /** A macOS notification, now, for a run that failed; nothing where there is none (any other system: the job's log has it). */
 export function notify(title: string, message: string): void {

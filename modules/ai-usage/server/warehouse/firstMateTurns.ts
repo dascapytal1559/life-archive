@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type Db, transaction } from "life-archive/sdk/server.ts";
 import { projectFolder } from "../../connectors/llm-sessions/read.ts";
+import { AwayCopies, type Waiting } from "../awayFiles.ts";
 import { storedSession } from "../transcripts.ts";
 import { readClaudeSession } from "./claude.ts";
 import { readPiSession } from "./pi.ts";
@@ -96,9 +97,10 @@ function read(file: SessionFile): Turn[] {
 /**
  * Files the turns of the first mate whose data folder is `data` from its session files that changed since they were last
  * read, and with `dataDir`, the archive's folder, from the archive's copies of those since gone. The tasks must be filed
- * first (infinitaryRecords.ts): a turn keeps the known ones it names.
+ * first (infinitaryRecords.ts): a turn keeps the known ones it names. A copy that is on the NAS alone is left unread and
+ * given to `onNas`: once it is back (../awayFiles.ts), another call reads it.
  */
-export function fileFirstMateTurns(db: Db, data: string, { dataDir = null, sources = warehouseSources() }: { dataDir?: string | null; sources?: readonly WarehouseSource[] } = {}): number {
+export function fileFirstMateTurns(db: Db, data: string, { dataDir = null, sources = warehouseSources(), onNas = () => {} }: { dataDir?: string | null; sources?: readonly WarehouseSource[]; onNas?: (waiting: Waiting<string>) => void } = {}): number {
   const claudeFolder = projectFolder(join(data, FIRST_MATE_HOME));
   const files = sources.flatMap((source) => {
     if (source.kind === "claude") return sessionFiles(source, dataDir, (rel) => rel.split("/")[0] === claudeFolder);
@@ -122,7 +124,13 @@ export function fileFirstMateTurns(db: Db, data: string, { dataDir = null, sourc
   );
   const done = db.prepare("INSERT INTO llm_infinitary_turn_file (path, size, mtime_ms) VALUES (?, ?, ?) ON CONFLICT (path) DO UPDATE SET size = excluded.size, mtime_ms = excluded.mtime_ms");
   let filed = 0;
+  const away = dataDir === null ? null : new AwayCopies(dataDir);
   for (const file of changed) {
+    const needs = file.stored === undefined || !away ? [] : away.needs(file.stored);
+    if (needs.length > 0) {
+      onNas({ item: file.path, needs });
+      continue;
+    }
     const turns = read(file);
     transaction(db, () => {
       for (const turn of turns) {

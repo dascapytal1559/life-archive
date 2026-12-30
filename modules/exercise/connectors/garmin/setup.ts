@@ -6,11 +6,12 @@
 //   2. Otherwise: the steps to make one (Garmin Connect on the web, Profile & Account, Account Settings, Personal API
 //      Key, Create Key: accept Garmin's conditions, choose how long it lasts, and copy it, as it is shown once), its page
 //      opened in his browser, and the key asked for at the terminal, unseen, then checked as above before it is kept.
-//   3. The key kept in the Keychain (secrets.ts), never printed or written to a file; the connector switched on in its
+//   3. The key kept where secrets.ts says, never printed or written anywhere else; the connector switched on in its
 //      settings (data/connectors/garmin.json), so the server fetches from its next look; and the trust rule explained
 //      while there is none.
 
 import { Data, Effect } from "effect";
+import { signInsPlace } from "life-archive/sdk/server.ts";
 import { familyOfType, type GarminSummary } from "./activity.ts";
 import { PERSONAL_API, personalApi, type GarminError } from "./api.ts";
 import { GarminSecretsError, type GarminSecrets } from "./secrets.ts";
@@ -76,7 +77,7 @@ export const garminSetup = (options: SetupOptions): Effect.Effect<{ kept: "new" 
     let result: KeyCheck | null = null;
     const held = options.replace ? null : yield* keychain(secrets.key);
     if (held) {
-      log("Checking the Personal API key the Keychain holds (--replace to give another).");
+      log(`Checking the Personal API key ${signInsPlace()} holds (--replace to give another).`);
       const checked = yield* Effect.result(check(held));
       if (checked._tag === "Success") result = checked.success;
       else log(`${checked.failure.message.replace(/; make another.*$/, "")}. Give a new one.`);
@@ -89,7 +90,7 @@ export const garminSetup = (options: SetupOptions): Effect.Effect<{ kept: "new" 
       result = yield* check(key);
       yield* keychain(secrets.setKey(key));
       kept = "new";
-      log("Kept the key in the Keychain.");
+      log(`Kept the key in ${signInsPlace()}.`);
     }
 
     const settings = yield* Effect.tryPromise({ try: () => readSettings(options.settingsFile), catch: (error) => failed((error as Error).message) });

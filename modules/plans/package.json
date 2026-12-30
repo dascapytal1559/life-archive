@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The life archive's plans module: the events on the owner's Google calendars, each kept as a plan and checked against where he was before it is proposed as something that happened; and events his agents add to his calendars.",
   "lifeArchive": {
-    "sdk": ">=5.46.0",
+    "sdk": ">=5.56.0",
     "mark": "unfinished",
     "name": "Plans",
     "tracks": "The events on their Google calendars, kept as plans, and which of them their location history and photographs say likely happened; their agents add events to their calendars.",

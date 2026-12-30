@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Effect, Data } from "effect";
 import { calendarDayOf, dayKey, getMeta, readOnlyAddress, setMeta, transaction, type Db } from "life-archive/sdk/server.ts";
+import { type FromNas, inTurn, NO_NAS, type Waiting } from "../awayFiles.ts";
 import { INFINITARY_FILED_KEY, openForDryRun, openForPass } from "../db.ts";
 import { infinitaryData } from "../infinitary.ts";
 import { fileFirstMateTurns } from "./firstMateTurns.ts";
@@ -146,18 +147,31 @@ export function ledgerLine({ rows, t3 }: FiledLedger, dryRun = false): string {
   return `Infinitary's usage: ${dryRun ? "would file" : "filed"} ${rows.toLocaleString("en")} calls from its ledger${t3 ? `, ${t3.toLocaleString("en")} of them T3's too` : ""}`;
 }
 
-/** The night's filing on the module's database, opened for it and closed after. */
-export const infinitaryPass = ({ dataDir, coreFile, data = infinitaryData(), dryRun = false }: { dataDir: string; coreFile?: string; data?: string; dryRun?: boolean }) =>
-  Effect.try({
-    try: () => {
-      const db = dryRun ? openForDryRun(dataDir, coreFile) : openForPass(dataDir, coreFile).db;
-      try {
-        const filed = fileInfinitaryUsage(db, data, { dryRun });
-        if (!dryRun) fileFirstMateTurns(db, data, { dataDir });
-        return filed;
-      } finally {
-        db.close();
-      }
-    },
-    catch: (error) => new InfinitaryUsageError({ message: (error as Error).message }),
-  });
+/**
+ * The night's filing on the module's database, opened for it and closed after. Session files of the first mate's not
+ * read yet that are on the NAS alone, as after the database is made afresh, are brought back by `nas` a part at a time.
+ */
+export const infinitaryPass = ({ dataDir, coreFile, data = infinitaryData(), dryRun = false, nas = NO_NAS, log = () => {} }: { dataDir: string; coreFile?: string; data?: string; dryRun?: boolean; nas?: FromNas; log?: (line: string) => void }) => {
+  const attempt = <A>(work: () => A) => Effect.try({ try: work, catch: (error) => new InfinitaryUsageError({ message: (error as Error).message }) });
+  return Effect.acquireUseRelease(
+    attempt(() => (dryRun ? openForDryRun(dataDir, coreFile) : openForPass(dataDir, coreFile).db)),
+    (db) => Effect.gen(function* () {
+      const filed = yield* attempt(() => fileInfinitaryUsage(db, data, { dryRun }));
+      if (dryRun) return filed;
+      const turns = () => attempt(() => {
+        const waiting: Array<Waiting<string>> = [];
+        fileFirstMateTurns(db, data, { dataDir, onNas: (one) => waiting.push(one) });
+        return waiting;
+      });
+      const waiting = yield* turns();
+      const stuck = yield* inTurn({
+        dataDir, nas, waiting, log,
+        // Every file here and not read yet is, so the part's; the others wait for theirs.
+        work: (items) => turns().pipe(Effect.map((still) => still.filter(({ item }) => items.includes(item)))),
+      });
+      for (const { item, why } of stuck) log(`on the NAS alone, its turns not filed: ${item} (${why})`);
+      return filed;
+    }),
+    (db) => Effect.sync(() => db.close()),
+  );
+};

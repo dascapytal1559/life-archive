@@ -1,17 +1,13 @@
-// The captain's Garmin Personal API key, in this Mac's login Keychain and nowhere else: never in a file, a log or a
-// commit. One generic password, service KEYCHAIN_SERVICE, account KEYCHAIN_ACCOUNT, labelled KEYCHAIN_LABEL. It is read
-// with `security find-generic-password -w` and stored through `security -i` on its standard input, so it is never a
-// process's argument; `-U` replaces the one there (a new key, when the old one expires). A keychain file can be named
-// instead of the login keychain (the tests' own). The access tokens the key is exchanged for are never kept: each lasts a
-// day, and the connector asks for another as it needs one (api.ts). Off macOS there is no Keychain: each call fails
-// saying the key needs a Mac for now (SETUP.md's "Linux: what works and what does not yet").
-//
-// It still calls `security` itself, not through the core's door (sdk/server.ts's keychainStore): that door keeps JSON
-// as base64url, and this key is kept as it is, so moving it means the captain types the key in again
-// (machine-exceptions.json beside module.ts lets it by until then).
+// The captain's Garmin Personal API key, kept through the core's door (sdk/server.ts's secretTexts): in this Mac's login
+// Keychain, or with the archive on a locked volume in its sign-ins file there; never in a log or a commit. One text, as
+// Garmin gave it, service KEYCHAIN_SERVICE, account KEYCHAIN_ACCOUNT, labelled KEYCHAIN_LABEL in a Keychain; a new key,
+// when the old one expires, replaces it. A keychain file can be named instead of the login keychain (the tests' own). The
+// access tokens the key is exchanged for are never kept: each lasts a day, and the connector asks for another as it needs
+// one (api.ts). Off macOS there is no Keychain: each call fails saying the key needs a Mac for now (SETUP.md's "Linux:
+// what works and what does not yet").
 
 import { Data, Effect } from "effect";
-import { run } from "life-archive/sdk/server.ts";
+import { secretTexts, signInsPlace } from "life-archive/sdk/server.ts";
 
 export const KEYCHAIN_SERVICE = "life-archive-garmin-personal-api";
 export const KEYCHAIN_ACCOUNT = "personal-api-key";
@@ -35,26 +31,16 @@ export function keychainSecrets(keychainFile?: string, platform: NodeJS.Platform
     const offMac = Effect.fail(new GarminSecretsError({ message: "the Garmin key is kept in the macOS Keychain, and this is not a Mac: the garmin connector needs one for now" }));
     return { key: offMac, setKey: () => offMac };
   }
-  const keychain = keychainFile ? [keychainFile] : [];
-  const key = run("/usr/bin/security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w", ...keychain]).pipe(
-    Effect.map(({ stdout }) => stdout.trim() || null),
-    // 44 is security's "not found".
-    Effect.catchIf((error) => error.code === 44, () => Effect.succeed(null)),
-    Effect.mapError(() => new GarminSecretsError({ message: `the Keychain could not be read (service ${KEYCHAIN_SERVICE}, account ${KEYCHAIN_ACCOUNT})` })),
-  );
+  const kept = secretTexts(KEYCHAIN_SERVICE, { file: keychainFile, label: KEYCHAIN_LABEL, platform });
   return {
-    key,
+    key: kept.read(KEYCHAIN_ACCOUNT).pipe(
+      Effect.map((value) => value || null),
+      Effect.mapError(() => new GarminSecretsError({ message: `${signInsPlace()} could not be read (service ${KEYCHAIN_SERVICE}, account ${KEYCHAIN_ACCOUNT})` })),
+    ),
     setKey: (value) =>
-      Effect.gen(function* () {
-        if (!SAFE.test(value)) return yield* new GarminSecretsError({ message: "the key holds a character this archive does not keep (only letters, digits and . _ ~ + / = : -)" });
-        yield* run("/usr/bin/security", ["-i"], {
-          input: `add-generic-password -U -s ${KEYCHAIN_SERVICE} -a ${KEYCHAIN_ACCOUNT} -l "${KEYCHAIN_LABEL}" -w ${value} ${keychain.join(" ")}\n`,
-        }).pipe(
-          // security's own words could quote the line it was given, so they are never passed on.
-          Effect.mapError(() => new GarminSecretsError({ message: `the Keychain did not take the key (service ${KEYCHAIN_SERVICE})` })),
-        );
-        if ((yield* key) !== value) return yield* new GarminSecretsError({ message: "the Keychain did not keep the key" });
-      }),
+      SAFE.test(value)
+        ? kept.write(KEYCHAIN_ACCOUNT, value).pipe(Effect.mapError(() => new GarminSecretsError({ message: `${signInsPlace()} did not take the key (service ${KEYCHAIN_SERVICE})` })))
+        : Effect.fail(new GarminSecretsError({ message: "the key holds a character this archive does not keep (only letters, digits and . _ ~ + / = : -)" })),
   };
 }
 

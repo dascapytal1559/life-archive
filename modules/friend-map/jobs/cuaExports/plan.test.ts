@@ -160,6 +160,7 @@ describe("noteFor", () => {
     expect(noteFor(event({ kind: "requested", platform: "instagram", at: "2026-10-21T01:00:00Z", from: "2026-10-13", to: "2026-10-21" }), place))
       .toBe("[life-archive exports, automated] Instagram messages: export requested on this Mac's export browser (Messages, 2026-10-13 to 2026-10-21). It is checked each day and downloaded when it is ready.");
     expect(noteFor(event({ kind: "requested", platform: "discord", at: "2026-10-21T01:00:00Z" }), place)).toMatch(/Discord emails a download link .* the captain opens it in the made-up export browser, and the next round takes the package\.$/);
+    expect(noteFor(event({ kind: "requested", platform: "discord", at: "2026-10-21T01:00:00Z" }), { ...place, fetchesEmailed: true })).not.toMatch(/captain/);
   });
 
   it("gives a password or PIN box a vault host did not fill to firstmate, never to the captain to type", () => {

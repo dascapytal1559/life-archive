@@ -1,8 +1,8 @@
 // Where an export a round waits for may be saved on this Mac (docs/data.md's "Exports on this Mac"): the export
 // browser's own downloads (the SDK's exportBrowser), where it saves every export it downloads, and the owner's own downloads folder,
-// for Discord's data package alone, which Discord sends a link to by email and the owner opens in whichever browser he
-// likes. Nothing of his own downloads is ever listed but a Discord package's name, and a package.zip of anything else is
-// none (isDiscordPackage).
+// for Discord's data package alone, whose emailed link the owner opens in whichever browser he likes when the collector
+// could not fetch it (emailedPackage.ts). Nothing of his own downloads is ever listed but a Discord package's name, and a
+// package.zip of anything else is none (isDiscordPackage).
 //
 // Plain and synchronous but for the listing (docs/effect.md's "Which side of the rule").
 

@@ -18,10 +18,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Clock, Effect } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { wallClock } from "life-archive/sdk/server.ts";
 import { addDays } from "life-archive/sdk/wire.ts";
 import { sha } from "../src/encoding.ts";
-import { isoformatLocal, ritualDate } from "../src/instants.ts";
+import { fromLocal, isoformatLocal, ritualDate } from "../src/instants.ts";
 import { openStore } from "../src/store.ts";
 import { viewOf } from "../server/view.ts";
 import type { RitualsView } from "../wire.ts";
@@ -45,6 +44,15 @@ export const MADE_UP_HABITS = [
 
 /** The habit due by midnight, asked from LATE_SINCE days before the day the store is made. */
 const LATE = "lights_out";
+
+/**
+ * The instant (ms) the store's clocks read `time` (HH:MM) on `date`. In the store's zone, never the archive's (the SDK's
+ * wallClock): made with --testing the store is in no archive, so its zone can be another, and it refuses a time outside its day.
+ */
+function wallClock(date: string, time: string): number {
+  const [hour, minute] = time.split(":").map(Number);
+  return fromLocal(date, hour!, minute!).micros / 1000;
+}
 
 /**
  * When the made-up lights-out was done on a closed day `back` days before the open one: before midnight most evenings,

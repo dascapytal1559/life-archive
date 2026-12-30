@@ -25,7 +25,8 @@ npm test          # the day run: every test but the heavy ones heavy-tests.json 
 npm run test:all  # the night's run: every test, the heavy ones and the night's groups among them, then the shared controls' tests again in real browsers (npm run test:browsers) and the Safari check (npm run check-browsers)
 npm run typecheck   # the type check alone, for a rerun after an edit: the root's compiler project, and shipped/'s own where every first-party module is here (modules.md's "Tests, fixtures and documents")
 npm run install-packages  # in a linked git worktree on a Mac, the root's packages cloned from the main checkout's, sharing their disk space, when its lockfile is the same and its packages match it; npm ci otherwise
-npm run -s local-orders  # in a linked git worktree, links the main checkout's AGENTS.local.md and CLAUDE.local.md, which git leaves out of it, and says whether there are orders to read
+npm run -s local-orders  # in a linked git worktree, links the main checkout's AGENTS.local.md and CLAUDE.local.md, which git leaves out of it, else this computer's own (~/.config/life-archive/AGENTS.local.md), and says whether there are orders to read
+npm run follow-main -- install --from <remote or address>  # on a Mac, a launchd agent that keeps the checkout that serves on main while its changes merge on another computer ("When changes merge on another computer" below); uninstall removes it
 npm run core-alone  # the core's tests with no module present and no module's packages, in a copy of the core alone (modules.md's "Tests, fixtures and documents")
 npm run module-alone -- <id>  # one module's tests beside the core alone, with its own packages and no other module present; every module in turn with no id
 npm run core-names  # no code file of the core's names a module, but those core-names.json lists with why, and no script of package.json runs a file under modules/ (npm test holds it too)
@@ -62,6 +63,18 @@ The testing folder is named for every command run on it, as above: a checkout th
 The public demo is the same console over the testing data's crowd as plain files with no server: `npm run build:demo`, then `npm run serve:demo` to look at it (docs/demo.md).
 
 **When the server will not stay up** (the service restarting it over and over, the log ending as a module loads): `npm run modules -- core-only on --why "<what you saw>"`, then restart it the way this installation runs it. It comes up with no module loaded and changes nothing in the archive, and the Modules page lists every module switched on as not loaded (one switched off stays off). Switch off the one at fault (`npm run modules -- off <id>`), then `npm run modules -- core-only off` and restart (docs/modules.md's "A start without modules"). A module that merely fails as it starts needs none of this: it is marked broken, the server runs on, and the Modules page says what happened and what to do.
+
+### When changes merge on another computer
+
+Where main moves on another computer than the one the archive runs on, `npm run follow-main -- install --from <remote or address>` keeps the checkout that serves on it (`tools/followMain/`; macOS). Give `--from` once for each place main can be read, a remote of the checkout's or an address git takes; the one furthest ahead is followed, and one that does not answer is passed over while another does. The agent (`local.life-archive-follow-main`) runs every five minutes and each time main moves here, whoever moved it, and each pass:
+
+- fast-forwards the checkout's main and nothing else: it never forces, stashes or cleans, so an edit not committed, a file git does not track or one it ignores stops the pass where a change brings the same file, and stays as it is;
+- brings nothing in and restarts nothing while a job of the checkout's runs (an import, an export round) or the export browser is held; the next pass looks again;
+- runs `npm ci` when `package-lock.json` changed;
+- restarts the server when a file it runs changed since the commit it started on. Documents, tests, `tools/`, `shipped/` and what the viewer reloads by itself take none; a file no rule names does;
+- tells Infinitary (`INFINITARY_AXI`, `.env.example`) after three failed passes in a row, at once when the server does not answer after a restart or runs without a module that broke, and after an update has waited six hours; and once more when it is over.
+
+It logs to `follow-main.log` beside the server's. The agent runs a copy of its code, in `~/.local/share/life-archive-follow-main/`, so that a merge that breaks the checkout cannot stop it: install it again after changing `tools/followMain/followMain.ts`. It is for the time the archive and its merges are on two computers: once they are on one, `npm run follow-main -- uninstall`, and take `tools/followMain/` and this section out.
 
 ### Checking the data
 

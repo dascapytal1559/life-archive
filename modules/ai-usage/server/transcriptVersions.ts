@@ -4,50 +4,59 @@
 //     Infinitary's: `databases` in transcripts.ts's sources) has a new version each night it changed, stored as the
 //     pages that changed over an earlier whole copy (databaseVersions.ts). The newest whole copy and every version laid
 //     over it stay on the Mac, as the newest is read from them all; what is before that whole copy leaves.
-//   - A whole file, every version of it, that its source lets leave (`leaves` in transcripts.ts's sources:
-//     OpenSuperWhisper's recordings, the sound of Infinitary's calls) once its tool's file has not changed for the days
-//     the source says (30). Its entry in the source's index stays, as for any file: the home server's warehouse reads a
-//     recording's, and the away record, before it lets the app's own go.
+//   - A whole file, every version of it, that its source lets leave (`leaves` in transcripts.ts's sources: every
+//     tool's sessions and the files beside them, OpenSuperWhisper's recordings) once its tool's file has not changed
+//     for the days the source says (30). Its entry in the source's index stays, as for any file: the LLM warehouse
+//     knows a session by it (warehouse/sources.ts), and the home server's warehouse reads a recording's, and the away
+//     record, before it lets the app's own go.
 //
 // Each is already on the NAS, in the never-forgotten snapshots of the folders the modules keep for ever
 // (TRANSCRIPTS_TAG), and leaves only when:
 //
 //   1. the newest of those snapshots at least two nights old (the core's SNAPSHOT_AGE_MS: once the wait for the NAS's
 //      second disk, which no longer copies the backup; it goes at contract 6) holds it, and
-//   2. the file read back from that snapshot, as restic gives it and never written to this Mac's disk, has the size and
-//      SHA-256 of the file here, and
+//   2. the file read back from that snapshot has the size and SHA-256 of the file here, and
 //   3. the record of the versions that left (`<source>.away.json`, beside the source's index, in the folder the snapshots
 //      keep) says so, with the stored bytes' size and SHA-256 and the snapshot's id, before the file is removed.
 //
 // A whole copy leaves only after every version laid over it has, so the snapshot each of their records names holds all the
 // files that version is read from.
 //
-// Otherwise it stays, and the log says why, as each is met. Each copy that leaves is a line of its own in the log. The
+// A database's version is read back alone, as restic gives it and never written to this Mac's disk, T3 Code's being
+// gigabytes. Whole files are read back many at a time (awayFiles.ts's readBack), into the staging folder for as long as
+// they are hashed: Infinitary alone leaves some 12,000 a day, and one restic for each takes about 5 s.
+//
+// Otherwise it stays, and the log says why, as each is met. Each copy that leaves is a line of its own in the log, or,
+// of a part of more than SAID_EACH whole files, one line for them all: the away record names every one. The
 // newest version of a database, and what it is read from, is never taken away, and neither is any version of another
-// file its source does not let leave whole (a rewritten session file's earlier version is a few kilobytes, and the LLM
-// warehouse reads a deleted session's copy here). A version that has left is read back with `restic dump <snapshot> <path>` from the snapshot the
+// file its source does not let leave whole. A version that has left is brought back by what reads it (awayFiles.ts), or
+// by hand with `restic dump <snapshot> <path>` from the snapshot the
 // record names; the stored file is zstd, so `zstd -dc` then gives the file's bytes (a version stored as pages: its folder
-// restored from that snapshot, then `transcripts restore`). The record is a file of its own,
+// restored from that snapshot, then `transcripts restore`). One brought back for a conversation opened is here though
+// its record says it left, and goes again on the next pass. The record is a file of its own,
 // never the index's (which says only what was taken from the tool): a pass of the code from before this one, which
 // writes the index afresh for a new version, leaves it as it is. A file whose newest version has left and that its
 // tool then changes is taken as a new version, kept here until it too is old enough (transcripts.ts's takeFile).
 //
-// What has left is looked for on the NAS again each night (awayCheck.ts).
+// What has left is looked for on the NAS again on later nights (awayCheck.ts).
 //
-// Written in Effect (docs/effect.md): one pass holds the transcripts' lock in its scope, each version is one step that
-// runs to its end (record saved, then the file removed), and the NAS is reached only when some version is waiting.
+// Written in Effect (docs/effect.md): one pass holds the transcripts' lock in its scope, each version, or part of the
+// whole files, is one step that runs to its end (record saved, then the files removed), and the NAS is reached only
+// when some version is waiting.
 
-import { createHash } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
 import { Effect } from "effect";
 import { atomicWrite, holdLock, newestKeptSnapshot, type Restic, type RunFailed, type Snapshot, snapshotFileHash, TRANSCRIPTS_TAG } from "life-archive/sdk/server.ts";
+import { CHUNK_BYTES, CHUNK_FILES, files, hashedHere, inSnapshot, READ_BACK_PREFIX, readBack } from "./awayFiles.ts";
 import { chainOf, pagesFile, storedFile } from "./databaseVersions.ts";
 import { transcriptsFolder, transcriptsStaging } from "./folders.ts";
 import { type AwayVersion, type AwayVersions, awayFile, bytes, readAway, readIndex, shown, type TranscriptSource, TranscriptsError } from "./transcripts.ts";
 
 const DAY = 86_400_000;
+/** The most whole files of a part each said on a line of its own. */
+const SAID_EACH = 20;
 
 /** What a pass did. */
 export interface VersionsLeft {
@@ -100,7 +109,7 @@ async function waiting(dataDir: string, sources: readonly TranscriptSource[], no
     const index = await readIndex(join(transcriptsFolder(dataDir), `${source}.json`), "");
     const away = await readAway(awayFile(dataDir, source));
     for (const [rel, entry] of Object.entries(index.files)) {
-      const whole = entry.stamp === undefined && leaves !== undefined && now - entry.mtimeMs >= leaves.afterDays * DAY && leaves.under.some((path) => rel === path || rel.startsWith(`${path}/`));
+      const whole = entry.stamp === undefined && leaves !== undefined && now - entry.mtimeMs >= leaves.afterDays * DAY && (leaves.under?.some((path) => rel === path || rel.startsWith(`${path}/`)) ?? true);
       if (entry.stamp === undefined && !whole) continue;
       const store = join(transcriptsFolder(dataDir), source, rel);
       const last = whole ? entry.versions : chainOf(store, entry.versions).wholeVersion - 1;
@@ -122,19 +131,35 @@ async function waiting(dataDir: string, sources: readonly TranscriptSource[], no
   return found;
 }
 
-/** A stored file's size and SHA-256 as it lies here, or null when it is not here. */
-async function hashedHere(file: string): Promise<{ size: number; sha256: string } | null> {
-  if (!existsSync(file)) return null;
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(file, { highWaterMark: 1 << 20 })) hash.update(chunk as Buffer);
-  return { size: (await stat(file)).size, sha256: hash.digest("hex") };
+/**
+ * The whole files waiting, in parts of one source each: what is read back at once, under CHUNK_BYTES (one file larger
+ * goes alone) and CHUNK_FILES. Those of a source come in its index's order, so a folder's are read back together.
+ */
+async function parts(whole: readonly Waiting[]): Promise<Waiting[][]> {
+  const found: Waiting[][] = [];
+  let size = 0;
+  for (const one of whole) {
+    const own = existsSync(one.file) ? (await stat(one.file)).size : 0;
+    const last = found.at(-1);
+    if (last && last[0]!.source === one.source && last.length < CHUNK_FILES && size + own <= CHUNK_BYTES) {
+      last.push(one);
+      size += own;
+    } else {
+      found.push([one]);
+      size = own;
+    }
+  }
+  return found;
 }
 
-const files = <A>(work: () => Promise<A>): Effect.Effect<A, TranscriptsError> =>
-  Effect.tryPromise({ try: work, catch: (error) => new TranscriptsError({ message: (error as Error).message }) });
-
-/** The path a file has in the snapshots: from the archive's folder, with a leading / and forward slashes. */
-export const inSnapshot = (dataDir: string, file: string) => `/${relative(dataDir, file).split(sep).join("/")}`;
+/** Removes what a pass that was killed left of the files it read back: the folders older than a day. */
+async function clearReadBack(dataDir: string): Promise<void> {
+  const staging = transcriptsStaging(dataDir);
+  for (const name of (await readdir(staging)).filter((name) => name.startsWith(READ_BACK_PREFIX))) {
+    const folder = join(staging, name);
+    if (Date.now() - (await stat(folder)).mtimeMs > DAY) await rm(folder, { recursive: true, force: true });
+  }
+}
 
 /** How many versions, and of what, in a few words: "3 earlier versions of databases and 2 versions of whole files". */
 function kinds(earlier: number, whole: number): string {
@@ -174,6 +199,7 @@ export const leaveVersions = ({
         return result;
       }
       yield* holdLock(transcriptsStaging(dataDir), "transcripts' pass").pipe(Effect.mapError((error) => new TranscriptsError({ message: error.message })));
+      yield* files(() => clearReadBack(dataDir));
       const todo = yield* files(() => waiting(dataDir, sources, now));
       if (todo.length === 0) return result;
       const nas = yield* restic;
@@ -186,43 +212,55 @@ export const leaveVersions = ({
       };
       /** The files whose next version here must stay, as one laid over it has (waiting() gives those first). */
       const needed = new Set<string>();
-      const leaveOne = ({ source, rel, version, file, whole, pages, name }: Waiting) =>
+      const awayOf = (source: string) =>
+        Effect.gen(function* () {
+          const away = records.get(source) ?? (yield* files(() => readAway(awayFile(dataDir, source))));
+          records.set(source, away);
+          return away;
+        });
+      const REMOVED = "this Mac's copy removed (it had left for the NAS already, and was brought back to be read or left by a stopped pass)";
+      const NOT_AS_READ = "the record says it left, but the file here is not what was read back from the NAS";
+      const NOT_HERE = "not on this Mac, and the record of what left does not say it did";
+      const notYet = (at: Snapshot) => `snapshot ${at.id.slice(0, 8)}, the newest two nights old, does not hold it yet`;
+      const NO_SNAPSHOT = "no snapshot of the folders kept for ever is two nights old yet";
+      const leftFrom = (at: Snapshot, source: string) => `read back whole from snapshot ${at.id.slice(0, 8)} of ${at.time} on the NAS`
+        + `, noted in ${shown(awayFile(dataDir, source))}`;
+      const asLeft = (here: { size: number; sha256: string }, at: Snapshot): AwayVersion => ({ size: here.size, sha256: here.sha256, snapshot: at.id, snapshotTime: at.time, leftAt: new Date(now).toISOString() });
+      const leaveOne = ({ source, rel, version, file, pages, name }: Waiting) =>
         Effect.gen(function* () {
           const key = `${source}/${rel}`;
           const held = needed.has(key);
           // Needed below it until its own checks have all passed, however they end; a whole copy needs nothing below it.
           if (pages) needed.add(key);
           else needed.delete(key);
-          const away = records.get(source) ?? (yield* files(() => readAway(awayFile(dataDir, source))));
-          records.set(source, away);
+          const away = yield* awayOf(source);
           const here = yield* files(() => hashedHere(file));
           const recorded = away[rel]?.[version];
           if (recorded) {
             // The record says it left and the file is still here (a pass stopped between the two): gone once it is what was read back.
             if (here?.sha256 === recorded.sha256 && here.size === recorded.size) {
               yield* files(() => rm(file));
-              log(`transcripts: ${name}: the copy a stopped pass left on this Mac removed (it had left for the NAS already)`);
-            } else problem(name, "the record says it left, but the file here is not what was read back from the NAS");
+              log(`transcripts: ${name}: ${REMOVED}`);
+            } else problem(name, NOT_AS_READ);
             return;
           }
-          if (!here) return problem(name, "not on this Mac, and the record of what left does not say it did");
+          if (!here) return problem(name, NOT_HERE);
           const stays = (why: string) => {
             result.stays++;
             log(`transcripts: ${name} (${bytes(here.size)}) stays on this Mac: ${why}`);
           };
           if (held) return stays("a later version still on this Mac is read over it");
-          if (!snapshot) return stays("no snapshot of the folders kept for ever is two nights old yet");
+          if (!snapshot) return stays(NO_SNAPSHOT);
           const there = yield* snapshotFileHash(nas, snapshot, inSnapshot(dataDir, file));
-          if (!there) return stays(`snapshot ${snapshot.id.slice(0, 8)}, the newest two nights old, does not hold it yet`);
+          if (!there) return stays(notYet(snapshot));
           if (there.size !== here.size || there.sha256 !== here.sha256) {
             return problem(name, `the NAS's copy in snapshot ${snapshot.id.slice(0, 8)} is not this Mac's (${bytes(there.size)} against ${bytes(here.size)}, or other bytes)`);
           }
-          const left: AwayVersion = { size: here.size, sha256: here.sha256, snapshot: snapshot.id, snapshotTime: snapshot.time, leftAt: new Date(now).toISOString() };
           // The record says where it went before the file is removed, and the pass runs this step to its end.
           yield* Effect.uninterruptible(
             files(async () => {
-              const noted = { ...away, [rel]: { ...away[rel], [version]: left } };
-              await atomicWrite(awayFile(dataDir, source), `${JSON.stringify(noted, null, 2)}\n`);
+              const noted = { ...away, [rel]: { ...away[rel], [version]: asLeft(here, snapshot) } };
+              await atomicWrite(awayFile(dataDir, source), `${JSON.stringify(noted)}\n`);
               records.set(source, noted);
               await rm(file);
             }),
@@ -230,10 +268,85 @@ export const leaveVersions = ({
           if (pages) needed.delete(key);
           result.left++;
           result.freed += here.size;
-          leftOf[whole ? "whole" : "earlier"]++;
-          log(`transcripts: ${name} (${bytes(here.size)}) left the Mac: read back whole from snapshot ${snapshot.id.slice(0, 8)} of ${snapshot.time} on the NAS, SHA-256 ${here.sha256.slice(0, 16)}…, noted in ${shown(awayFile(dataDir, source))}`);
+          leftOf.earlier++;
+          log(`transcripts: ${name} (${bytes(here.size)}) left the Mac: ${leftFrom(snapshot, source)}, SHA-256 ${here.sha256.slice(0, 16)}…`);
         });
-      for (const one of todo) yield* leaveOne(one).pipe(Effect.catch((error) => Effect.sync(() => problem(one.name, error.message))));
+      /** A part of the whole files of one source: each hashed here, all read back together, and those that came back the same noted in one save and removed. */
+      const leavePart = (part: Waiting[]) =>
+        Effect.gen(function* () {
+          const source = part[0]!.source;
+          const away = yield* awayOf(source);
+          const each = part.length <= SAID_EACH;
+          const say = (name: string, line: string) => each && log(`transcripts: ${name}${line}`);
+          const candidates: Array<Waiting & { size: number; sha256: string }> = [];
+          let removed = 0;
+          for (const one of part) {
+            yield* files(() => hashedHere(one.file)).pipe(
+              Effect.flatMap((here) => {
+                const recorded = away[one.rel]?.[one.version];
+                if (!here) return Effect.sync(() => problem(one.name, NOT_HERE));
+                if (!recorded) return Effect.sync(() => void candidates.push({ ...one, ...here }));
+                if (here.sha256 !== recorded.sha256 || here.size !== recorded.size) return Effect.sync(() => problem(one.name, NOT_AS_READ));
+                return files(() => rm(one.file)).pipe(Effect.tap(() => Effect.sync(() => {
+                  removed++;
+                  say(one.name, `: ${REMOVED}`);
+                })));
+              }),
+              Effect.catch((error) => Effect.sync(() => problem(one.name, error.message))),
+            );
+          }
+          if (!each && removed > 0) log(`transcripts: ${removed} whole files of ${source}: ${REMOVED}`);
+          if (candidates.length === 0) return;
+          if (!snapshot) {
+            result.stays += candidates.length;
+            for (const { name, size } of candidates) say(name, ` (${bytes(size)}) stays on this Mac: ${NO_SNAPSHOT}`);
+            if (!each) log(`transcripts: ${candidates.length} whole files of ${source} stay on this Mac: ${NO_SNAPSHOT}`);
+            return;
+          }
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const { at, failed } = yield* readBack({ dataDir, nas, snapshot: snapshot.id, wanted: candidates.map(({ file }) => file) });
+              const same: typeof candidates = [];
+              const unread: string[] = [];
+              let waits = 0;
+              for (const one of candidates) {
+                const there = yield* files(() => hashedHere(at(one.file)));
+                if (there && there.size === one.size && there.sha256 === one.sha256) same.push(one);
+                else if (there) problem(one.name, `the NAS's copy in snapshot ${snapshot.id.slice(0, 8)} is not this Mac's (${bytes(there.size)} against ${bytes(one.size)}, or other bytes)`);
+                else if (failed) unread.push(one.name);
+                else {
+                  waits++;
+                  result.stays++;
+                  say(one.name, ` (${bytes(one.size)}) stays on this Mac: ${notYet(snapshot)}`);
+                }
+              }
+              if (each) for (const name of unread) problem(name, failed!);
+              else if (unread.length > 0) problem(`${unread.length} whole files of ${source}, from ${unread[0]}`, failed!);
+              if (!each && waits > 0) log(`transcripts: ${waits} whole files of ${source} stay on this Mac: ${notYet(snapshot)}`);
+              if (same.length === 0) return;
+              // As for one version: the record says where they all went before any file is removed.
+              yield* Effect.uninterruptible(
+                files(async () => {
+                  const noted = { ...away };
+                  for (const one of same) noted[one.rel] = { ...noted[one.rel], [one.version]: asLeft(one, snapshot) };
+                  await atomicWrite(awayFile(dataDir, source), `${JSON.stringify(noted)}\n`);
+                  records.set(source, noted);
+                  for (const one of same) await rm(one.file);
+                }),
+              );
+              const freed = same.reduce((sum, { size }) => sum + size, 0);
+              result.left += same.length;
+              result.freed += freed;
+              leftOf.whole += same.length;
+              for (const one of same) say(one.name, ` (${bytes(one.size)}) left the Mac: ${leftFrom(snapshot, source)}, SHA-256 ${one.sha256.slice(0, 16)}…`);
+              if (!each) log(`transcripts: ${same.length} whole files of ${source} (${bytes(freed)}), ${same[0]!.rel} to ${same.at(-1)!.rel}, left the Mac: each ${leftFrom(snapshot, source)}`);
+            }),
+          );
+        });
+      for (const one of todo.filter(({ whole }) => !whole)) yield* leaveOne(one).pipe(Effect.catch((error) => Effect.sync(() => problem(one.name, error.message))));
+      for (const part of yield* files(() => parts(todo.filter(({ whole }) => whole)))) {
+        yield* leavePart(part).pipe(Effect.catch((error) => Effect.sync(() => problem(`${part[0]!.source}, ${part.length} whole files from ${part[0]!.rel}`, error.message))));
+      }
       log(`transcripts: ${kinds(leftOf.earlier, leftOf.whole)} left the Mac for the NAS (${bytes(result.freed)})${result.stays ? `, ${result.stays} stay until a snapshot two nights old holds them` : ""}${result.problems.length ? `; ${result.problems.length} could not be checked (the PROBLEM lines)` : ""}`);
       return result;
     }),

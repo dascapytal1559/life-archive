@@ -223,6 +223,14 @@ export interface ExportPlan {
  */
 export const ACTIVITY_ONCE_FROM = "2026-12-12";
 
+/** The request `events` hold for `id` whose export is still awaited on `today`: not downloaded, lapsed or older than LAPSE_DAYS; null when there is none. */
+export function pendingRequest(events: readonly ExportEvent[], id: PlatformId, today: string): ExportEvent | null {
+  const own = events.filter((e) => e.platform === id).sort((a, b) => a.at.localeCompare(b.at));
+  const last = own.findLast((e) => e.kind === "requested");
+  if (!last || today >= addDays(dayKey(Date.parse(last.at)), LAPSE_DAYS)) return null;
+  return own.slice(own.indexOf(last) + 1).some((e) => e.kind === "downloaded" || e.kind === "lapsed") ? null : last;
+}
+
 /**
  * The next round's tasks, from the events so far and how far each connector's imports reach (`coversTo`, by connector,
  * from import-status). A platform with a request not yet downloaded is checked, never asked again until it lapses; one
@@ -236,10 +244,11 @@ export function exportPlan(events: ExportEvent[], coversTo: Record<string, numbe
     const requestedOn = lastRequest ? dayKey(Date.parse(lastRequest.at)) : null;
     const after = lastRequest ? own.slice(own.indexOf(lastRequest) + 1) : [];
     const downloaded = after.some((e) => e.kind === "downloaded");
-    if (lastRequest && !downloaded && !after.some((e) => e.kind === "lapsed") && today < addDays(requestedOn!, LAPSE_DAYS)) {
+    const pending = pendingRequest(events, p.id, today);
+    if (pending) {
       plan.tasks.push({
         platform: p.id, do: "check", requested: requestedOn!,
-        ...(lastRequest.from ? { from: lastRequest.from } : {}), ...(lastRequest.to ? { to: lastRequest.to } : {}),
+        ...(pending.from ? { from: pending.from } : {}), ...(pending.to ? { to: pending.to } : {}),
       });
       continue;
     }
@@ -348,7 +357,12 @@ export interface NotePlace {
   readonly nudge: string;
   /** Why its rounds may have gone silent, for the note that says they have: "their Codex may be signed out (...), or the host is down". */
   readonly silent: string;
+  /** Whether its collector fetches an emailed export itself (macExports/emailedPackage.ts), so nobody is asked to open the link unless it could not. */
+  readonly fetchesEmailed?: boolean;
 }
+
+/** What the captain does with an emailed export's link where the collector does not fetch it, or could not. */
+export const openedByHand = (place: NotePlace): string => `the captain opens it ${place.screen}, and the next round takes the package`;
 
 /**
  * The note firstmate is sent for an event of the rounds on `place`, or null for one it need not hear about (a check
@@ -365,7 +379,7 @@ export function noteFor(event: ExportEvent, place: NotePlace): string | null {
     case "requested":
       return p.delivery === "page"
         ? `${head} export requested on ${place.name} (Messages, ${event.from ?? "all time"} to ${event.to ?? "today"}). It is checked each day and downloaded when it is ready.`
-        : `${head} data package requested on ${place.name} (Messages). ${p.label} emails a download link in a few days (up to 30): the captain opens it ${place.screen}, and the next round takes the package.`;
+        : `${head} data package requested on ${place.name} (Messages). ${p.label} emails a download link in a few days (up to 30): ${place.fetchesEmailed ? "the collector fetches the package from that email itself, and a note says so if it cannot" : openedByHand(place)}.`;
     case "lapsed":
       return `${head} the last export request lapsed before it was downloaded; the next round asks again.`;
     case "needs-user":

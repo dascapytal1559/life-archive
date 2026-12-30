@@ -16,6 +16,7 @@
 // trail of content reads (the core's, sdk/server.ts's ModuleLive.contentLog) before it is answered, with the surface
 // viewer: a read of the session (event-content) from the event it was opened at, every page one more read on that row
 // (pages within a few minutes of each other fold into it), so the trail says what was opened and how far it was read.
+// One whose copy has left for the NAS is brought back first, which takes some seconds (content.ts's openLlmContent).
 // The chat a message is in is friend map's, at CONTENT_API/messages/, the same in every way.
 //
 // Who may ask is who may ask the viewer's other routes that answer content (Health, Rituals): a Host the door admits,
@@ -26,12 +27,13 @@ import type { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
 import {
   answering, CONVERSATION_PAGE, ForbiddenError, fromOwnPage, InvalidInputError, type ModuleLive, type ModuleStore, NotFoundError, type Route, sendJson,
-  moduleSettings, UnavailableError,
+  moduleSettings, openNasRestic, UnavailableError,
 } from "life-archive/sdk/server.ts";
 import { AiUsageSettingsSchema } from "../connectors/llm-sessions/read.ts";
 import { SESSIONS_API, USAGE_API, type SessionPage } from "../wire.ts";
 import { LLM_APPS } from "./calendar.ts";
-import { ContentMovedError, readLlmContent } from "./content.ts";
+import type { FromNas } from "./awayFiles.ts";
+import { ContentAwayError, ContentMovedError, openLlmContent } from "./content.ts";
 import { sessionPageAt } from "./sessionPage.ts";
 import { readUsageAsk, usageAnswer } from "./usage.ts";
 
@@ -40,8 +42,8 @@ type RouteErrors = NotFoundError | InvalidInputError | ForbiddenError | Unavaila
 /** The paths outside the module's own address its route answers (sdk/server.ts's `mounts`): the usage, and the sessions' pages. */
 export const AI_USAGE_MOUNTS = [USAGE_API, SESSIONS_API] as const;
 
-/** The module's route over its context: its database, the archive's folder and the trail of content reads. */
-export function aiUsageRoute({ db, folder, contentLog }: ModuleStore & ModuleLive): Route<RouteErrors, never> {
+/** The module's route over its context: its database, the archive's folder and the trail of content reads; `nas`, where a conversation that left this Mac comes back from. */
+export function aiUsageRoute({ db, folder, contentLog }: ModuleStore & ModuleLive, nas: FromNas = { restic: openNasRestic }): Route<RouteErrors, never> {
   return (req, res) =>
     Effect.gen(function* () {
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -54,18 +56,17 @@ export function aiUsageRoute({ db, folder, contentLog }: ModuleStore & ModuleLiv
       if (url.pathname.startsWith(`${SESSIONS_API}/`) || url.pathname === SESSIONS_API) {
         if (req.method !== "GET") return sendJson(res, 405, { error: "a conversation is only read" });
         yield* fromOwnPage(req);
-        if (match) return yield* session(db, folder, contentLog, Number(match[1]), url, res);
+        if (match) return yield* session(db, folder, contentLog, nas, Number(match[1]), url, res);
       }
       return yield* new NotFoundError(`no route ${req.method} ${url.pathname}`);
     }).pipe(answering(NotFoundError, InvalidInputError, ForbiddenError, UnavailableError));
 }
 
-const session = Effect.fnUntraced(function* (db: DatabaseSync, folder: string, trail: ModuleLive["contentLog"], id: number, url: URL, res: ServerResponse) {
+const session = Effect.fnUntraced(function* (db: DatabaseSync, folder: string, trail: ModuleLive["contentLog"], nas: FromNas, id: number, url: URL, res: ServerResponse) {
   const { sessionEvent, offset, origin, focus } = sessionPageAt(db, id, url);
-  const read = yield* Effect.try({
-    try: () => readLlmContent(db, folder, sessionEvent, { offset, limit: CONVERSATION_PAGE, parts: true })!,
-    catch: (error) => error instanceof ContentMovedError ? new UnavailableError(error.message) : new InvalidInputError((error as Error).message),
-  });
+  const read = (yield* openLlmContent(db, folder, sessionEvent, { nas, page: { offset, limit: CONVERSATION_PAGE, parts: true } }).pipe(
+    Effect.mapError((error) => (error instanceof ContentMovedError || error instanceof ContentAwayError ? new UnavailableError(error.message) : new InvalidInputError(error.message))),
+  ))!;
   // Kept in the trail before it is answered; while the archive (and its trail with it) is not open, it is not answered.
   try {
     trail.record({ surface: "viewer", reader: null, what: "event-content", scope: { event: sessionEvent, kind: "llm_session", from: id === sessionEvent ? undefined : id } });

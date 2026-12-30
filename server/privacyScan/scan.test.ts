@@ -148,10 +148,13 @@ describe("patterns", () => {
     expect(madeUpNumber(join("44113", "4960123"))).toBe(false);
   });
 
-  it("finds a real-looking email, and leaves example domains, GitHub's noreply addresses, git@ and chat ids", () => {
+  it("finds a real-looking email, and leaves example domains, GitHub's and Discord's noreply addresses, git@ and chat ids", () => {
     expect(found(join("ada.sample@", "post.zz"))).toEqual([RULES.email]);
     expect(found(join("ada.sample@", "github.com"))).toEqual([RULES.email]);
-    expect(found("sam@example.com, a@b.example, git@github.com:x/y, 1@users.noreply.github.com, noreply@github.com, 61491571266@s.whatsapp.net")).toEqual([]);
+    expect(found(join("ada.sample@", "discord.com"))).toEqual([RULES.email]);
+    expect(found(join("ada-noreply@", "discord.com"))).toEqual([RULES.email]);
+    expect(found(join("noreply@", "discord.com.zz"))).toEqual([RULES.email]);
+    expect(found("sam@example.com, a@b.example, git@github.com:x/y, 1@users.noreply.github.com, noreply@github.com, noreply@discord.com, 61491571266@s.whatsapp.net")).toEqual([]);
   });
 
   it("finds a real-looking WhatsApp or WeChat id, and leaves made-up ones", () => {

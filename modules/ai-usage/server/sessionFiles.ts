@@ -5,8 +5,8 @@
 // of them, and a place in one file says nothing of a place in another: a turn is looked for in each (content.ts, and the
 // word index's words/sync.ts), and such a session's turns are in the order of their times.
 
-import { existsSync } from "node:fs";
 import type { Db } from "life-archive/sdk/server.ts";
+import { standingFile } from "./compressedConversations.ts";
 import { WAREHOUSE_CONNECTOR } from "./warehouse/types.ts";
 
 /** The files (the tools' own paths) of each of `sessions` (llm_session ids) the warehouse read in more than one, by the session. */
@@ -42,7 +42,8 @@ export function turnsInOrder(db: Db, session: number, files = severalFiles(db, [
 
 /**
  * Where to read a warehouse session's turns, in the order to try: the file the index names (`named`), then the others
- * it is in, each the tool's file while it is there, else the archive's copy of it (`keptCopy`), as the warehouse reads one.
+ * it is in, each the tool's file while it is there (or compressed there by Infinitary), else the archive's copy of it
+ * (`keptCopy`), as the warehouse reads one.
  */
 export const filesToRead = (named: string, others: readonly string[], keptCopy: (path: string) => string | undefined): string[] =>
-  [...new Set([named, ...others].map((path) => (existsSync(path) ? path : (keptCopy(path) ?? path))))];
+  [...new Set([named, ...others].map((path) => standingFile(path) ?? keptCopy(path) ?? path))];

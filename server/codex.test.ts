@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CodexService, NOT_INSTALLED, NOT_SIGNED_IN, type CodexServiceOptions } from "./codex.ts";
 import { ServiceDownError, UnavailableError } from "./errors.ts";
 
@@ -159,6 +159,18 @@ describe("the AI service", () => {
     await rm(join(dir, "signed-out"));
     expect(await ai.ask(question)).toBe("signed in");
     expect(lines.at(-1)).toBe("running again");
+  });
+
+  // An archive on a locked volume keeps Codex's home there: a sign-in made in the account's own would change nothing.
+  it("names the home to sign Codex in to, where it is not Codex's own", async () => {
+    vi.stubEnv("CODEX_HOME", "/home/sample/Sample's Codex");
+    vi.resetModules();
+    try {
+      expect((await import("./codex.ts")).NOT_SIGNED_IN).toBe("Codex is not signed in: run CODEX_HOME='/home/sample/Sample'\\''s Codex' codex login");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 
   it("says when Codex signs out while running, and starts again to find out afresh", async () => {

@@ -166,7 +166,7 @@ describe("the rows", () => {
     const connectors = [host("instagram-dyi"), host("discord-package")];
     const feeds = exportFeeds(() => hostingOf({ exports: { hosts: { instagram: "site-host" } } }));
     const got = sourceRows({
-      connectors, manifests: ALL_MANIFESTS, facts: new Map(), plists: { [MAC_LABEL]: EVERY_15_MINUTES }, jobs: FRIEND_MAP_JOBS,
+      connectors, manifests: ALL_MANIFESTS, facts: new Map(), plists: { [MAC_LABEL]: EVERY_15_MINUTES }, platform: "darwin", jobs: FRIEND_MAP_JOBS,
       exports: feeds.map((feed) => ({ feed, round: feed.label === MAC_LABEL ? { at: "06:00", enabled: true } : null })),
     }, NOW);
     expect(row(got, "instagram-dyi")).toMatchObject({ way: "exports", runner: SITE_HOST_LABEL, cadence: { kind: "off", why: "the site host's rounds are not installed on this Mac: npm run module -- friend-map site-host-exports install" } });
@@ -176,7 +176,7 @@ describe("the rows", () => {
   it("says a platform's export made on this Mac by its own rounds: their schedule when installed, off when not", () => {
     const feeds = exportFeeds(() => hostingOf({ exports: { hosts: { instagram: "mac" } } }));
     const got = (plists: Parameters<typeof sourceRows>[0]["plists"]) => row(sourceRows({
-      connectors: [host("instagram-dyi")], manifests: ALL_MANIFESTS, facts: new Map(), plists, jobs: FRIEND_MAP_JOBS,
+      connectors: [host("instagram-dyi")], manifests: ALL_MANIFESTS, facts: new Map(), plists, platform: "darwin", jobs: FRIEND_MAP_JOBS,
       exports: feeds.map((feed) => ({ feed, round: feed.label === MAC_LABEL ? { at: "06:00", enabled: true } : null })),
     }, NOW), "instagram-dyi");
     expect(got({ [MAC_LABEL]: EVERY_15_MINUTES })).toMatchObject({ way: "exports", runner: MAC_LABEL, cadence: { kind: "every", ms: 7 * DAY }, note: expect.stringContaining("this Mac's daily round at 06:00") });

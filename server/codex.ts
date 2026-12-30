@@ -54,8 +54,10 @@ const ANSWER_TIMEOUT_MS = 90_000;
 /** How long Codex is given to stop, its stdin closed and sent SIGTERM, before it is sent SIGKILL. */
 const STOP_GRACE_MS = 3000;
 
-export const NOT_SIGNED_IN = "Codex is not signed in: run codex login";
-export const NOT_INSTALLED = "Codex is not installed: install the Codex CLI, then run codex login";
+/** The command that signs Codex in where the archive reads it: its home, when it is not Codex's own (volume/onVolume.ts sets it on a locked volume). */
+const LOGIN = process.env.CODEX_HOME ? `CODEX_HOME='${process.env.CODEX_HOME.replaceAll("'", "'\\''")}' codex login` : "codex login";
+export const NOT_SIGNED_IN = `Codex is not signed in: run ${LOGIN}`;
+export const NOT_INSTALLED = `Codex is not installed: install the Codex CLI, then run ${LOGIN}`;
 const STOPPED = "the Codex service is stopped";
 /** A turn's failures that are Codex's way to its model, not the question's: every question fails alike meanwhile. */
 const UNREACHABLE = new Set(["httpConnectionFailed", "responseStreamConnectionFailed", "responseStreamDisconnected", "responseTooManyFailedAttempts", "internalServerError", "serverOverloaded"]);
@@ -401,7 +403,7 @@ export class CodexService implements Ai {
         });
         send({ method: "initialized" });
         const { account } = (yield* connection.request("account/read", {})) as { account: { type: string } | null };
-        if (!account || account.type !== "chatgpt") return yield* Effect.fail(new UnavailableError(account ? `Codex is signed in with an API key, not ChatGPT: run codex login` : NOT_SIGNED_IN));
+        if (!account || account.type !== "chatgpt") return yield* Effect.fail(new UnavailableError(account ? `Codex is signed in with an API key, not ChatGPT: run ${LOGIN}` : NOT_SIGNED_IN));
         return connection;
       }).pipe(
         Effect.timeoutOrElse({

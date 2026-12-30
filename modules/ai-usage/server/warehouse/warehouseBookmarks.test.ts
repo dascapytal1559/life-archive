@@ -3,9 +3,10 @@
 // (a Codex .zst caught mid-write) and a connector's session read before the connector indexed it are read again every
 // pass, and a Grok session is read again when any of its files changes, not only its chat history. And what a file
 // read again takes out of the index: what an earlier reader misread in it, nothing else. And an index made when one
-// Codex session's prompts were taken for another's, or one of its rollouts' replies for another's, put right.
+// Codex session's prompts were taken for another's, or one of its rollouts' replies for another's, or a forked
+// subagent's session was left out, put right.
 
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
@@ -289,6 +290,65 @@ it("repairs a bookmarked Claude session with shared history and counts each repl
       [{ input: 200, output: 20, cacheRead: 500, cacheWrite: 80 }], [{ input: 300, output: 20, cacheRead: 500, cacheWrite: 80 }],
     ]);
     expect([...calendarTokens(index).values()]).toEqual([800, 900]);
+  } finally {
+    index.close();
+  }
+});
+
+// Intent: the AI usage index shows forked subagents' sessions, no token or prompt counted twice with the parent's.
+it("brings in the forked subagents an index left out, each from its brief, and counts the parent's message in the parent alone", async () => {
+  const folder = join(root, "forked");
+  const database = join(root, "forked.sqlite");
+  const base = { sessionId: "beds", cwd: "/home/sample/Projects/garden-planner", entrypoint: "cli", version: "2.1.300" };
+  const said = (uuid: string, minute: number, id: string, content: unknown[], input: number, output: number) => ({
+    ...base, type: "assistant", uuid, timestamp: at(minute),
+    message: { id, model: "claude-opus-5-5", role: "assistant", content, usage: { input_tokens: input, cache_read_input_tokens: 5000, cache_creation_input_tokens: 300, output_tokens: output } },
+  });
+  const call = (n: number) => ({ type: "tool_use", id: `call${n}`, name: "Agent", input: { subagent_type: "fork", prompt: `Check bed ${n}.` } });
+  const result = (n: number, text: string) => ({ type: "tool_result", tool_use_id: `call${n}`, content: [{ type: "text", text }] });
+  const user = (uuid: string, minute: number, content: unknown) => ({ ...base, type: "user", uuid, timestamp: at(minute), message: { role: "user", content } });
+  const session = join(folder, ".claude", "projects", "-home-sample-Projects-garden-planner", "beds");
+  // One message calls both forks, so each file opens with a copy of it.
+  write(`${session}.jsonl`, jsonl([
+    user("beds-u0", 0, "Check both beds for frost."), said("beds-a0", 1, "call-both", [call(1)], 20, 700), said("beds-a1", 1, "call-both", [call(2)], 20, 700),
+    user("beds-t1", 2, [result(1, "Started.")]), user("beds-t2", 2, [result(2, "Started.")]), said("beds-a2", 9, "both-done", [{ type: "text", text: "Both are safe." }], 4, 40),
+  ]));
+  const forks = [1, 2].map((n) => {
+    const file = join(session, "subagents", `agent-bed${n}.jsonl`);
+    const own = (entry: Record<string, unknown>) => ({ ...entry, isSidechain: true, agentId: `bed${n}` });
+    write(file, jsonl([
+      { type: "fork-context-ref", agentId: `bed${n}`, parentSessionId: "beds", parentLastUuid: "beds-u0", contextLength: 1 },
+      own(said(`bed${n}-copy`, 1, "call-both", [call(n)], 20, 700)),
+      own(user(`bed${n}-brief`, 2, [result(n, "Fork started."), { type: "text", text: `<fork-boilerplate>\nYou are a fork.\n</fork-boilerplate>\nCheck bed ${n}.` }])),
+      own(said(`bed${n}-a0`, 3, `bed${n}-look`, [{ type: "tool_use", id: `look${n}`, name: "Bash", input: { command: "ls" } }], 6, 50)),
+      own(user(`bed${n}-t0`, 4, [{ type: "tool_result", tool_use_id: `look${n}`, content: "bed.txt" }])),
+      own(said(`bed${n}-a1`, 5, `bed${n}-safe`, [{ type: "text", text: "It is safe." }], 2, 30)),
+    ]));
+    return file;
+  });
+  const before = openModuleDatabase(database, { ...AI_USAGE_DATABASE, migrations: AI_USAGE_DATABASE.migrations.slice(0, 10) }).db;
+  for (const file of forks) {
+    const { size, mtimeMs } = statSync(file);
+    before.prepare("INSERT INTO llm_file (path, origin, size, mtime_ms, session, outcome, read_at) VALUES (?, 'claude-code', ?, ?, NULL, 'sessions with no turn, left out', 0)").run(file, size, mtimeMs);
+  }
+  before.close();
+  const index = openAiUsage(database);
+  try {
+    const read = () => Effect.runPromise(importWarehouse({ db: index, dataDir, sources: warehouseSources(folder, null, join(folder, "none")), connector: { roots: [], projects: [] }, lockDir: join(root, "lock") }));
+    expect(await read()).toMatchObject({ files: 3, indexed: 3, leftOut: {} });
+    expect(await read()).toMatchObject({ read: 0 });
+    const sessions = index.prepare(`SELECT e.native_id AS id, e.at, s.input_tokens AS input, s.output_tokens AS output, s.tool_calls AS tools,
+        (SELECT group_concat(te.native_id, ' ') FROM (SELECT x.id FROM llm_turn x WHERE x.session_id = s.id ORDER BY x.line) t JOIN event te ON te.detail = 'llm_turn' AND te.detail_id = t.id) AS turns
+      FROM event e JOIN llm_session s ON e.detail = 'llm_session' AND s.id = e.detail_id ORDER BY e.native_id`).all();
+    expect(sessions).toEqual([
+      { id: "beds", at: Date.parse(at(0)), input: 10_624, output: 740, tools: 2, turns: "beds-u0 beds-a0" },
+      { id: "beds/agent-bed1", at: Date.parse(at(2)), input: 10_608, output: 80, tools: 1, turns: "bed1-brief bed1-a0" },
+      { id: "beds/agent-bed2", at: Date.parse(at(2)), input: 10_608, output: 80, tools: 1, turns: "bed2-brief bed2-a0" },
+    ]);
+    const now = Date.parse(at(10));
+    const page = usageAnswer(index, { days: 1, today: dayKey(now), now });
+    expect(page.days.map((d) => d.providers.map((p) => p.tokens))).toEqual([[{ input: 40, output: 900, cacheRead: 30_000, cacheWrite: 1_800 }]]);
+    expect([...calendarTokens(index).values()]).toEqual([32_740]);
   } finally {
     index.close();
   }

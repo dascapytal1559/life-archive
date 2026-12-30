@@ -71,10 +71,10 @@ Each platform whose host is `"mac"` (the friend map's `exports.hosts`) is reques
 
 - **Once.** Sign in to Instagram, Facebook and Discord in the export browser (`npm run module -- friend-map mac-exports browser` opens it; quit it after), and save Meta's password and Messenger's PIN in the vault, in his own terminal: `npm run site-host -- save-login facebook` and `npm run site-host -- save-login messenger-pin` (their rules name the `local` bridge, so they are sealed to this Mac's own key). Then `npm run module -- friend-map mac-exports install` and `setup --enable`.
 - **At a stop.** The Mac raises a notification and firstmate hears, within 15 minutes: a sign-in that expired, a code, a captcha, Meta's "Was this you?", an identity check, or the export browser left open by hand. He clears it in the export browser (`mac-exports browser`; quit after), then `npm run module -- friend-map mac-exports nudge`. Meta's password box and Messenger's PIN are not his: the round's bridge types them from the vault, and a box it would not type (a page the login's rule does not name) goes to firstmate alone, which widens the rule and asks him only for `save-login`.
-- **Discord's package.** Discord emails a link; he opens it in any browser on this Mac, and the next round takes `package.zip` from his downloads.
+- **Discord's package.** Nothing: the collector fetches it from Discord's email (`docs/data.md`, "Exports on this Mac"). Only when a note says it could not, or no key to his mail is named (`MAIL_AXI_KEY_FILE`), he opens the email's link in any browser on this Mac, and the next round takes `package.zip` from his downloads.
 
 ```sh
-npm run module -- friend-map mac-exports status    # the schedule, an outage, the latest rounds, today's plan, the latest events (a stop names what is needed), the imports
+npm run module -- friend-map mac-exports status    # the schedule, an outage, the notes not taken yet, the latest rounds, today's plan, the latest events (a stop names what is needed), the imports
 ```
 
 ### By hand, or by firstmate's worker
@@ -254,7 +254,7 @@ On Linux, Discord keeps the same logs under `~/.config/discord/logs`; the job is
 A local backup holds the iPhone apps' own databases.
 It is the only source for WeChat (the Mac app's databases are encrypted), and the most complete one for WhatsApp. WhatsApp's calls do not wait for a backup: they arrive from the Mac app every 15 minutes ("Live", above).
 Encrypted ("Encrypt local backup" in Finder), it holds the phone's own call history too, every app's calls in it (Discord's server voice channels and direct calls, Messenger's, Telegram's and the rest, with how long each was), which iOS leaves out of an unencrypted one; and Health data, saved passwords and website history, which the archive does not read.
-The importers read an encrypted backup with its password, which the captain keeps in his password manager and once in this Mac's login Keychain (`npm run module -- friend-map iphone-backup-password save`, below); an unencrypted one needs none.
+The importers read an encrypted backup with its password, which the captain keeps in his password manager and once in this Mac's login Keychain, or on a locked volume in its sign-ins file (docs/locked-volume.md; "the Keychain" below is whichever it is) (`npm run module -- friend-map iphone-backup-password save`, below); an unencrypted one needs none.
 Its address book is no longer needed: the Mac's Contacts are newer ("The address book", above).
 It does not hold Instagram, Telegram, Signal, Discord or Messenger messages.
 
@@ -289,7 +289,7 @@ Switching encryption on makes the next backup a whole one again, written over th
 
 When Finder says the backup failed or was cancelled, click **Back Up Now** again.
 
-**Then [terminal].** `npm run module -- friend-map extract-wechat` (and `extract-calls`, and `take-from-backup`) with no folder reads the backup Finder took last (the newest of the folders in `~/Library/Application Support/MobileSync/Backup/` holding a `Manifest.db`) and refuses one that has not finished; the terminal needs Full Disk Access to read it. An encrypted one is read with the Keychain's password (`npm run module -- friend-map iphone-backup-password save` keeps it there), else with the password typed at the terminal's prompt, with nothing shown (off macOS, where there is no Keychain, or a backup this Mac keeps no password for). The password is never put in a file or an argument; off macOS a run with no terminal (the top-up's) cannot open an encrypted backup for now.
+**Then [terminal].** `npm run module -- friend-map extract-wechat` (and `extract-calls`, and `take-from-backup`) with no folder reads the backup Finder took last (the newest of the folders in `~/Library/Application Support/MobileSync/Backup/` holding a `Manifest.db`) and refuses one that has not finished; the terminal needs Full Disk Access to read it. An encrypted one is read with the Keychain's password (`npm run module -- friend-map iphone-backup-password save` keeps it there), else with the password typed at the terminal's prompt, with nothing shown (off macOS, where there is no Keychain, or a backup this Mac keeps no password for). The password is never put in another file or an argument; off macOS a run with no terminal (the top-up's) cannot open an encrypted backup for now.
 The archive keeps what each import brought, and `platform-exports/wechat/<day>/` keeps each backup's WeChat files, so the backup being brought up to date in place loses nothing.
 
 **The top-up, over the cable [captain's passcode].** `npm run module -- friend-map iphone-topup` does the backup over the cable and the import in one, at most once a day (`jobs/iphoneTopup/round.ts` says each step). It is run by hand, when the captain asks: `settings.json`'s `iphone.onCable` does not name it, so the cable trigger starts no backup. (Named there as `["friend-map", "iphone-topup"]`, the trigger would run it at each plug-in, unlock and 00:05; docs/iphone.md's "On the cable".)
@@ -316,7 +316,7 @@ The first one after a stop is the whole phone, about 11 hours.
 
 **The next one, while the phone still has the password set on 21 December 2026.** That password can be guessed, so the phone moves to a random one before the backup. The captain gives the passcode twice, once for the change and once for the backup.
 
-The login Keychain holds both, under the service `life-archive.iphone-backup`:
+The login Keychain (or a locked volume's sign-ins file) holds both, under the service `life-archive.iphone-backup`:
 
 - account `password`: the password the phone holds now. The archive's commands read only this one, and it opens the copy of 23 December 2026.
 - account `password-random-21-dec`: the random password made on 21 December 2026. Saving to one account never touches the other.
@@ -330,7 +330,7 @@ Follow these four steps in order, in place of the two above **[firstmate, captai
 
 Backups made before the change open only with the older password. Keep `password-random-21-dec` until that check passes, and `password-before-random` as long as any copy made with it is kept. `iphone-backup-password forget` removes `password`, so do not run it in between.
 
-The stored values are base64url-encoded JSON: read and write them through the archive's Keychain store (`keychainStore` in `sdk/server.ts`), never with the `security` command. Print no value, and put none in an argument, a file, an environment variable or this repository.
+The stored values are base64url-encoded JSON: read and write them through the archive's own store (`keychainStore` in `sdk/server.ts`), never with the `security` command. Print no value, and put none in an argument, another file, an environment variable or this repository.
 
 ### Keeping the backup on another disk
 
@@ -567,7 +567,7 @@ Computer-use steps (Mac app, so the ChatGPT desktop app's Computer Use plugin, o
 
 The captain's own Discord messages (DMs, group DMs and server channels; never anyone else's), from Discord's data package: the whole of it each time, deduplicated on import.
 
-- **Through the export rounds**: each 30 days, by itself ("Computer-use help", above), but for the emailed link, which the captain opens on the host whose rounds make Discord's export, as firstmate's note says **[captain]**: with `exports.hosts.discord` `"mac"`, this Mac's export browser (`npm run module -- friend-map mac-exports browser` opens it; quit it after), and with `"site-host"`, the site host's signed-in browser's view (`ssh <host> view on`, then the link it prints), since only that host's round takes the package; what follows is for doing it by hand.
+- **Through the export rounds**: each 30 days, by itself ("Computer-use help", above): with `exports.hosts.discord` `"mac"`, this Mac's collector fetches the package from Discord's email too, and the captain opens the link only when a note asks him to ("This Mac's schedule", above). With `"site-host"`, he opens the emailed link himself **[captain]**, in the site host's signed-in browser's view (`ssh <host> view on`, then the link it prints), since only that host's round takes the package; what follows is for doing it by hand.
 - **Where**: Discord (the app, or discord.com/app in a browser) > User Settings > Data & Privacy > Request Data (Request all of my data) > choose **Messages** only > Submit. On the phone only everything can be requested.
 - **Activity, once** (the captain, 12 December 2026): the next request ticks **Activity** too (the rounds' plan says `activity: true` until one such request's package is downloaded), to see whether Discord's own record of his voice sessions (`activity/analytics/events-*.json`'s voice connection events, with their times, servers and channels) covers what Discord desktop's log on the Mac does (`discord-desktop-log`). The import reads Messages and Account alone, so Activity changes nothing it brings. When that package arrives, compare the two by counts and times only (which sessions each has, over the same weeks) and tell the captain; whether to read Activity for good is his.
 - **Wait**: Discord allows itself up to 30 days; a few days is usual. It emails a link, valid for about 30 days. One request each 30 days: until then the page says when ("You can request again on ...") and Request Data is disabled.

@@ -50,7 +50,7 @@ import type { DayRefile, NightSlept } from "../src/dayCloses.ts";
 export { Clock, Context, Effect, Layer, Option, Fiber } from "effect";
 export { ForbiddenError, InvalidInputError, NotFoundError, ServiceDownError, UnavailableError, type RouteError } from "../server/errors.ts";
 export { answering, fromOwnPage, readJson, sendJson, serve, type ApiHandler, type Route, readBody } from "../server/jsonApi.ts";
-export { archiveFolder, envSetting, jobNode, jobPath, pathSetting, REPO, ARCHIVE_FOLDER_HEADER, sameFolder, archiveUrl, isTestingFolder } from "../server/dataHome.ts";
+export { archiveFolder, envSetting, jobNode, jobPath, pathSetting, REPO, ARCHIVE_FOLDER_HEADER, sameFolder, archiveUrl, isTestingFolder, tailnetOrigin } from "../server/dataHome.ts";
 export { admittedHosts } from "../server/allowedHosts.ts";
 export { CORE_FILE } from "../server/archive/coreDb.ts";
 export { moduleSettingsOf as moduleSettings, settings, settingsPath, SettingsProblem, type Settings } from "../server/settings.ts";
@@ -93,6 +93,10 @@ export { run, spawnScoped, RunFailed } from "../server/childProcess.ts";
 // The Keychain, for a module's secrets (a sign-in's refresh token, an OAuth client): the core's one door to it, which
 // refuses off macOS; a module never calls `security` itself (server/keychain.ts).
 export { keychainStore, memoryStore, SecretStoreError, type SecretStore } from "../server/keychain.ts";
+// The same door for a secret kept as plain text, and where this archive keeps its sign-ins, for a sentence. From 5.56.0,
+// as is tailnetOrigin.
+export { secretTexts, signInsPlace, type SecretTexts } from "../server/keychain.ts";
+export { phoneOrigin } from "../server/hostNames.ts";
 // A one-time card typed into the checkout tab of the export browser while an agent's session holds it, by the site host bridge's checks (docs/site-host.md's "The card fill"). From 5.25.0.
 export { CardFillRefused, fillCard, type CardBox, type CardFilled, type CardRule, type OneTimeCard } from "../server/siteHost/cardFill.ts";
 export { runMain, runPromise, runBackground } from "../server/effectRuntime.ts";
@@ -186,7 +190,7 @@ export { tickBox as tickExportBrowserBox } from "../server/exportBrowser/tick.ts
 export { phoneUnlocked } from "../server/iphone/device.ts";
 export { PHONE_LOCKED_EXIT } from "../server/iphone/onCable.ts";
 // The owner's email, asked of mail-axi with the caller's own key (server/mailAxi.ts).
-export { type Mail, mailAxi, MailFailed, type MailFound } from "../server/mailAxi.ts";
+export { type Mail, MAIL_KEY, mailAxi, MailFailed, type MailFound, MASKED_LINK } from "../server/mailAxi.ts";
 
 // The SDK's version, its major (on its way out: a module names no major), and the name a module imports it by (src/sdkVersion.ts).
 export { SDK_MAJOR, SDK_NAME, SDK_VERSION } from "../src/sdkVersion.ts";
@@ -617,10 +621,12 @@ export interface ModuleDefinition<S extends ModuleContext = ModuleContext, Own =
   readonly privacy?: ModulePrivacy;
   /**
    * What the NAS backup takes of the module's folder in the archive's folder beyond a database the core opens
-   * (`database`, which it takes as a checked copy by itself; server/archive/nasBackup.ts): the SQLite databases the
-   * module keeps itself, each sent as a checked copy at the snapshot's root by its file name, never as the live file,
-   * and the folders left out (its own backups), each relative to modules/<id>/; and folders of its outside that one
-   * kept elsewhere (`keptElsewhere`).
+   * (`database`, which it takes as a checked copy by itself, as it does any other .sqlite straight in that folder;
+   * server/archive/nasBackup.ts): the SQLite databases the module keeps itself, each sent as a checked copy at its own
+   * path in the snapshot, never as the live file, and the files and folders left out (its own backups; a database made
+   * again at will, `words.sqlite*` with its journals), each relative to modules/<id>/ and read as a glob; and folders of
+   * its outside that one kept elsewhere (`keptElsewhere`). The backups on the Mac (server/archive/backups.ts) copy every
+   * .sqlite straight in that folder but those `exclude` leaves out.
    */
   readonly backup?: {
     readonly databases: readonly string[];

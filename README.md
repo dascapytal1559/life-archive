@@ -88,6 +88,7 @@ only what you name goes in the sensitive tier. [AGENTS.md](AGENTS.md) holds the 
 - [SETUP.md](SETUP.md): setting up your own archive, step by step
 - [docs/running.md](docs/running.md): running the server, the tests, the testing data
 - [docs/settings.md](docs/settings.md): `settings.json` and `.env.local`
+- [docs/locked-volume.md](docs/locked-volume.md): the archive on an encrypted volume that its owner unlocks from a phone after a restart
 - [docs/data.md](docs/data.md): the archive's folder, the platforms' exports, the scheduled jobs, the backups
 - [docs/import-runbook.md](docs/import-runbook.md), each connector's steps in its module's own (Friend Map's [modules/friend-map/docs/import-runbook.md](modules/friend-map/docs/import-runbook.md)), and [modules/friend-map/docs/platforms.md](modules/friend-map/docs/platforms.md): bringing each platform in
 - [modules/friend-map/docs/people.md](modules/friend-map/docs/people.md): how everyone is kept as a person, and changing people from a chat
@@ -106,7 +107,7 @@ only what you name goes in the sensitive tier. [AGENTS.md](AGENTS.md) holds the 
 - [docs/agents.md](docs/agents.md): the MCP door: connecting an agent, its key and grants, the tools
 - [docs/privacy.md](docs/privacy.md): the privacy policy
 - [docs/architecture.md](docs/architecture.md): how it is wired, part by part
-- [docs/effect.md](docs/effect.md): how the server code is written, where Effect is used and where plain TypeScript is, and [docs/effect-conformance.md](docs/effect-conformance.md): every file checked against that rule
+- [docs/effect.md](docs/effect.md): how the server code is written, where Effect is used and where plain TypeScript is
 
 **A word used throughout:** *the captain* is the person whose archive it is, its owner. The documents and the
 commands' messages say "the captain" and "his"; read them as "you" and "yours".

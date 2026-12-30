@@ -20,6 +20,8 @@ The door is `/life-archive/mcp` on the archive's own server, beside the viewer, 
   `https://<machine>.<tailnet>.ts.net/life-archive/mcp`, the name in `LIFE_ARCHIVE_ALLOWED_HOSTS` (SETUP.md's "Keep it
   running").
 
+An archive on a locked volume answers 503 there while it is locked, saying so and where to unlock it (docs/locked-volume.md).
+
 It speaks Streamable HTTP, statelessly, in both the 2026-07-28 protocol and the 2025 ones before it (Grok's command
 line connects with the first; a client that has not moved to it yet, with the second), through the official TypeScript SDK
 (`@modelcontextprotocol/server` and `@modelcontextprotocol/node`). Each request is answered by a server made for its
@@ -305,9 +307,10 @@ the maker's own product photo by the image's address, or a photo from his email 
 **Mail.** The archive keeps none of the owner's email. A mail service of its own does, mail-axi, which is not part of
 this repository: agents reach it by its command, `mail-axi`, or at its own MCP door (`mail_search`, `mail_read` and the
 rest), each with a key of its own that is none of the archive's. What he writes and gets is his to read there under the
-same policy (docs/privacy.md). The archive asks that service for two things, each with a key that only reads
-(`server/mailAxi.ts`): the image `inventory_picture` is given by its message's number, and the export Eight Sleep mails
-him (modules/sleep/docs/eight-sleep-routine.md).
+same policy (docs/privacy.md). The archive asks that service for three things, with keys that only read
+(`server/mailAxi.ts`): the image `inventory_picture` is given by its message's number, the export Eight Sleep mails
+him (modules/sleep/docs/eight-sleep-routine.md), and Discord's email of the link to its data package (docs/data.md's
+"Exports on this Mac").
 
 **Location.** Where the owner was (`modules/location-history/`, its README) is open, coordinates included, but for a street address Google names and the coordinates of someone else's home, which are personal: both are facts, so every key reads them with `location_history_range`. To say when he left one place and reached another ("I just rode from one suburb to another: log it"), an agent asks about both places in one call, by coordinates it knows for them, and logs what the stretches say; where a recorder trip is the movement asked about, its time names that trip's record in its `timeSource` (the captain, through Albert, 3 December 2026, of two rides whose times were read off the edges of visits: "These should be logged as rides, not visiting"). Google's exports are taken by hand, so the latest days are the recorder's alone (`reach`). The places and trips come first; when they are missing or too coarse ("When did i start my walk, how long was i stopped at the bar?", the captain through Albert, 13 December 2026, of an evening with no trip), the agent asks again with `motion: true`, reads the walk's start from its first walking interval and a stop as the whole interval between two walking ones, and says a gap is a gap. His walks write themselves from his phone, and a trip too fast to be a walk is a vehicle until he says he rode (docs/events.md's "Walks and rides from his phone"). So when he says "I rode to the market today", the agent calls `location_history_rode` with the place and asks him nothing more: the one sentence covers the way there and the way back (the captain, 13 December 2026). A walk he says was none, or one his calendar asks of, is `location_history_counts`. Where he stopped on one is `location_history_stop_name`, the places to offer him from `location_history_stop_places`. The three that write need `write:location-history` (`npm run archive -- mcp key grant albert write:location-history` gives it to Albert), and are how he says it from the phone, where the drawers are read-only. One written is a workout of his like any other, in `exercise_activities` and `calendar_day`. The call log keeps the call's span and how many places it asked about, never a coordinate or a place's label, and a refusal names a place by its name and the day of its last visit alone.
 

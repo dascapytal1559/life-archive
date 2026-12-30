@@ -4,7 +4,9 @@
 // which deletes its sessions; one the LLM warehouse keeps is in its tool's file, or the archive's copy in transcripts/
 // once the tool deleted it, and may be in several (sessionFiles.ts): a turn is read from whichever holds it. Its
 // callers, `npm run archive -- event-content` (commands.ts) and the session's pages a drawer opens (http.ts, a page of a
-// session's turns at a time, with each reply's tool calls), keep every read in the core's trail of content reads.
+// session's turns at a time, with each reply's tool calls), keep every read in the core's trail of content reads. Both
+// open it through openLlmContent, which first brings back a session's copy that has left for the NAS (awayFiles.ts); it
+// then stays until the next night's work removes it again.
 //
 // Each origin reads its files its own way (READERS): Claude Code's and Codex's turns from their lines where the index
 // says they are (llm_turn), Grok Bot's by reading the bot's chat again. What it reads must be what was imported: a
@@ -16,9 +18,11 @@
 
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { basename } from "node:path";
-import type { Db } from "life-archive/sdk/server.ts";
+import { Effect } from "effect";
+import { type Db, dayKey } from "life-archive/sdk/server.ts";
 import { logLines, sessionsOf } from "../connectors/grok-bot/entries.ts";
 import { charsOf, type Entry, joinReply, promptText, replyParts, timeOf } from "../connectors/llm-sessions/entries.ts";
+import { AwayCopies, bringBack, type FromNas } from "./awayFiles.ts";
 import { sessionFileAt } from "./folders.ts";
 import { filesToRead, severalFiles, turnsInOrder } from "./sessionFiles.ts";
 import { storedSession } from "./transcripts.ts";
@@ -71,8 +75,39 @@ export interface LlmContent {
   turns: LlmTurnContent[];
 }
 
-/** No file of the session has a turn as it was imported. */
-export class ContentMovedError extends Error {}
+/** No file of the session has a turn as it was imported: the first and its others, where they were looked for. */
+export class ContentMovedError extends Error {
+  readonly files: readonly string[];
+  constructor(message: string, files: readonly string[]) {
+    super(message);
+    this.files = files;
+  }
+}
+
+/** A turn's file has left this Mac for the NAS, which did not give it back. */
+export class ContentAwayError extends Error {}
+
+/**
+ * readLlmContent, for whoever opens a conversation: a session whose turns are in no file here, and whose copy has left
+ * for the NAS, is read again once `nas` has brought it back. A ContentAwayError says why it could not be.
+ */
+export const openLlmContent = (db: Db, dataDir: string, eventId: number, { nas, page = {} }: { nas: FromNas; page?: LlmPage }): Effect.Effect<LlmContent | null, Error> =>
+  Effect.gen(function* () {
+    const read = Effect.try({ try: () => readLlmContent(db, dataDir, eventId, page), catch: (error) => error as Error });
+    return yield* read.pipe(
+      Effect.catch((moved) => Effect.gen(function* () {
+        if (!(moved instanceof ContentMovedError)) return yield* Effect.fail(moved);
+        const away = new AwayCopies(dataDir);
+        const wanted = moved.files.flatMap((file) => away.needs(file));
+        if (wanted.length === 0) return yield* Effect.fail(moved);
+        const [why] = (yield* bringBack({ dataDir, nas, wanted })).values();
+        // Read again even when one did not come: another of the session's files may hold the turns.
+        return yield* read.pipe(Effect.mapError((error) => (why !== undefined && error instanceof ContentMovedError
+          ? new ContentAwayError(`This conversation left this Mac for the NAS on ${dayKey(Date.parse(wanted[0]!.left.leftAt))}, and could not be brought back: ${why}`)
+          : error)));
+      })),
+    );
+  });
 
 /**
  * The content behind an LLM event (llm_session, llm_prompt or llm_reply), or null when there is no such event;
@@ -146,7 +181,7 @@ export function readTurns(session: IndexedSession, files: readonly string[], tur
     const read = found.get(turn);
     if (read) return read;
     const again = session.connector === WAREHOUSE_CONNECTOR ? "npm run module -- ai-usage import" : `npm run archive -- import ${session.connector}`;
-    throw new ContentMovedError(`${files[0]} is not as it was imported: import it again (${again})`);
+    throw new ContentMovedError(`${files[0]} is not as it was imported: import it again (${again})`, files);
   });
 }
 

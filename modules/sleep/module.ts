@@ -1,6 +1,6 @@
 // The sleep module's server half (sdk/server.ts's defineModule): the nights a sleep tracker recorded, for the Sleep page.
 // Its database (server/db.ts, the nights), which the core opens and keeps; its connectors (connectors/eight-sleep-export,
-// Eight Sleep's data export, and connectors/eight-sleep, its latest nights each morning), which the core's host runs, each night it writes checked by the module's own check
+// Eight Sleep's data export, and connectors/eight-sleep, its latest nights, each soon after he gets up), which the core's host runs, each night it writes checked by the module's own check
 // (events.ts) and applied to the database (server/nights.ts), and each night pushed into the core's calendar as a row
 // (from in bed to woke, with its four times): its answers for those rows and every row for the calendar's
 // rebuild (server/calendar.ts), its nights for where the calendar's days part (each day closes at its morning's

@@ -108,14 +108,15 @@ function fakeTools(fake: FakeTools) {
       calls.diarize.push(file);
       return Effect.succeed(fake.speakers?.[file.split("/").at(-1)!] ?? ONE_VOICE);
     },
-    nemotron: (file: string, instruction: string, options?: NemotronOptions) => {
+    // Suspended, as the real one is: asked again, it answers anew.
+    nemotron: (file: string, instruction: string, options?: NemotronOptions) => Effect.suspend(() => {
       calls.nemotron.push(file);
       calls.instructions.push(instruction);
       calls.asked.push(options);
       const said = nemotron.shift() ?? SENTENCES;
       if (said instanceof TranscribeFailed) return Effect.fail(said);
       return Effect.succeed(typeof said === "string" ? { text: said, engine: NEMOTRON_ENGINE } satisfies Transcript : said);
-    },
+    }),
   });
   return { layer, calls };
 }
@@ -532,6 +533,18 @@ describe("a pass", () => {
       const record = yield* Effect.promise(() => readJson(join(journals, "raw", "2026-11-02", "1930-voice.source.json")));
       expect(record.raw_file).toBe("1930-voice-transcript-osw.md");
       expect(record.notes).toContain("Nemotron failed (Nemotron failed: out of memory)");
+    }));
+
+  // A busy Mac left two journals with the backup transcript alone (27 and 30 December 2026).
+  it.live("asks Nemotron again when it ran out of time, and keeps OpenSuperWhisper's alone only after the third time", () =>
+    Effect.gen(function* () {
+      const late = new TranscribeFailed({ message: "Nemotron had not finished after 17 minutes", timedOut: true });
+      yield* Effect.promise(() => recording(EVENING));
+      expect((yield* pass(fakeTools({ seconds: { [EVENING]: 61 }, nemotron: [late, late, SENTENCES] }), new Map())).done).toEqual([EVENING]);
+      expect((yield* Effect.promise(() => readJson(join(journals, "raw", "2026-11-02", "1930-voice.source.json")))).raw_file).toBe("1930-voice-transcript-nemotron.md");
+      yield* Effect.promise(() => recording(MEMO));
+      expect((yield* pass(fakeTools({ seconds: { [MEMO]: 61 }, nemotron: [late, late, late, SENTENCES] }), new Map())).done).toEqual([MEMO]);
+      expect((yield* Effect.promise(() => readJson(join(journals, "raw", "2026-11-01", "0144-voice.source.json")))).raw_file).toBe("0144-voice-transcript-osw.md");
     }));
 
   it.live("tries a recording again at a later pass, rather than keep OpenSuperWhisper's alone, when Nemotron never got its turn", () =>
@@ -975,5 +988,7 @@ describe("the launchd agent", () => {
     expect(text).toContain("<key>StartCalendarInterval</key><dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>0</integer></dict>\n<key>RunAtLoad</key><false/>");
     expect(text).toContain(`<key>WatchPaths</key><array><string>${folder}</string></array><key>ThrottleInterval</key><integer>60</integer>`);
     expect(text).not.toContain("StartInterval<");
+    // Background holds Nemotron back on a busy Mac until it runs out of time.
+    expect(text).toContain("<key>ProcessType</key><string>Standard</string>");
   });
 });

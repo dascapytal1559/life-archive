@@ -22,6 +22,7 @@ export function serverPlist({ node, repo, tools, logFile = SERVER_LOG_FILE }: { 
     path: jobPath(node, ...tools),
     schedule: { keepAlive: true },
     processType: "Interactive",
+    whileLocked: "serve the page",
     logFile,
   });
 }

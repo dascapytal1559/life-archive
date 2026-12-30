@@ -108,7 +108,7 @@ Discord's settings open as one dialog over his chats. It has **no name**, and no
 
 ### check: discord
 
-Discord emails the captain a link; he opens it in any browser on his Mac, which saves the package (`package.zip`) among his downloads, where `downloads` shows it.
+Discord emails a link to the package. The Mac fetches it from that email outside the rounds, so there is usually nothing to find here: this check is for a package the captain downloaded himself (`package.zip`), which `downloads` shows.
 
 1. `downloads`. A finished `package.zip` (or `package (1).zip`) changed on or after `task.requested`: if its name is not `package.zip` or `package-<n>.zip`, `rename_download` it to `package-<n>.zip`. Then `report` `downloaded`.
 2. None: `report` `pending`.

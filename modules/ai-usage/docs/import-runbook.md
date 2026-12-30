@@ -3,6 +3,7 @@
 The steps of each of its connectors, headed by its id, under the way a fresh copy is had.
 What every import shares, and the rules for whoever runs one, are in the core's import runbook (`docs/import-runbook.md`).
 To take one of its imports back, as that runbook says: the module's database, `data/modules/ai-usage/ai-usage.sqlite`, from `data/backups/<date>T<time>-before-import-<connector>.ai-usage.sqlite`.
+Move the word index, `data/modules/ai-usage/words.sqlite`, and its `-wal` and `-shm` files aside with it: it goes by that database's row numbers and is in no backup. Once the server is back, `npm run module -- ai-usage words` makes it again, in about 15 minutes for 18,000 sessions.
 
 ## Live: nothing to import
 

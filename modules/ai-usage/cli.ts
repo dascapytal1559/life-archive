@@ -2,11 +2,13 @@
 // T3's usage and the transcripts. Structure only: no command prints a word of a prompt, a reply or a transcript.
 //
 //   import [--again]         read every LLM tool's sessions on this Mac into the index (warehouse.ts), the files
-//                            changed since the last pass (every one with --again), then retag
-//   import --from <folder> --tool <claude-code|claude-profiles|codex|grok|pi> --computer <name>   the same, after taking
+//                            changed since the last pass (every one with --again, those on the NAS alone brought back
+//                            a part at a time), then retag
+//   import --from <folder> --tool <claude-code|claude-profiles|claude-infinitary|codex|grok|pi|infinitary> --computer <name>   the same, after taking
 //                            a tool's sessions from another computer into the archive (server/otherComputers.ts): <folder>
 //                            is that tool's home there (its .claude, folder of Claude Code profiles, .codex, .grok or
-//                            .pi/agent), or a copy of it, which is only read
+//                            .pi/agent; for claude-infinitary the home folder, for infinitary its data folder), or a
+//                            copy of it, which is only read
 //   retag                    every rule over the whole history again (tags.ts), after a rule changed
 //   tags [--json]            how many sessions and prompts have each chosen tag, and how many of them are guesses
 //   summary [--by <family>] [--grain day|week|month] [--json]
@@ -23,13 +25,15 @@
 //                            each night does
 //   t3 doubles               the days whose records may be one call filed twice (t3Usage.ts's possibleDoubles), read only
 //   transcripts [--dry-run]  every LLM transcript taken into the archive's folder now (server/transcripts.ts), as each
-//                            night does before its snapshot; --dry-run says what it would take, by size and time
+//                            night does before its snapshot, then what Infinitary leaves on the other computers the
+//                            settings name (server/nightlyComputers.ts); --dry-run says what it would take, by size
+//                            and time
 //   transcripts check        reads back every transcript kept, against its index and its tool's file
 //   transcripts restore <stored file> <to>  writes the file a stored version (.zst or .pages.zst) was taken from to <to>,
 //                            from this Mac's transcripts/ or a folder restored from the NAS (server/databaseVersions.ts)
 //   transcripts leave [--dry-run]  the earlier versions of the databases kept leave this Mac for the NAS, all but each
 //                            newest and what it is read from, and the files a source lets leave whole once unchanged
-//                            for a month (OpenSuperWhisper's recordings, Infinitary's calls) (server/transcriptVersions.ts),
+//                            for a month (every tool's sessions, OpenSuperWhisper's recordings) (server/transcriptVersions.ts),
 //                            as each night does after its other work; --dry-run says how many and how big, without
 //                            reaching the NAS
 //   transcripts status       the transcripts' last pass
@@ -37,7 +41,8 @@
 //                            every call kept, as each night's pass does (--again: every turn read again); words
 //                            status: how many turns it holds
 // Options: --data <dir> the archive's folder (as npm run archive's); --core <file> another database of the module's to
-// write, for a trial (the archive's folder is then only read, for its copies of transcripts deleted by their tools).
+// write, for a trial (the archive's folder is then only read, for its copies of transcripts deleted by their tools, but
+// that one on the NAS alone is there while it is read).
 // Every pass opens the module's database as the server's core does (server/db.ts's openForPass); never core.sqlite.
 
 import { DATA_OPTION } from "life-archive/sdk/command.ts";
@@ -49,12 +54,12 @@ import { Effect } from "effect";
 import { archiveFolder, dayKey, isDay, LOCALE, localTime, openNasRestic, runMain } from "life-archive/sdk/server.ts";
 import { aiUsageFile, openForDryRun, openForPass } from "./server/db.ts";
 import { openWords, WORDS_DB } from "./server/words/db.ts";
-import { syncWords, type WordsCounts } from "./server/words/sync.ts";
-import { takeTranscripts } from "./server/nightly.ts";
+import { syncAllWords, type WordsCounts } from "./server/words/sync.ts";
+import { keptSources, takeComputers, takeTranscripts } from "./server/nightly.ts";
 import { restoreVersion } from "./server/databaseVersions.ts";
 import { leaveVersions } from "./server/transcriptVersions.ts";
-import { holdsSessions, isComputerName, isOtherTool, OTHER_TOOLS, otherComputer, type OtherComputer, otherComputers } from "./server/otherComputers.ts";
-import { captureTranscripts, checkTranscripts, readCaptureStatus, TRANSCRIPT_SOURCES } from "./server/transcripts.ts";
+import { holdsSessions, isComputerName, isOtherTool, OTHER_TOOLS, otherComputer, type OtherComputer } from "./server/otherComputers.ts";
+import { captureTranscripts, checkTranscripts, readCaptureStatus } from "./server/transcripts.ts";
 import { partition } from "./server/warehouse/attribution.ts";
 import { readContext } from "./server/warehouse/context.ts";
 import { warehousePass } from "./server/warehouse/pass.ts";
@@ -76,7 +81,7 @@ const { values, positionals } = parseArgs({
   },
 });
 const [command, ...args] = positionals;
-const HELP = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("//")).slice(0, 37).map((line) => line.slice(3)).join("\n");
+const HELP = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("//")).slice(0, 42).map((line) => line.slice(3)).join("\n");
 if (!command || values.help) {
   console.log(HELP);
   process.exit(command || values.help ? 0 : 1);
@@ -85,7 +90,7 @@ if (!command || values.help) {
 const dataDir = archiveFolder();
 const n = (value: number) => value.toLocaleString(LOCALE);
 const wordsLine = (w: WordsCounts) =>
-  `The word index: ${n(w.read)} turns read from ${n(w.sessions)} sessions (${n(w.unread)} of them could not be), ${n(w.unchanged)} as they were, ${n(w.removed)} gone.`;
+  `The word index: ${n(w.read)} turns read from ${n(w.sessions)} sessions (${n(w.unread)} of them could not be), ${n(w.unchanged)} as they were, ${n(w.removed)} gone${w.onNas ? `; ${n(w.onNas)} sessions on the NAS alone keep what it had` : ""}.`;
 const retagLine = (r: RetagResult & { ms: number }) =>
   `Retagged ${n(r.sessions)} sessions in ${(r.ms / 1000).toFixed(1)} s: ${n(r.added)} tags added, ${n(r.removed)} taken off, ${n(r.kept)} as they were; ${n(r.self)} prompts changed whose they are (the server pushes the calendar's rows again within a minute).`;
 
@@ -103,7 +108,7 @@ if (command === "import") {
     );
     if (!taken || taken.sources[0]!.problems.length > 0) process.exit(1);
   }
-  const program = warehousePass({ dataDir, ...(values.core ? { coreFile: resolve(values.core) } : {}), again: values.again ?? false, log: (line) => console.log(line) }).pipe(
+  const program = warehousePass({ dataDir, ...(values.core ? { coreFile: resolve(values.core) } : {}), again: values.again ?? false, nas: { restic: openNasRestic }, log: (line) => console.log(line) }).pipe(
     Effect.catchTag("WarehouseError", (error) => Effect.sync(() => {
       console.error(error.message);
       process.exitCode = 1;
@@ -116,6 +121,7 @@ if (command === "import") {
     console.log(`Read ${n(result.read)} of ${n(result.files)} session files in ${(result.ms / 1000).toFixed(1)} s: ${n(result.indexed)} sessions indexed, ${n(result.measured)} of the connectors' measured.`);
     for (const [why, count] of Object.entries(result.leftOut).sort((a, b) => b[1] - a[1])) console.log(`  ${n(count)} ${why}`);
     for (const [kind, c] of Object.entries(result.counts)) if (c) console.log(`  ${kind}: ${n(c.added)} added, ${n(c.updated)} updated, ${n(c.unchanged)} unchanged`);
+    if (result.onNas) console.log(`  ${n(result.onNas)} left as they were: on the NAS alone, and not brought back (each named above)`);
     if (result.removed) console.log(`  ${n(result.removed)} turns taken out, which an earlier reading took for their session's`);
     console.log(`Kept ${n(causes.prompts)} T3 prompts (${n(causes.matched)} of ${n(causes.matchable)} that ran matched to the tools' prompts), ${n(causes.turns)} provider turns, and the causes: ${Object.entries(causes.causes).map(([k, c]) => `${n(c)} ${k}`).join(", ") || "none"}.`);
     console.log(retagLine(retagged));
@@ -185,7 +191,7 @@ if (command === "t3") {
 if (command === "infinitary") {
   const dryRun = values["dry-run"] ?? false;
   await runMain(
-    infinitaryPass({ dataDir, ...(values.core ? { coreFile: resolve(values.core) } : {}), dryRun }).pipe(
+    infinitaryPass({ dataDir, ...(values.core ? { coreFile: resolve(values.core) } : {}), dryRun, nas: { restic: openNasRestic }, log: (line) => console.log(line) }).pipe(
       Effect.tap((filed) => Effect.sync(() => console.log(ledgerLine(filed, dryRun)))),
       Effect.flatMap(() => (dryRun || values.core ? Effect.succeed(null) : callsPass({ dataDir }).pipe(Effect.tap((taken) => Effect.sync(() => console.log(callsLine(taken))))))),
       Effect.catch((error) =>
@@ -205,7 +211,7 @@ if (command === "transcripts") {
   const [what] = args;
   const program = Effect.gen(function* () {
     if (what === "check") {
-      const result = yield* checkTranscripts({ dataDir, sources: [...TRANSCRIPT_SOURCES, ...otherComputers(dataDir).map(({ source }) => source)], log });
+      const result = yield* checkTranscripts({ dataDir, sources: keptSources(dataDir), log });
       log(`${result.ok} files read back whole, ${result.matchOriginal} of them byte for byte their tool's file still${result.onNas ? `, ${result.onNas} more on the NAS alone` : ""}; ${result.bad.length} wrong`);
       if (result.bad.length > 0) return yield* Effect.fail(new Error(`${result.bad.length} transcripts kept are not what was taken: see the WRONG lines`));
     } else if (what === "restore") {
@@ -217,10 +223,12 @@ if (command === "transcripts") {
       const captured = yield* Effect.promise(() => readCaptureStatus(dataDir));
       console.log(captured ? JSON.stringify(captured, null, 2) : "No transcripts have been taken into this archive yet.");
     } else if (what === "leave") {
-      const { problems } = yield* leaveVersions({ dataDir, sources: TRANSCRIPT_SOURCES, restic: openNasRestic, log, dryRun: values["dry-run"] ?? false });
+      const { problems } = yield* leaveVersions({ dataDir, sources: keptSources(dataDir), restic: openNasRestic, log, dryRun: values["dry-run"] ?? false });
       if (problems.length > 0) return yield* Effect.fail(new Error(`${problems.length} stored ${problems.length === 1 ? "version" : "versions"} of transcripts could not be checked: see the PROBLEM lines`));
     } else if (what === undefined) {
-      yield* takeTranscripts(dataDir, { log, dryRun: values["dry-run"] ?? false });
+      const dryRun = values["dry-run"] ?? false;
+      yield* takeTranscripts(dataDir, { log, dryRun });
+      if ((yield* takeComputers(dataDir, { log, dryRun })) > 0) process.exitCode = 1;
     } else return yield* Effect.fail(new Error(`transcripts takes nothing, check, restore, leave or status, not ${JSON.stringify(what)}`));
   }).pipe(
     Effect.catch((error: Error) =>
@@ -320,7 +328,14 @@ try {
           break;
         }
         if (args.length > 0) throw new Error(`words takes nothing or status, not ${JSON.stringify(args.join(" "))}`);
-        console.log(wordsLine(syncWords(db, words, dataDir, { again: values.again ?? false, log: (line) => console.log(line) })));
+        const synced = await runMain(syncAllWords(db, words, dataDir, { again: values.again ?? false, nas: { restic: openNasRestic }, log: (line) => console.log(line) }).pipe(
+          Effect.catch((error) => Effect.sync(() => {
+            console.error(error.message);
+            process.exitCode = 1;
+            return null;
+          })),
+        ));
+        if (synced) console.log(wordsLine(synced));
       } finally {
         words.close();
       }

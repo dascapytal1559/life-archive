@@ -5,6 +5,7 @@ export const homedir = (): string => "/demo";
 export const tmpdir = (): string => "/tmp";
 export const hostname = (): string => "demo";
 export const platform = (): string => "browser";
+export const uptime = (): number => 0;
 export const EOL = "\n";
 
-export default { homedir, tmpdir, hostname, platform, EOL };
+export default { homedir, tmpdir, hostname, platform, uptime, EOL };

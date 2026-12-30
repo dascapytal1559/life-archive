@@ -2,9 +2,8 @@
 // launchd agent local.life-archive-nas-backup. Files only: no message is read.
 //
 // It is a restic repository, encrypted on this Mac before anything leaves it: REPOSITORY_PATH in the NAS user's home,
-// reached over sftp. Its password is in this Mac's login Keychain (KEYCHAIN_SERVICE) and nowhere else on it; restic
-// reads it with RESTIC_PASSWORD_COMMAND, so it is never in a file, an argument or the log. Without it the backup can
-// never be read.
+// reached over sftp. Its password is kept where nasPassword.ts says and nowhere else on this Mac; restic reads it
+// with RESTIC_PASSWORD_COMMAND, so it is never in an argument or the log. Without it the backup can never be read.
 //
 // Each night is one snapshot whose root is the archive's folder as it was then: core.sqlite and calendar.sqlite
 // (checked copies) at the top, platform-exports/ and the rest beside it, less archiveExcludes (the core's own, and the
@@ -12,7 +11,8 @@
 // at the top points at (the journal's vault, in iCloud Drive: nasLinks.ts), beside its link, with the files the Mac has
 // only in its cloud drive left out and counted (nasLinks.ts's ONLINE_ONLY); modules/ as a mirror
 // (nasMirror.ts) holding each module's database (the one the core opens, friend map's archive among them, and the ones
-// a module keeps itself, as rituals keeps its store: sdk/server.ts's `backup`) as a checked copy at its own path
+// a module keeps itself, as rituals keeps its store: sdk/server.ts's `backup`; less those a module says to leave out,
+// made again at will, as the AI usage module's word index is) as a checked copy at its own path
 // (/modules/friend-map/archive.sqlite), so a restore puts every file back where it lives; each folder in OTHER_FOLDERS
 // (friend-map's) beside them, its database a checked copy at the top. One snapshot, one retention, for all of it. An
 // archive's folder from before friend map was a module (archive.sqlite at its root) is refused until it has moved.
@@ -56,26 +56,30 @@
 // Interrupting a run (a signal to nas-backup.ts) stops the restic it waits on, deletes the database copy and lets the
 // lock go.
 
-import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, link, lstat, mkdir, open, readdir, readFile, readlink, realpath, rename, rm, statfs, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, matchesGlob, relative } from "node:path";
 import { Data, Effect, type Scope } from "effect";
 import { run, RunFailed } from "../childProcess.ts";
-import { checkedCopy, integrityCheck, moduleDatabases } from "./backups.ts";
+import { checkedCopy, integrityCheck } from "./backups.ts";
 import { EXPORTS_FOLDER } from "./mediaPaths.ts";
 import { EXPORTS_TAG, readLeftExports, snapshotExports } from "./nasExports.ts";
 import { mirrorFolder } from "./nasMirror.ts";
-import { archiveExcludes, type DatabaseCopy, LIVE_FILES, modulesKept, sayAll, stagedLock, unloadableFailure, unloadableLine, type UnloadableModule } from "./nasKept.ts";
+import { archiveExcludes, type DatabaseCopy, LIVE_FILES, modulesKept, sayAll, stagedLock, takenDatabases, unloadableFailure, unloadableLine, type UnloadableModule } from "./nasKept.ts";
 import { followedLinks, leftOutFailure, notTaken, ONLINE_ONLY, onlineOnly, type PlacedLink, reachable } from "./nasLinks.ts";
-import { launchdPlist, takeLock } from "../jobs.ts";
+import { launchdPlist, NAS_BACKUP_LAUNCHD_LABEL, takeLock } from "../jobs.ts";
+import { BACKUP_TIME } from "./missedBackup.ts";
+import { KEYCHAIN_ACCOUNT, KEYCHAIN_SERVICE, newPassword, passwordStore, type PasswordStore } from "./nasPassword.ts";
 import { CALENDAR_FILE } from "../calendar/db.ts";
 import { CORE_FILE, PRE_MODULE_MOVE } from "./coreDb.ts";
 import { MODULES_FOLDER } from "../modules/store.ts";
 import { jobPath } from "../dataHome.ts";
 import { expandHome } from "../connectors/lines.ts";
 import { settings } from "../settings.ts";
+import { signInsPlace } from "../keychain.ts";
 import { isAlive } from "../alive.ts";
+
+export { KEYCHAIN_ACCOUNT, KEYCHAIN_SERVICE, KeychainPasswordStore, newPassword, type PasswordStore } from "./nasPassword.ts";
 
 /** The restic repository, in the NAS user's home: the settings' nasBackup.repository; none, there is no NAS backup. */
 export const REPOSITORY_PATH = settings().nasBackup.repository;
@@ -85,7 +89,7 @@ export const KEEP_DAILY = 7;
 /** How much of the repository's data `verify` reads back and decrypts (restic check --read-data-subset). */
 export const CHECK_SUBSET = "5%";
 /** The launchd agent that runs it each night (npm run nas-backup -- install). */
-export const LAUNCHD_LABEL = "local.life-archive-nas-backup";
+export const LAUNCHD_LABEL = NAS_BACKUP_LAUNCHD_LABEL;
 /** The restic it was written and tested with; each run logs the one it used. */
 export const RESTIC_VERSION = "0.19.1";
 /** How both runs tell a file unchanged since the last snapshot: by its size, mtime and inode, its ctime left out, which the mirror changes each night (the top of this file says why). */
@@ -98,9 +102,6 @@ export const SNAPSHOT_TAG = "life-archive";
  */
 export const TRANSCRIPTS_TAG = "llm-transcripts";
 
-/** The repository's password in the login Keychain: a generic password, this service and account. */
-export const KEYCHAIN_SERVICE = "life-archive-backup";
-export const KEYCHAIN_ACCOUNT = "life-archive";
 
 export interface Folder {
   folder: string;
@@ -194,51 +195,11 @@ export const reachNas = (hosts: readonly string[] = NAS_HOSTS): Effect.Effect<Na
     return hosts.reduceRight<Effect.Effect<NasRepository, NasBackupError>>((rest, host) => reach(host).pipe(Effect.catch(() => rest)), none);
   });
 
-/** restic on the NAS, reached by the settings' hosts, the password from the login Keychain. */
+/** restic on the NAS, reached by the settings' hosts, the password this archive keeps for it. */
 export const openNasRestic: Effect.Effect<Restic, Error> = Effect.gen(function* () {
   const bin = yield* Effect.try({ try: () => findRestic(), catch: (error) => error as Error });
-  return new Restic(bin, yield* reachNas(), new KeychainPasswordStore());
+  return new Restic(bin, yield* reachNas(), passwordStore());
 });
-
-/** Where the repository's password is kept, and the command restic reads it with. */
-export interface PasswordStore {
-  /** RESTIC_PASSWORD_COMMAND: prints the password. */
-  readonly command: string;
-  has(): Effect.Effect<boolean, RunFailed>;
-  store(password: string): Effect.Effect<void, RunFailed | NasBackupError>;
-}
-
-/** The password as a generic password in a keychain: the login keychain, or a keychain file (for the tests). */
-export class KeychainPasswordStore implements PasswordStore {
-  readonly command: string;
-  private readonly keychain: string[];
-  constructor(keychainFile?: string) {
-    this.keychain = keychainFile ? [keychainFile] : [];
-    this.command = ["/usr/bin/security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w", ...this.keychain].join(" ");
-  }
-
-  has(): Effect.Effect<boolean, RunFailed> {
-    // Without -w it prints the item's attributes, never the password; 44 is security's "not found".
-    return run("/usr/bin/security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, ...this.keychain]).pipe(
-      Effect.as(true),
-      Effect.catchIf((error) => error.code === 44, () => Effect.succeed(false)),
-    );
-  }
-
-  store(password: string): Effect.Effect<void, RunFailed | NasBackupError> {
-    return Effect.gen({ self: this }, function* () {
-      if (!/^[\w-]+$/.test(password)) return yield* new NasBackupError({ message: "the password must be letters, digits, _ and -" });
-      // Given on security's standard input (its -i), so it is never a process's argument.
-      yield* run("/usr/bin/security", ["-i"], { input: `add-generic-password -s ${KEYCHAIN_SERVICE} -a ${KEYCHAIN_ACCOUNT} -w ${password} ${this.keychain.join(" ")}\n` });
-      if (!(yield* this.has())) return yield* new NasBackupError({ message: "the Keychain did not keep the password" });
-    });
-  }
-}
-
-/** A new password: 32 random bytes, as 43 letters, digits, _ and -. */
-export function newPassword(): string {
-  return randomBytes(32).toString("base64url");
-}
 
 /** The restic program: on the PATH, else where Homebrew puts it. */
 export function findRestic(path = process.env.PATH ?? ""): string {
@@ -329,8 +290,8 @@ export const initRepository = Effect.fnUntraced(function* ({ restic, log = () =>
   const fresh = !(yield* restic.passwords.has());
   if (fresh) {
     yield* restic.passwords.store(newPassword());
-    log(`made a new password and put it in the Keychain (service ${KEYCHAIN_SERVICE}, account ${KEYCHAIN_ACCOUNT}); keep a copy of it in your password manager`);
-  } else log(`the Keychain already holds the password (service ${KEYCHAIN_SERVICE}); using it`);
+    log(`made a new password and put it in ${signInsPlace()} (service ${KEYCHAIN_SERVICE}, account ${KEYCHAIN_ACCOUNT}); keep a copy of it in your password manager`);
+  } else log(`${signInsPlace()} already holds the password (service ${KEYCHAIN_SERVICE}); using it`);
   if (yield* restic.exists()) {
     log(`${restic.repository.url} is already a repository, and the password opens it`);
     return { newPassword: fresh, created: false };
@@ -402,7 +363,7 @@ export function nasLine(status: NasStatus | null, now: number): string {
  * file's absolute path, but never leaves out a target it is given, so a top-level exclusion is applied here); the
  * archive's modules/ as the mirror (`modules`, nasMirror.ts) made from the live folder less `mirror.excludes`; and the
  * databases to send as checked copies: the core's first, then the calendar's, then each module's at its own path in
- * the mirror (modules/<id>/<name>.sqlite, and what a module keeps itself, nasKept.ts's modulesKept), then each other
+ * the mirror (modules/<id>/<name>.sqlite, and what a module keeps itself, nasKept.ts's takenDatabases), then each other
  * folder's at the snapshot's root by its name; the caller makes the copies and names those outside the mirror as
  * targets. The modules are this checkout's, or those under `modulesRoot`; each that did not load is in `unloadable`, its
  * folder in the mirror whole (its `strays` for the caller to put in by hand, as the core's patterns leave them out).
@@ -428,14 +389,10 @@ export async function backupTargets(
   const ownTargets = entries.map((entry) => (entry === MODULES_FOLDER ? MODULES_FOLDER : relative(staging, join(dataDir, entry))));
   const otherTargets = otherFolders.map((f) => relative(staging, f.folder));
   const kept = await modulesKept(dataDir, modulesRoot);
-  // A .sqlite a module declares beside the database the core opens (the AI usage module's calls.sqlite) is found by
-  // moduleDatabases too, and its second copy would find the first there and fail the run.
-  const beside = await moduleDatabases(dataDir);
   const databases = [
     ...(inFolder.includes(CORE_FILE) ? [{ file: join(dataDir, CORE_FILE), name: CORE_FILE }] : []),
     ...(inFolder.includes(CALENDAR_FILE) ? [{ file: join(dataDir, CALENDAR_FILE), name: CALENDAR_FILE }] : []),
-    ...beside.map(({ file }) => ({ file, name: relative(dataDir, file) })),
-    ...kept.databases.filter(({ file }) => !beside.some((found) => found.file === file)),
+    ...(await takenDatabases(dataDir, kept)),
     ...otherFolders.flatMap((f) => (f.database ? [{ file: join(f.folder, f.database), name: basename(f.database) }] : [])),
   ];
   // restic puts a target at its relative path less the leading ../. Two that climb as far share what they land in (the
@@ -559,7 +516,7 @@ export const runNasBackup = ({ dataDir, restic, log = () => {}, now = Date.now()
       log(`restic ${version}`);
       const freeBytes = yield* restic.repository.freeBytes();
       log(`${restic.repository.name}: ${gigabytes(freeBytes)} free`);
-      if (!(yield* restic.passwords.has())) return yield* new NasBackupError({ message: `the Keychain holds no password for the backup (service ${KEYCHAIN_SERVICE}): npm run nas-backup -- init` });
+      if (!(yield* restic.passwords.has())) return yield* new NasBackupError({ message: `${signInsPlace()} holds no password for the backup (service ${KEYCHAIN_SERVICE}): npm run nas-backup -- init` });
       // The first to open the repository, so the one that says there is none; a dry run only opens it.
       yield* (dryRun ? Effect.asVoid(restic.run(["cat", "config"])) : restic.unlockStale()).pipe(
         Effect.catchIf((error) => error.code === 10, () => Effect.fail(new NasBackupError({ message: `there is no repository at ${restic.repository.url}: npm run nas-backup -- init` }))),
@@ -967,7 +924,7 @@ export function plist({ node, repo, logFile }: { node: string; repo: string; log
     program: ["/usr/bin/caffeinate", "-i", node, "--no-warnings", "server/nas-backup.ts"],
     repo,
     path: jobPath(node),
-    schedule: { hour: 6, minute: 0 },
+    schedule: BACKUP_TIME,
     processType: "Standard",
     logFile,
   });

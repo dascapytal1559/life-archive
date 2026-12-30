@@ -21,13 +21,12 @@ describe("with no archive's folder named", () => {
     ["with the testing settings named", { LIFE_ARCHIVE_SETTINGS: testingSettingsFile() }],
     ["with no settings file named, every module still answering for its made-up data", {}],
   ])("the archive's reads over the testing data (--testing) need none, as they never open it: %s", (_with, settingsEnv) => {
-    // The made-up data's fixtures run tools on PATH (health's reads a PDF), so it is given here.
     const ran = spawnSync(process.execPath, ["--no-warnings", join(REPO, "server/archive/cli.ts"), "search", "rope", "--testing", "--redacted", "--json", "--why", "a test of --testing"], {
       cwd: home,
       encoding: "utf8",
       input: "",
       timeout: 60_000,
-      env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: home, [NO_ENV_FILE]: "1", LIFE_ARCHIVE_URL: "http://127.0.0.1:1", LIFE_ARCHIVE_READER: "test", ...settingsEnv },
+      env: { PATH: "", TMPDIR: process.env.TMPDIR, HOME: home, [NO_ENV_FILE]: "1", LIFE_ARCHIVE_URL: "http://127.0.0.1:1", LIFE_ARCHIVE_READER: "test", ...settingsEnv },
     });
     expect(ran.stderr).not.toContain(SENTENCE);
     expect(ran.status).toBe(0);
