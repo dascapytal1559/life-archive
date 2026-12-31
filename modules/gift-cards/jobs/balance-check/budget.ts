@@ -9,7 +9,7 @@ export const DAY_MS = 86_400_000;
 /** How long a block, or the second system error in a row, rests a site. */
 export const PAUSE_MS = DAY_MS;
 export const ERRORS_TO_PAUSE = 2;
-/** A person who pressed Check now this recently is at the Mac to solve a puzzle. */
+/** A person who pressed Check now this recently is asked to solve a puzzle, on their phone or in the browser's window. */
 export const ASKED_RECENTLY_MS = 15 * 60_000;
 
 export interface SiteState {

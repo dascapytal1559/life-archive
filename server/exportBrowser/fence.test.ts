@@ -141,6 +141,20 @@ it.skipIf(!asked)("types nothing while another program is connected straight to 
   expect(door.isShut()).toBe(false);
 });
 
+// The owner's words: no agent sees what they typed. A tab that could not be cleared of it (handBack.ts) is a defect.
+it("keeps the door shut for good when the tab may still hold what its owner typed, interrupted or not, and hands nothing back", async () => {
+  await connection(door.port);
+  const uncleared = Effect.acquireRelease(Effect.void, () => Effect.die(new Error("the browser would not quit")));
+  for (const during of [Effect.void, Effect.interrupt]) {
+    const log: string[] = [];
+    const alone = { ...fence(log, madeUpWatch(log).watch), clients: async () => [{ pid: process.pid, command: "node" }] };
+    await Effect.runPromiseExit(fenced(alone, () => Effect.scoped(Effect.andThen(uncleared, during))));
+    expect(door.isShut()).toBe(true);
+    expect(log.join("\n")).not.toContain("handed back");
+    door.open();
+  }
+});
+
 it.skipIf(!asked)("checks before each value, and keeps the door shut until the sign-in's requests have ended, then opens it and hands the tab back", { timeout: 30_000 }, async () => {
   await connection(door.port);
   const log: string[] = [];

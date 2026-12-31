@@ -21,8 +21,11 @@ export interface CheckTools {
   readonly tick: () => Promise<string>;
   readonly sleep: (ms: number) => Promise<void>;
   readonly now: () => number;
-  /** Whether a person who asked for this check is at the Mac to solve a puzzle. */
-  readonly personIsHere: boolean;
+  /**
+   * A puzzle asked of the person who asked for this check, on their phone or at the browser's window, until `solved`
+   * or PUZZLE_WAIT_MS: whether they solved it. Null when no one asked for it a moment ago: a puzzle then ends the check.
+   */
+  readonly askPuzzle: ((solved: () => Promise<boolean>) => Promise<boolean>) | null;
   /** Where the redacted answer page's words are shown to whoever ran the check by hand. */
   readonly show?: (words: string) => void;
   readonly log: (line: string) => void;
@@ -144,11 +147,10 @@ export async function checkCard(recipe: Recipe, typed: { readonly number: string
   }
 }
 
-/** The page put in front of whoever asked, and the box waited on for the minutes a puzzle takes; false when no one is here, or no one solved it. */
+/** The puzzle asked of whoever asked for the check, with the browser's window in front too; false when no one did, or no one solved it. */
 async function puzzle(tools: CheckTools, page: PageDriver): Promise<boolean> {
-  if (!tools.personIsHere) return false;
-  tools.log("a puzzle is up, and a person asked for this check a moment ago: the browser is in front for them");
+  if (!tools.askPuzzle) return false;
+  tools.log("a puzzle is up, and a person asked for this check a moment ago: it is sent to their phone, and the browser is in front");
   await page.front().catch(() => {});
-  const solved = await until(tools, PUZZLE_WAIT_MS, async () => ((await page.robotBox()) === "ticked" ? true : null));
-  return solved === true;
+  return tools.askPuzzle(async () => (await page.robotBox()) === "ticked");
 }

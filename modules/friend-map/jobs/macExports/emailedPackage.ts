@@ -17,11 +17,11 @@
 import { randomUUID } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
 import { appendFile, mkdir, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Data, Effect } from "effect";
-import { addDays, dayKey, hashedDownloads, type Mail, type MailFound, MASKED_LINK } from "life-archive/sdk/server.ts";
+import { addDays, dayKey, hashedDownloads, type Mail, type MailFound, MASKED_LINK, prepareExportBrowserStorage } from "life-archive/sdk/server.ts";
 import { runNotes } from "../cuaExports/notes.ts";
 import { type ExportEvent, NOTE_HEAD, type NotePlace, openedByHand, parseEvents, pendingRequest } from "../cuaExports/plan.ts";
 import { type EmailedState, readState, RoundHost, SHARED, updateState } from "../cuaExports/round.ts";
@@ -132,6 +132,8 @@ export async function openPackage(link: string, get: typeof fetch = fetch, signa
 
 /** Saves the package `link` leads to in `downloads`, under a name none there has: its name. Nothing is left there when it fails. */
 export async function savePackage(link: string, downloads: string, get: typeof fetch = fetch): Promise<string> {
+  // An emailed download can arrive before the first job takes the browser.
+  prepareExportBrowserStorage(dirname(downloads));
   const signal = AbortSignal.timeout(DOWNLOAD_LIMIT_MS);
   const answer = await openPackage(link, get, signal);
   // A name starting with a dot is listed to no round, so none reports the file before it is whole.

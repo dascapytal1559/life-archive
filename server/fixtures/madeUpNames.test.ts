@@ -13,6 +13,8 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const NOT_NAMES = [
   "Apple Health", "Application Support", "Claude Code", "Default Title", "Delete Morning", "Deleted Morning", "Friend Map", "From Messenger", "Gift Cards", "Gold Coast", "Life Archive", "New York",
   "Polar Flow", "Pond Demo", "Sample Person", "Since Aug", "Take Bea", "Take Bruno", "Take Cleo", "The Sample", "West End",
+  // Chrome's own files and profiles.
+  "Guest Profile", "Local State",
   // The console's words to the reader (a filter's button: its name, then what is chosen).
   "App All",
 ];

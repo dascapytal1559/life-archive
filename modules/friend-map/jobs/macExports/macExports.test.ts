@@ -8,16 +8,24 @@ import { existsSync } from "node:fs";
 import { appendFile, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ExportBrowser, exportBrowser, moduleFolder, ROUND_FILES } from "life-archive/sdk/server.ts";
+import { Effect, Fiber } from "effect";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { type BrowserTab, type ExportBrowser, exportBrowser, moduleFolder, Notifier, ROUND_FILES } from "life-archive/sdk/server.ts";
 import { madeUpExportBrowser, scratchExportBrowser } from "life-archive/sdk/testing.ts";
+import { parseEvents } from "../cuaExports/plan.ts";
 import { RoundHost } from "../cuaExports/round.ts";
 import { ROUND_RULES } from "../cuaExports/roundRules.ts";
-import { exportDownloads, HANDED, macBridge, serveStdio } from "./bridge.ts";
+import { askOwner, exportDownloads, HANDED, macBridge, serveStdio } from "./bridge.ts";
 import { downloadPlaces, findDownload, isExportName } from "./downloads.ts";
 import { agentRun, macLayer, pruneRuns, readRuns, roundFolder, ROUND_LIMIT_MS, writeRun } from "./host.ts";
 import { claudeArgs, runRound, takeFills } from "./runner.ts";
+
+/** Whether a stop is made up as finished; the archive's own otherwise. */
+const f = vi.hoisted(() => ({ finished: false }));
+vi.mock("life-archive/sdk/server.ts", async (real) => {
+  const sdk = await real<typeof import("life-archive/sdk/server.ts")>();
+  return { ...sdk, exportBrowserOwnerStop: (...given: Parameters<typeof sdk.exportBrowserOwnerStop>) => (f.finished ? Effect.succeed({ finished: true }) : sdk.exportBrowserOwnerStop(...given)) };
+});
 
 let scratch: string;
 let exportsFolder: string;
@@ -293,5 +301,46 @@ describe("the round's model", () => {
       vi.unstubAllEnvs();
       child.kill("SIGKILL");
     }
+  });
+});
+
+// The note names the site that asks (what the captain approved): a round's own word for it is none.
+describe("a stop a round reports", () => {
+  /** The notes sent of a tap `named`'s export waits for, with the tab at `address` (null: none could be had), the round ended once one is out; and the events it left. */
+  const told = async (named: string, address: string | null, domain: string) => {
+    const tab = address === null ? null : { targetId: "made-up", url: async () => address, where: async () => ({ address, domain }), ownersAsk: async () => "app", asksPassword: async () => false } as unknown as BrowserTab;
+    const browser: ExportBrowser = { app: "", folder: scratch, profile: scratch, downloads: exportsFolder, port: 0, doorPort: 0 };
+    const notes: string[] = [];
+    let hear = () => {};
+    const first = new Promise<void>((done) => (hear = done));
+    await writeFile(join(folder, "events.jsonl"), "");
+    const fiber = Effect.runFork(askOwner(browser, folder, { stop: "approval", platform: named, tab }, () => {})!.pipe(Effect.provideService(Notifier, { note: (_id, text) => Effect.sync(() => (notes.push(text), hear())) })));
+    await Promise.race([first, Effect.runPromise(Fiber.await(fiber))]);
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const { events, refused } = parseEvents(await readFile(join(folder, "events.jsonl"), "utf8"));
+    expect(refused).toEqual([]);
+    return { notes, events };
+  };
+
+  it("is told by the site its tab is at, one of Meta's for another of theirs too, and to nobody when that is none of its platform's or there is no tab; one not finished is left as an event of its round's", async () => {
+    await writeFile(join(folder, "plan.json"), JSON.stringify({ round: "made-up-round", today: "2026-11-30", tasks: [], next: [] }));
+    const over = (platform: string) => [expect.objectContaining({ kind: "needs-user", platform, stop: "approval", asked: true, unfinished: true, round: "made-up-round" })];
+    for (const [named, address, domain, site] of [
+      ["instagram", "https://accountscenter.instagram.com/info_and_permissions/dyi/", "instagram.com", "Instagram"],
+      ["instagram", "https://www.facebook.com/login/", "facebook.com", "Facebook"],
+      ["messenger", "https://auth.meta.com/", "meta.com", "Meta"],
+      ["discord", "https://discord.com/login", "discord.com", "Discord"],
+      ["discord", "https://www.facebook.com/login/", "facebook.com", null],
+      ["facebook", "https://facebook.com.elsewhere.example/", "elsewhere.example", null],
+      // The round's tab could not be had.
+      ["discord", null, "none", null],
+    ] as const) {
+      expect(await told(named, address, domain), `${named} at ${domain}`).toEqual({ notes: site ? [expect.stringMatching(new RegExp(`^${site} waits for you`))] : [], events: over(named) });
+    }
+
+    // The browser's part made up: one with no browser there never ends finished.
+    f.finished = true;
+    onTestFinished(() => void (f.finished = false));
+    expect(await told("discord", "https://discord.com/login", "discord.com")).toEqual({ notes: [], events: [] });
   });
 });

@@ -122,6 +122,16 @@ export const usable = (box: Box): boolean => box.shown && box.focusable && !box.
 /** Where a box sits: its form, else its nearest dialog, else the page. A username belongs with a password in the same place. */
 const placeOf = (box: Box): string => (box.form !== null ? `form ${box.form}` : box.dialogs.length > 0 ? `dialog ${box.dialogs[0]}` : "page");
 
+/**
+ * Of `boxes`, a page's usable code boxes, those `code` goes into: its one box, or one row of one-character boxes in the
+ * same place, a character each. Null when they are neither, so a code is never spread over boxes that ask for other things.
+ */
+export function codeRow(boxes: readonly Box[], code: string): readonly Box[] | null {
+  if (boxes.length === 1 && (boxes[0]!.maxlength !== 1 || code.length === 1)) return boxes;
+  const row = boxes.length > 1 && boxes.length === code.length && boxes.every((box) => box.maxlength === 1 && placeOf(box) === placeOf(boxes[0]!));
+  return row ? boxes : null;
+}
+
 /** What a page's words are made, before they are cut and quoted: whatever must not be kept of them taken out. */
 export type Clean = (text: string) => string;
 

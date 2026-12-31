@@ -60,7 +60,7 @@ const plain = <A>(work: () => Promise<A>) => Effect.tryPromise({ try: work, catc
 
 const program = Effect.gen(function* () {
   if (command === "run") {
-    // The modules the settings leave on, as the server loads them, for their nightly work before the snapshot.
+    // The modules the settings leave on, as the server loads them, for their nightly work before the snapshot, and every one installed for the snapshot.
     const modules = plain(() => nightlyModules({ switches: settings().modules, pages: settings().pages }));
     const night = yield* runNight({ dataDir, log, dryRun, otherFolders: OTHER_FOLDERS, restic: nasRestic, modules });
     if (night.failed) process.exitCode = 1;

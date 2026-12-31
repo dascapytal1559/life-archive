@@ -11,14 +11,24 @@
 //
 // Pure: no files, no processes, no clock.
 
-import { addDays, dayKey, isDay } from "life-archive/sdk/server.ts";
+import { addDays, dayKey, type ExportBrowserStopSite, isDay } from "life-archive/sdk/server.ts";
 
 export type PlatformId = "instagram" | "facebook" | "messenger" | "discord";
+
+/** Meta's sites, each by its own name: an export page of one may ask for its sign-in or its code at another. */
+const META: readonly ExportBrowserStopSite[] = [
+  { name: "Facebook", origins: ["https://www.facebook.com"], domains: ["facebook.com"] },
+  { name: "Instagram", origins: ["https://www.instagram.com"], domains: ["instagram.com"] },
+  { name: "Messenger", origins: ["https://www.messenger.com"], domains: ["messenger.com"] },
+  { name: "Meta", origins: ["https://www.meta.com"], domains: ["meta.com"] },
+];
 
 export interface ExportPlatform {
   id: PlatformId;
   /** What the notes call it. */
   label: string;
+  /** The sites a stop of its may be asked at: the captain is told of it by the one the tab is at, and of none at any other. */
+  sites: readonly ExportBrowserStopSite[];
   /** The connector that imports its export. */
   connector: string;
   /** Its folder in platform-exports/. */
@@ -39,14 +49,14 @@ export interface ExportPlatform {
 }
 
 export const EXPORT_PLATFORMS: readonly ExportPlatform[] = [
-  { id: "instagram", label: "Instagram messages", connector: "instagram-dyi", folder: "instagram", everyDays: 7, takesDates: true, delivery: "page", unpack: true, files: /^instagram-[A-Za-z0-9._-]+\.zip$/ },
-  { id: "facebook", label: "Facebook Messenger", connector: "facebook-dyi", folder: "messenger", everyDays: 7, takesDates: true, delivery: "page", unpack: true, files: /^facebook-[A-Za-z0-9._-]+\.zip$/ },
+  { id: "instagram", label: "Instagram messages", sites: META, connector: "instagram-dyi", folder: "instagram", everyDays: 7, takesDates: true, delivery: "page", unpack: true, files: /^instagram-[A-Za-z0-9._-]+\.zip$/ },
+  { id: "facebook", label: "Facebook Messenger", sites: META, connector: "facebook-dyi", folder: "messenger", everyDays: 7, takesDates: true, delivery: "page", unpack: true, files: /^facebook-[A-Za-z0-9._-]+\.zip$/ },
   // Each is the whole of the encrypted chats (easily a GB zipped, and as much again unpacked), so monthly: weekly
   // would keep four times as many whole copies, and nothing is lost by waiting, as Facebook's weekly export
   // has every chat that is not encrypted.
-  { id: "messenger", label: "Messenger's encrypted chats", connector: "messenger-export", folder: "messenger", everyDays: 30, takesDates: false, delivery: "direct", unpack: true, files: /^messages(-[0-9]+)?\.zip$/ },
+  { id: "messenger", label: "Messenger's encrypted chats", sites: META, connector: "messenger-export", folder: "messenger", everyDays: 30, takesDates: false, delivery: "direct", unpack: true, files: /^messages(-[0-9]+)?\.zip$/ },
   // Discord allows one request each 30 days.
-  { id: "discord", label: "Discord", connector: "discord-package", folder: "discord", everyDays: 30, takesDates: false, delivery: "email", unpack: false, files: /^package(-[0-9]+)?\.zip$/ },
+  { id: "discord", label: "Discord", sites: [{ name: "Discord", origins: ["https://discord.com"], domains: ["discord.com"] }], connector: "discord-package", folder: "discord", everyDays: 30, takesDates: false, delivery: "email", unpack: false, files: /^package(-[0-9]+)?\.zip$/ },
 ];
 
 export const platform = (id: PlatformId): ExportPlatform => EXPORT_PLATFORMS.find((p) => p.id === id)!;
@@ -64,8 +74,12 @@ export const END_DAYS_BEFORE = 1;
 export const LAPSE_DAYS = 30;
 
 /** Why a round stopped for the captain. */
-export const STOPS = ["sign-in", "password", "code", "pin", "identity-check", "download-link", "browser-open", "other"] as const;
+export const STOPS = ["sign-in", "password", "code", "approval", "pin", "identity-check", "download-link", "browser-open", "other"] as const;
 export type Stop = (typeof STOPS)[number];
+/** The stops the captain finishes on the page the round stopped at, or by a tap in the platform's app while it waits there. */
+export const PAGE_STOPS = ["sign-in", "code", "approval", "identity-check", "other"] as const satisfies readonly Stop[];
+
+export const isPageStop = (stop: string): stop is (typeof PAGE_STOPS)[number] => PAGE_STOPS.some((one) => one === stop);
 
 /** reentered: Meta asked for the password again, the bridge typed the vault's login, and the round went on. */
 export const EVENT_KINDS = ["requested", "pending", "downloaded", "lapsed", "needs-user", "reentered", "unavailable", "failed", "round"] as const;
@@ -93,6 +107,10 @@ export interface ExportEvent {
   files?: DownloadedFile[];
   /** needs-user: why. */
   stop?: Stop;
+  /** needs-user: the round's bridge asked the captain for it itself. */
+  asked?: true;
+  /** needs-user: how that ended, in an event of its own (macExports/bridge.ts's askOwner): without what the site wanted. */
+  unfinished?: true;
   /** unavailable: the first day a request is allowed again. */
   until?: string;
   /** What the round said, kept in the log for `status` and never sent on. */
@@ -167,6 +185,8 @@ function checkEvent(value: unknown): ExportEvent | string {
   if (event.kind === "needs-user") {
     if (!STOPS.includes(v.stop as Stop)) return `stop ${JSON.stringify(v.stop)} is not one of ${STOPS.join(", ")}`;
     event.stop = v.stop as Stop;
+    if (v.asked === true) event.asked = true;
+    if (v.unfinished === true) event.unfinished = true;
   }
   if (event.kind === "unavailable" && !event.until) return "an unavailable event needs until";
   if (event.kind === "downloaded") {
@@ -329,6 +349,7 @@ const STOP_WORDS: Record<Stop, string> = {
   "sign-in": "to be signed in",
   password: "the password typed again (it was not filled for him: no saved login for that page, or its fill was refused or not approved)",
   code: "a code the platform sent",
+  approval: "a tap in the platform's own app",
   pin: "the PIN (or code) for Messenger's secure storage of encrypted chats, typed in the export browser's Messenger",
   "identity-check": "an identity check",
   "download-link": "the download link from its email opened in the Export browser",
@@ -367,7 +388,9 @@ export const openedByHand = (place: NotePlace): string => `the captain opens it 
 /**
  * The note firstmate is sent for an event of the rounds on `place`, or null for one it need not hear about (a check
  * that found the export still being prepared, a round's end) or hears of otherwise (a download, in the note on its
- * import). Made from the event's checked fields alone, never from its `detail`.
+ * import; a stop the round asked the captain for itself, which may be over by the time this is read: only that it ended
+ * unfinished is told, and asks nothing).
+ * Made from the event's checked fields alone, never from its `detail`.
  */
 export function noteFor(event: ExportEvent, place: NotePlace): string | null {
   if (event.kind === "round" || event.kind === "pending" || event.kind === "downloaded") return null;
@@ -388,6 +411,8 @@ export function noteFor(event: ExportEvent, place: NotePlace): string | null {
           `It is not the captain's to type: firstmate reads \`${place.status}\` and the vault's trail (\`npm run site-host -- login-log\`), widens the login's rule to that page when it is one the login is for, ` +
           `and asks him only for the vault's \`npm run site-host -- save-login <site>\`; then \`${place.nudge}\` starts the round again.`;
       }
+      if (event.unfinished) return `${head} the export round on ${place.name} needed something only the captain can give, and did not get it. Nothing is asked of them now: the next daily round tries again by itself.`;
+      if (event.asked) return null;
       return `${head} the export round on ${place.name} stopped for the captain: it needs ${STOP_WORDS[event.stop!]}. ` +
         `The captain does it ${place.screen}, where the round left the page (it waits 45 minutes); then \`${place.nudge}\` in the life archive starts the round again (else the next daily round does).`;
     case "reentered":

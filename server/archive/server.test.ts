@@ -110,6 +110,7 @@ describe("the order of the dispatch", () => {
     settings: named("settings"),
     edits: named("edits"),
     mcp: named("mcp"),
+    stop: named("stop"),
     consolePages,
     mounts: mounts.map((path) => ({ path, handler: named(`mount ${path}`) })),
     pages: pages.map((path) => ({ path, page: (_req, res) => sendJson(res, 200, { by: `module page ${path}` }) })),
@@ -135,6 +136,7 @@ describe("the order of the dispatch", () => {
     const ask = await answering(viewer(["/api/archive", "/life-archive/api/content/notes", "/life-archive/pages/garden/api"], ["/life-archive/pages/garden"], ["garden"]));
     const expected: Record<string, string> = {
       "/life-archive/api/settings": "settings",
+      "/life-archive/stop/made-up-token/state": "stop",
       "/life-archive/mcp": "mcp",
       "/life-archive/api/m/garden": "modules",
       "/life-archive/api/m/garden/waterings/3/note": "modules",
@@ -189,7 +191,7 @@ describe("the order of the dispatch", () => {
   });
 
   it("knows each of the core's routes, and each folder Vite serves the page's code from, as the core's own", () => {
-    expect(CORE_ROUTES.map((route) => route.handler).sort()).toEqual(["edits", "mcp", "moduleList", "modules", "railOrder", "settings", "sources"]);
+    expect(CORE_ROUTES.map((route) => route.handler).sort()).toEqual(["edits", "mcp", "moduleList", "modules", "railOrder", "settings", "sources", "stop"]);
     const folders = readdirSync(fileURLToPath(new URL("../../viewer/", import.meta.url)), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
     for (const folder of folders) expect(VITE_TREES, `viewer/${folder}/ is served by Vite at /life-archive/${folder}/`).toContain(folder);
     for (const tree of VITE_TREES) expect(CORE_TREES).toContain(`/life-archive/${tree}`);

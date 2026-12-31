@@ -18,6 +18,7 @@ import { infinitaryData } from "../infinitary.ts";
 import { firstmateProvenance } from "./firstmate.ts";
 import { infinitaryProvenance } from "./infinitaryProvenance.ts";
 import type { SessionKind, SessionRecord } from "./rules.ts";
+import { type SavedRecords, savedRecords } from "./savedRecords.ts";
 
 /** What a prompt's marker says of who sent it and how, and whether that is a guess; null for a tool's own line, which is no prompt. */
 export interface Said {
@@ -148,13 +149,14 @@ function composeOrchestrators(parts: readonly Orchestrator[]): Orchestrator {
 
 /**
  * The provenance this installation configures: Infinitary's when its data folder is there (`infinitaryHome`, null for
- * none), composed with FirstMate's when FIRSTMATE_HOME names its home; null when neither.
+ * none), composed with FirstMate's when FIRSTMATE_HOME names its home, its records read from the saved ones once there are
+ * any (savedRecords.ts); null when neither.
  */
 export function configuredProvenance(
-  { firstmateHome = pathSetting("FIRSTMATE_HOME") ?? null, infinitaryHome = infinitaryData() }: { firstmateHome?: string | null; infinitaryHome?: string | null } = {},
+  { firstmateHome = pathSetting("FIRSTMATE_HOME") ?? null, infinitaryHome = infinitaryData(), saved }: { firstmateHome?: string | null; infinitaryHome?: string | null; saved?: SavedRecords } = {},
 ): Provenance | null {
   return composeProvenance([
     ...(infinitaryHome !== null && existsSync(infinitaryHome) ? [infinitaryProvenance(infinitaryHome)] : []),
-    ...(firstmateHome === null ? [] : [firstmateProvenance(firstmateHome)]),
+    ...(firstmateHome === null ? [] : [firstmateProvenance(firstmateHome, (saved ?? savedRecords()).firstmate ?? firstmateHome)]),
   ]);
 }

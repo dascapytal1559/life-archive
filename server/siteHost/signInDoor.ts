@@ -35,7 +35,18 @@ export interface SignInFor {
   readonly site: string;
   readonly job: string;
   readonly via: string;
+  /** The caller asks the owner itself for what only they can give (exportBrowser/ownersSignIn.ts): such a stop is kept in the trail with no alert of its own. */
+  readonly asksOwner?: true;
+  /** The page may repeat what its owner typed at a stop: the trail and an alert then keep only what withoutItsPage leaves. */
+  readonly afterOwner?: boolean;
 }
+
+/** `answer` with nothing of the page's left in it, neither its words nor its address: how it ended, and what was typed. */
+export const withoutItsPage = ({ status, typed, owners }: SignInAnswer): SignInAnswer => ({
+  status, typed, page: null, typedOn: [],
+  why: status === "accepted" ? "the page took what was typed" : `${owners ? "the page asks for something only its owner can give" : "the page did not go on from there"} (what it showed is not kept: it may repeat what its owner typed)`,
+  ...(owners ? { owners } : {}),
+});
 
 /** What a look found the page showing, for a person: its boxes, and its alert's words when it showed one. */
 export const lookShows = (looked: Look): string => (looked.says ? `${looked.shows}; it says ${looked.says}` : looked.shows);
@@ -44,7 +55,7 @@ export const lookShows = (looked: Look): string => (looked.says ? `${looked.show
 export const policyOf = (rule: LoginRule): LoginPolicy => ({ kind: rule.kind, origins: rule.origins, pages: rule.pages, ...(rule.dialog ? { dialog: rule.dialog } : {}) });
 
 /** A sign-in through `door` (see the top): how it ended. Fails when the vault would not hand the login over, or the bridge could not be asked. */
-export const signInThrough = <E extends { readonly message: string }>(door: SignInDoor<E>, { dataDir, site, job, via }: SignInFor): Effect.Effect<SignInAnswer, E | VaultRefused, Notifier> =>
+export const signInThrough = <E extends { readonly message: string }>(door: SignInDoor<E>, { dataDir, site, job, via, asksOwner, afterOwner }: SignInFor): Effect.Effect<SignInAnswer, E | VaultRefused, Notifier> =>
   Effect.gen(function* () {
     let rule: LoginRule;
     try {
@@ -54,22 +65,24 @@ export const signInThrough = <E extends { readonly message: string }>(door: Sign
       yield* handOver(dataDir, site, job, via);
       return yield* new VaultRefused({ message: `the settings name no login ${site} (siteHost.logins)` });
     }
+    const record = (ended: SignInAnswer, alerted: boolean) => {
+      const { page, after, status, typed, why, shows } = afterOwner ? withoutItsPage(ended) : ended;
+      return recordAnswer(dataDir, { site, job, via, page, outcome: status, typed, ...(after ? { after } : {}), ...(status === "stopped" ? { why } : {}), ...(shows ? { shows } : {}) }, Date.now(), alerted);
+    };
     const looked = yield* door.look(policyOf(rule));
     if (!looked.ready) {
-      yield* recordAnswer(dataDir, { site, job, via, page: looked.page, outcome: "stopped", why: looked.why, typed: [], shows: looked.shows }, Date.now(), false);
-      return { status: "stopped", page: looked.page, typed: [], typedOn: [], why: looked.why, shows: lookShows(looked), ...(looked.owners ? { owners: true as const } : {}) } satisfies SignInAnswer;
+      const answer: SignInAnswer = { status: "stopped", page: looked.page, typed: [], typedOn: [], why: looked.why, shows: looked.shows, ...(looked.owners ? { owners: looked.owners } : {}) };
+      yield* record(answer, false);
+      return { ...answer, shows: lookShows(looked) };
     }
     const sealed = yield* handOver(dataDir, site, job, via);
     const typed = yield* Effect.result(door.type(sealed));
     if (typed._tag === "Failure") {
-      yield* recordAnswer(dataDir, { site, job, via, page: looked.page, outcome: "refused", why: typed.failure.message });
+      yield* recordAnswer(dataDir, { site, job, via, page: afterOwner ? null : looked.page, outcome: "refused", why: typed.failure.message });
       return yield* Effect.fail(typed.failure);
     }
     const answer = typed.success;
-    yield* recordAnswer(dataDir, {
-      site, job, via, page: answer.page, outcome: answer.status, typed: answer.typed,
-      ...(answer.after ? { after: answer.after } : {}), ...(answer.status === "stopped" ? { why: answer.why } : {}), ...(answer.shows ? { shows: answer.shows } : {}),
-    });
+    yield* record(answer, !(asksOwner && answer.owners));
     return answer;
   });
 

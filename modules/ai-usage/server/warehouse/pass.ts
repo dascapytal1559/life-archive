@@ -21,6 +21,7 @@ import { readContext } from "./context.ts";
 import { classifierOf } from "./markers.ts";
 import { configuredProvenance } from "./provenance.ts";
 import { everySource } from "./sources.ts";
+import { checkedRecords } from "./savedRecords.ts";
 import { retag, type RetagResult } from "./tags.ts";
 import { type ImportResult, importWarehouse, WarehouseError } from "./warehouse.ts";
 import { openWords, WORDS_DB } from "../words/db.ts";
@@ -65,26 +66,27 @@ export const warehousePass = ({ dataDir, coreFile, again = false, nas, log = () 
     }),
     ({ db, file }) =>
       Effect.gen(function* () {
-        const provenance = configuredProvenance();
+        const saved = yield* Effect.try({ try: () => checkedRecords(db, dataDir), catch: (error) => new WarehouseError({ message: (error as Error).message }) });
+        const provenance = configuredProvenance({ saved });
         const imported = yield* importWarehouse({
           db, dataDir, sources: everySource(dataDir), again, nas, log, lockDir: passLock(file, "llm-warehouse"),
           connector: {
             roots: claudeRoots(join(homedir(), ".claude", "projects"), connectorConfig(dataDir)).map((home) => home.root),
             projects: coreFile ? [] : connectorProjects(dataDir),
-            reading: configuredReading(),
+            reading: configuredReading(saved),
           },
           classify: classifierOf(provenance),
         });
         // Which prompt caused which work, after the sessions (it matches T3's prompts to theirs) and before the retag; one
         // that fails (its transaction undone) is said, and the retag still runs.
         const causes = yield* Effect.try({
-          try: () => importCauses(db, { t3File: pathSetting("T3_CODE_STATE") ?? null, provenance }),
+          try: () => importCauses(db, { t3File: pathSetting("T3_CODE_STATE") ?? null, savedT3: saved.t3, provenance }),
           catch: (error) => error as Error,
         }).pipe(Effect.catch((error) => Effect.succeed<CauseResult>({ prompts: 0, turns: 0, causes: {}, matched: 0, matchable: 0, problems: [`nothing kept: ${error.message}`] })));
         for (const problem of causes.problems) log(`the work's causes: ${problem}`);
         const started = Date.now();
-        const context = readContext({ provenance });
-        if (context.t3.problem) log(`the rules run without T3's records: ${context.t3.problem}`);
+        const context = yield* Effect.try({ try: () => readContext({ saved, provenance }), catch: (error) => new WarehouseError({ message: `nothing was retagged: ${(error as Error).message}` }) });
+        if (context.t3.problem) log(`the rules run without T3's live records: ${context.t3.problem}`);
         const retagged = yield* Effect.try({ try: () => retag(db, context), catch: (error) => new WarehouseError({ message: `retagging: ${(error as Error).message}` }) });
         // What was said, after the sessions it is read by; one that fails is said, and the pass is still done.
         const words = yield* Effect.acquireUseRelease(

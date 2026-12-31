@@ -4,7 +4,7 @@
 // a call is its name and how it went, and a sign-in's answer goes whole into the round's fills and only in part to
 // the round's model. No browser.
 
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -46,6 +46,105 @@ describe("the round bridges' core", () => {
     await ask("plan", {});
     expect(said).toEqual(["report: refused", "a tool there is none of: refused", "plan"].map((line) => expect.stringMatching(new RegExp(`^${line}`))));
     expect(said.join("\n")).not.toMatch(/made-up/);
+  });
+
+  // The owner's words: while the page is up no agent's tool is connected. That the tab then holds nothing they typed is
+  // the stop's own to see to (server/archive/stop.test.ts); the bridge's is to read nothing before it has.
+  it("keeps every tool off the page while its owner finishes a stop on it, tells the round how that ended once, and reads the page only after", async () => {
+    const read = vi.fn(async () => "the page");
+    const list = vi.fn(async () => [{ name: "export-c.zip", bytes: 7 }]);
+    let finish: (end: { finished: boolean }) => void = () => {};
+    let asked = 0;
+    const one = roundBridge({
+      name: "made-up-bridge",
+      folder,
+      rules: { pages: { made: "https://example.org/up" }, open: [], logins: { password: "made-up-site" }, files: { instagram: /^export-[a-z]+\.zip$/ } },
+      downloads: { list, find: (name) => join(folder, name), keep: hashed, told: { downloads: "made up", report: "" } },
+      tab: async () => ({ read }) as unknown as Tab,
+      logins: { login: () => { throw new Error("no login in this test"); } },
+      ownerStop: ({ stop }) => (stop === "code" ? () => (asked++, new Promise((done) => (finish = done))) : null),
+      say: () => {},
+    });
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "code" });
+    for (const [tool, args] of [["open_page", { page: "made" }], ["read_page", {}], ["click", { ref: "1" }], ["type_text", { ref: "1", text: "x" }], ["reenter_password", {}], ["enter_pin", {}]] as const) {
+      await expect(one.call(tool, args), tool).rejects.toThrow("the captain is finishing what the page asked");
+    }
+    // The rest never ask for the tab, which has nothing here but a read.
+    writeFileSync(join(folder, "export-a (1).zip"), "made-up");
+    expect(list).not.toHaveBeenCalled();
+    expect(await one.call("downloads", {})).toEqual({ files: [{ name: "export-c.zip", bytes: 7 }] });
+    expect(list).toHaveBeenCalledOnce();
+    await one.call("plan", {});
+    await one.call("rename_download", { from: "export-a (1).zip", to: "export-b.zip" });
+    // Reported again, while it is asked for or once it was given: not asked for a second time, nor written as a stop nobody was asked for. What needs no page still is.
+    const again = () => expect(one.call("report", { kind: "needs-user", platform: "instagram", stop: "code" })).rejects.toThrow("the captain was already asked");
+    const before = readFileSync(join(folder, "events.jsonl"), "utf8");
+    await again();
+    const waited = one.call("wait", { seconds: 60 });
+    expect(read).not.toHaveBeenCalled();
+    finish({ finished: true });
+    expect(await waited).toMatchObject({ captain: "finished" });
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "code" });
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "download-link" });
+    finish({ finished: true });
+    await again();
+    expect(asked).toBe(2);
+    expect(readFileSync(join(folder, "events.jsonl"), "utf8").slice(before.length).trim().split("\n").map((line) => (JSON.parse(line) as { stop: string }).stop)).toEqual(["code", "download-link"]);
+    expect(await one.call("wait", { seconds: 60 })).toMatchObject({ captain: "finished" });
+    await one.call("read_page", {});
+    expect(read).toHaveBeenCalledOnce();
+    await expect(one.call("open_page", { page: "elsewhere" })).rejects.toThrow("the round opens only made");
+
+    // A stop no page of its answers is not asked, and keeps nothing shut.
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "download-link" });
+    await expect(one.call("open_page", { page: "elsewhere" })).rejects.toThrow("the round opens only made");
+
+    // The owner is told of a stop by its site, so a name of the round's own making goes no further, nor into the events.
+    await expect(one.call("report", { kind: "needs-user", platform: "Your bank", stop: "code" })).rejects.toThrow("a stop is reported with its platform, one of instagram");
+    // Whoever collects the events tells the owner of the stops nobody asked them for: a round cannot say one was.
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "download-link", asked: 1 });
+    const events = readFileSync(join(folder, "events.jsonl"), "utf8");
+    expect(events).not.toContain("Your bank");
+    expect(events.trim().split("\n").slice(-5).map((line) => (JSON.parse(line) as { asked?: unknown }).asked === true)).toEqual([true, true, false, false, false]);
+  });
+
+  it("has a stop whose page could not be had end not finished, written as one its owner is not sent to, and any other as before", async () => {
+    const seen: unknown[] = [];
+    const before = existsSync(join(folder, "events.jsonl")) ? readFileSync(join(folder, "events.jsonl"), "utf8") : "";
+    const one = roundBridge({
+      name: "made-up-bridge",
+      folder,
+      rules: { pages: {}, open: [], logins: {}, files: { instagram: /^export-[a-z]+\.zip$/ } },
+      downloads: { list: async () => [], find: (name) => join(folder, name), keep: hashed, told: { downloads: "made up", report: "" } },
+      tab: () => Promise.reject(new Error("the export browser does not answer")),
+      logins: { login: () => { throw new Error("no login in this test"); } },
+      ownerStop: ({ stop, tab }) => (stop === "approval" ? async () => (seen.push(tab), { finished: false }) : null),
+      say: () => {},
+    });
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "approval" });
+    expect(await one.call("wait", { seconds: 60 })).toMatchObject({ captain: "not finished" });
+    for (const stop of ["download-link", "pin"]) await one.call("report", { kind: "needs-user", platform: "instagram", stop });
+    expect(seen).toEqual([null]);
+    const events = readFileSync(join(folder, "events.jsonl"), "utf8").slice(before.length).trim().split("\n").map((line) => JSON.parse(line) as { stop: string; asked?: true });
+    expect(events.map(({ stop, asked }) => [stop, asked === true])).toEqual([["approval", true], ["download-link", false], ["pin", false]]);
+  });
+
+  it("never lets the round back to a page that could not be cleared of what its owner typed, and tells it to end", async () => {
+    const read = vi.fn(async () => "the page");
+    const one = roundBridge({
+      name: "made-up-bridge",
+      folder,
+      rules: { pages: {}, open: [], logins: {}, files: { instagram: /^export-[a-z]+\.zip$/ } },
+      downloads: { list: async () => [], find: (name) => join(folder, name), keep: hashed, told: { downloads: "made up", report: "" } },
+      tab: async () => ({ read }) as unknown as Tab,
+      logins: { login: () => { throw new Error("no login in this test"); } },
+      ownerStop: () => () => Promise.reject(new Error("the browser would not quit")),
+      say: () => {},
+    });
+    await one.call("report", { kind: "needs-user", platform: "instagram", stop: "code" });
+    for (const tool of ["wait", "read_page", "wait"]) await expect(one.call(tool, { seconds: 60 }), tool).rejects.toThrow("report `round`, and end");
+    await one.call("report", { kind: "round" });
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("makes its fills as any file of the folder, which the site host's gate reads as its group, unless it is told a mode", async () => {

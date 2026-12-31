@@ -31,7 +31,7 @@ import { AI_USAGE_COMMANDS, AI_USAGE_OPTIONS, aiUsageCommand, aiUsageHelp } from
 import { AI_USAGE_DATABASE } from "./server/db.ts";
 import { watchedInfinitary } from "./server/infinitary.ts";
 import { recordAgents } from "./server/demoRecord.ts";
-import { AI_USAGE, copiesFolder, LLM_FOLDER, STAGING, TRANSCRIPTS_FOLDER } from "./server/folders.ts";
+import { AI_USAGE, copiesFolder, LLM_FOLDER, RECORDS_FOLDER, STAGING, TRANSCRIPTS_FOLDER } from "./server/folders.ts";
 import { AI_USAGE_MOUNTS, aiUsageRoute } from "./server/http.ts";
 import { aiUsageNightly } from "./server/nightly.ts";
 import { AI_USAGE_PRIVACY } from "./server/privacy.ts";
@@ -88,9 +88,9 @@ export default defineModule({
   nightly: (context, run) => aiUsageNightly(context, run),
   // Beside the database the core opens it keeps the calls' words (server/words/calls.ts), a deleted call's only place
   // to be found; its passes' locks and copies are left out, and so is the word index, which is made again from the
-  // copies and those (server/words/db.ts); the transcripts and the agents' conversations' copies are
-  // kept for ever.
-  backup: { databases: [CALLS_DB], exclude: [STAGING, `${WORDS_DB}*`], forever: [TRANSCRIPTS_FOLDER, LLM_FOLDER] },
+  // copies and those (server/words/db.ts); the transcripts, the agents' conversations' copies and
+  // the saved records of T3 Code and FirstMate, each the only copy of what its tool deletes, are kept for ever.
+  backup: { databases: [CALLS_DB], exclude: [STAGING, `${WORDS_DB}*`], forever: [TRANSCRIPTS_FOLDER, LLM_FOLDER, RECORDS_FOLDER] },
   fixtures: { what: MADE_UP, write: writeMadeUpAgents },
   privacy: AI_USAGE_PRIVACY,
   // An event-content read's event, as the trail says it (the rest of its scope as the core says any).

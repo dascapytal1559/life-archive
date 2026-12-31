@@ -60,6 +60,12 @@ function knownVersion(db: Db, what: string, known: number): number {
   return version;
 }
 
+/** Whether `error` is SQLite's busy or locked: the database held by another write past its wait, no fault of what was asked. */
+export const heldPastWait = (error: Error): boolean => {
+  const code = (error as { errcode?: unknown }).errcode;
+  return typeof code === "number" && [5, 6].includes(code & 0xff);
+};
+
 /** A file's read-only address, for ATTACH: what is attached by it can only be read. */
 export const readOnlyAddress = (file: string): string => `file:${file.split("/").map(encodeURIComponent).join("/")}?mode=ro`;
 

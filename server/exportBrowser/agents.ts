@@ -16,8 +16,10 @@
 //   sign-in <site>   the vault's login for `site` typed by the holder itself, behind the fence (fence.ts), through
 //                    the vault's one door (signInOnThisMachine): its sign-in page opened in the browser's first tab,
 //                    the page read, the login handed over only when it asks, to the job AGENT_JOB, which the site's
-//                    rule must name. What only the owner can give (a code, "was this you?") is a stop the agent asks
-//                    him for; the tab stays on it. Never two at once.
+//                    rule must name. What only the owner can give (a code, "was this you?") is asked of them by the
+//                    holder (ownersSignIn.ts: a page on their phone, for at most OWNER_WAIT_MS or what is left of the
+//                    session), the door shut until they have given it. Never two at once.
+//   status           the session for the SSH client, without the browser's own DevTools port
 //   release          the session ended: the browser quit and the hold given back, and only then answered
 //
 // Its note (SESSION_FILE: who, its process, DevTools' port and the door's, since and until) says whose session it is to `status`, to a take
@@ -35,12 +37,13 @@ import { isAlive } from "../alive.ts";
 import { notifierLayer } from "../notifier/notifier.ts";
 import { Tab } from "../siteHost/remote/browser.ts";
 import { placeOf } from "../siteHost/remote/signIn.ts";
-import { answerWords, signInOnThisMachine } from "../siteHost/signInDoor.ts";
+import { answerWords } from "../siteHost/signInDoor.ts";
 import { ruleOf, VaultRefused } from "../siteHost/vault.ts";
-import { BrowserUnavailable, endpointOf, type ExportBrowser } from "./browser.ts";
+import { BrowserUnavailable, endpointOf, type ExportBrowser, ownFolder } from "./browser.ts";
 import { type Door, openDoor } from "./door.ts";
 import { fenced, type HandBack } from "./fence.ts";
 import { HOLDER_FILE, takeExportBrowser } from "./hold.ts";
+import { signInWithOwner } from "./ownersSignIn.ts";
 
 /** The longest an agent's session holds the browser, in minutes: a waiting job's bound is set past it (friend map's round's HOLD_WAIT_SECONDS). */
 export const SESSION_MINUTES = 20;
@@ -51,7 +54,8 @@ export const AXI_SESSION = "export-browser";
 /**
  * How long a chrome-devtools-axi command waits for the browser to answer: past the longest a sign-in keeps the door
  * shut (its page, its steps' waits and fence.ts's SETTLE_MS), so a command the agent sends meanwhile waits for it to
- * open rather than failing (chrome-devtools-axi's own is 30 seconds).
+ * open rather than failing (chrome-devtools-axi's own is 30 seconds). A sign-in that waits for its owner keeps it shut
+ * longer: the agent waits for that sign-in to answer before it sends anything.
  */
 export const AXI_BRIDGE_TIMEOUT_MS = 180_000;
 /** The session's note, its socket and its log, in the browser's folder. */
@@ -74,9 +78,12 @@ export interface AgentSession {
   readonly until: string;
 }
 
+/** Nothing on the SSH client uses or needs to learn the browser's own port. */
+export type ClientSession = Omit<AgentSession, "port">;
+
 /** A request to the holder, and the lines it answers with. */
-export type SessionRequest = { readonly do: "sign-in"; readonly site: string } | { readonly do: "release" };
-type SessionLine = { readonly say: string } | { readonly end: "ok" | "failed"; readonly message: string };
+export type SessionRequest = { readonly do: "status" } | { readonly do: "sign-in"; readonly site: string } | { readonly do: "release" };
+type SessionLine = { readonly handBack: string } | { readonly say: string } | { readonly end: "ok" | "failed"; readonly message: string };
 
 /** The job's words for the hold, which a job waiting for it names in its log. */
 export const sessionJob = (who: string) => `${who}'s session on the agents' browser`;
@@ -128,6 +135,8 @@ export interface SessionOptions {
   readonly ready: (session: AgentSession) => void;
   /** The window put out of the way, and the page checked to draw; the tests' made-up browsers have none. */
   readonly prepare?: (browser: ExportBrowser) => Promise<void>;
+  /** Return the tab through the client socket: the agent's tool runs on the other end of SSH. */
+  readonly linked?: boolean;
   /** A sign-in in the browser, given the session's door; the tests' made-up ones. */
   readonly signIn?: (door: Door) => SignInHere;
   /** How long a browser it starts has to answer, and one it quits to end (takeExportBrowser's). */
@@ -182,10 +191,11 @@ export const handBackToAxi = (variables: Record<string, string>): HandBack => as
 /**
  * A sign-in in the session's browser (see the top), behind the fence (fence.ts) at `door`: the site's sign-in page
  * opened in its first tab, and signed in to through the vault's door for the job AGENT_JOB, `who` as the trail's
- * "via"; then the tab handed back to the agent (`handBack`, its chrome-devtools-axi unless a test's). Its words say how
- * it ended; a stop fails with them, and one only the owner can finish says so.
+ * "via"; then the tab handed back to the agent (`handBack`, its chrome-devtools-axi unless a test's). What only the
+ * owner can give is asked of them inside the fence, until `until` at the latest, and the agent is told that alone. Its
+ * words say how it ended; a stop fails with them, and one the owner did not finish says so.
  */
-export const signInHere = (browser: ExportBrowser, door: Door, dataDir: string, who: string, handBack: HandBack = handBackToAxi(axiVariables(door.port))): SignInHere => (site, say) =>
+export const signInHere = (browser: ExportBrowser, door: Door, dataDir: string, who: string, { handBack = handBackToAxi(axiVariables(door.port)), until }: { readonly handBack?: HandBack; readonly until?: number } = {}): SignInHere => (site, say) =>
   Effect.gen(function* () {
     const rule = yield* Effect.try({ try: () => ruleOf(site), catch: refused });
     if (rule.bridge !== "local") return yield* new VaultRefused({ message: `${site}'s login is typed by the site host's bridge, not this machine's: its rule would need "bridge": "local"` });
@@ -196,12 +206,20 @@ export const signInHere = (browser: ExportBrowser, door: Door, dataDir: string, 
       Effect.gen(function* () {
         const opened = yield* Effect.tryPromise({ try: () => tab.navigate(page), catch: refused });
         if (opened.refusal) return yield* new VaultRefused({ message: `${site}'s sign-in page would not open: ${opened.refusal}` });
-        const answer = yield* signInOnThisMachine(tab, { dataDir, site, job: AGENT_JOB, via: who }, { alerts: "page", say: (line) => say(`  ${line}`), guard });
+        const { answer, finished } = yield* signInWithOwner({
+          browser, tab, rule,
+          whose: { dataDir, site, job: AGENT_JOB, via: who },
+          options: { alerts: "page", say: (line) => say(`  ${line}`), guard },
+          say: (line) => say(`  ${line}`),
+          stopped: () => Effect.sync(() => say(`${site}'s page asks for something only the owner can give. They have been asked for it: wait here, this answers once they have given it or the wait is over.`)),
+          ...(until === undefined ? {} : { until }),
+        });
+        if (finished) return `${site}: the owner finished what the page asked, and it asks nothing more.`;
         const words = answerWords(site, answer);
         if (answer.status === "accepted") return words;
         return yield* new VaultRefused({
-          message: answer.owners
-            ? `${words} That is the owner's to give (a code, a check only he can pass): ask him, and finish it in the tab, which stays on that page.`
+          message: finished === false
+            ? `${words} That was the owner's to give, and they did not in time: never finish it yourself. Tell them, and sign in again when they are ready.`
             : answer.typed.length === 0 && answer.page !== null && !pageMatches(rule.pages, answer.page)
               ? `${words} The site sent the tab on from its sign-in page with nothing asked: most likely that account is signed in already.`
               : words,
@@ -239,6 +257,7 @@ const readRequest = (socket: Socket): Promise<SessionRequest | null> =>
       if (end < 0) return text.length > 4096 ? finish(null) : undefined;
       try {
         const asked = JSON.parse(text.slice(0, end)) as Partial<{ do: string; site: unknown }>;
+        if (asked.do === "status") return finish({ do: "status" });
         if (asked.do === "release") return finish({ do: "release" });
         if (asked.do === "sign-in" && typeof asked.site === "string") return finish({ do: "sign-in", site: asked.site });
       } catch {
@@ -290,9 +309,10 @@ export const serveSession = (browser: ExportBrowser, options: SessionOptions) =>
         for (const socket of open) if (!releasers.includes(socket)) finish(socket, { end: "failed", message: "the session ended before this was answered" });
       }));
       const run = yield* FiberSet.makeRuntime<never>();
-      const signIn = options.signIn?.(door) ?? signInHere(browser, door, options.dataDir, who);
+      const customSignIn = options.signIn?.(door);
       const answer = (socket: Socket, request: SessionRequest | null): Effect.Effect<void> => {
         if (request === null) return Effect.sync(() => finish(socket, { end: "failed", message: "that is no request: sign-in <site> or release" }));
+        if (request.do === "status") return Effect.sync(() => finish(socket, { end: "ok", message: JSON.stringify({ ...session, port: undefined }) }));
         if (request.do === "release") {
           return Effect.sync(() => {
             releasers.push(socket);
@@ -303,7 +323,21 @@ export const serveSession = (browser: ExportBrowser, options: SessionOptions) =>
         return oneAtATime.withPermits(1)(
           Effect.gen(function* () {
             log(`a sign-in to ${request.site}`);
-            const said = yield* Effect.result(signIn(request.site, (line) => send(socket, { say: line })));
+            const signIn = customSignIn ?? signInHere(browser, door, options.dataDir, who, {
+              until: Date.parse(session.until),
+              ...(options.linked ? { handBack: async (address: string) => {
+                send(socket, { handBack: isBlank(address) ? address : placeOf(address) ?? "" });
+                return "the agent's tool on the client can take the tab back";
+              } } : {}),
+            });
+            const said = yield* Effect.result(signIn(request.site, (line) => send(socket, { say: line }))).pipe(
+              // The door stays shut on one (fence.ts), so there is nothing left for the agent to do here.
+              Effect.tapDefect((defect) => Effect.sync(() => {
+                const what = `the sign-in to ${request.site} failed, and the browser is not handed back: ${defect instanceof Error ? defect.message : String(defect)}`;
+                finish(socket, { end: "failed", message: `${what}. The session ends.` });
+                Deferred.doneUnsafe(ended, Effect.succeed(what));
+              })),
+            );
             const message = said._tag === "Success" ? said.success : said.failure.message;
             log(`the sign-in to ${request.site} ${said._tag === "Success" ? "ended signed in" : "stopped"}`);
             yield* Effect.sync(() => finish(socket, { end: said._tag === "Success" ? "ok" : "failed", message }));
@@ -345,17 +379,18 @@ export const serveSession = (browser: ExportBrowser, options: SessionOptions) =>
     return why;
   });
 
-/** A session's log line, stamped, appended to its log in the browser's folder. */
-export const sessionLog = (browser: ExportBrowser) => (line: string) => void appendFile(join(browser.folder, SESSION_LOG), `${new Date().toISOString()} ${line}\n`, { mode: 0o600 }).catch(() => {});
+/** A session's log line, stamped, appended to its log in the browser's folder, unless that is not the browser's own (ownFolder). */
+export const sessionLog = (browser: ExportBrowser) => (line: string): Promise<void> => ownFolder(browser).then(() => appendFile(join(browser.folder, SESSION_LOG), `${new Date().toISOString()} ${line}\n`, { mode: 0o600 })).catch(() => {});
 
 /**
  * A request asked of the session's holder, its words said as they come: whether it ended "ok". Null when no holder
  * answers (no session, or one whose process ended); one that ends before it answers is a failure saying so.
  */
-export function askSession(browser: ExportBrowser, request: SessionRequest, say: (line: string) => void): Promise<{ ok: boolean; message: string } | null> {
+export function askSession(browser: Pick<ExportBrowser, "folder">, request: SessionRequest, say: (line: string) => void, handBack?: HandBack): Promise<{ ok: boolean; message: string } | null> {
   return new Promise((done) => {
     const socket = createConnection(join(browser.folder, SOCKET_FILE));
     let text = "";
+    let selected: Promise<string> | undefined;
     let answered: { ok: boolean; message: string } | null = null;
     socket.once("connect", () => {
       answered = { ok: false, message: "the session ended before it answered" };
@@ -366,11 +401,15 @@ export function askSession(browser: ExportBrowser, request: SessionRequest, say:
       for (let end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n")) {
         const line = JSON.parse(text.slice(0, end)) as SessionLine;
         text = text.slice(end + 1);
-        if ("say" in line) say(line.say);
+        if ("handBack" in line) selected = handBack?.(line.handBack);
+        else if ("say" in line) say(line.say);
         else answered = { ok: line.end === "ok", message: line.message };
       }
     });
     socket.once("error", () => done(null));
-    socket.once("close", () => done(answered));
+    socket.once("close", () => {
+      if (selected) void selected.then(say, () => say("the agent's tool could not select the sign-in tab")).then(() => done(answered));
+      else done(answered);
+    });
   });
 }

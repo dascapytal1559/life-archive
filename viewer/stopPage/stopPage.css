@@ -1,0 +1,184 @@
+/* The stop's page (StopPage.tsx), in the console skin's tokens: one column as tall as the screen, the site's picture
+   taking all the room the words and the two fields leave it. */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--c-page);
+  -webkit-text-size-adjust: 100%;
+}
+
+.stop {
+  height: 100dvh;
+  color: var(--c-text);
+  font-family: var(--c-sans);
+  font-size: var(--c-size-xl);
+  line-height: 1.4;
+}
+
+.stop h1 {
+  margin: 0;
+  font-size: var(--c-size-3xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.stop p {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--c-size-lg);
+}
+
+.stop input {
+  font: inherit;
+  color: inherit;
+}
+
+.stop__page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.stop__head p {
+  margin-top: 2px;
+}
+
+.stop__code,
+.stop__foot {
+  display: flex;
+  gap: 8px;
+}
+
+.stop__code input,
+.stop__type {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+}
+
+.stop__code input:disabled,
+.stop__type:disabled {
+  border-color: transparent;
+  background: var(--c-surface-2);
+  color: var(--c-disabled);
+}
+
+.stop__code input::placeholder,
+.stop__type::placeholder {
+  color: var(--c-faint);
+  opacity: 1;
+}
+
+.stop__code input:disabled::placeholder,
+.stop__type:disabled::placeholder {
+  color: inherit;
+}
+
+.stop__code input:focus-visible,
+.stop__type:focus-visible {
+  outline: 2px solid var(--c-accent-line);
+  border-color: var(--c-accent);
+}
+
+.stop__button {
+  flex: none;
+  min-width: 84px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--c-line-2);
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.stop__button--filled {
+  border-color: transparent;
+  background: var(--c-text);
+  color: var(--c-page);
+}
+
+.stop__button[data-disabled] {
+  border-color: transparent;
+  background: var(--c-surface-2);
+  color: var(--c-disabled);
+}
+
+.stop__picture {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--c-radius-lg);
+  background: var(--c-surface-2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stop__picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.stop__picture[aria-disabled="true"] img {
+  opacity: 0.5;
+}
+
+/* An edge over the picture: a white site on the white page would otherwise have none. */
+.stop__picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--c-line-2);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* What a finger has taken hold of. */
+.stop__hold {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  box-sizing: border-box;
+  border: 3px solid var(--c-accent);
+  border-radius: var(--c-radius-round);
+  background: var(--c-accent-soft);
+  pointer-events: none;
+}
+
+.stop .stop__said {
+  color: var(--c-out);
+}
+
+.stop__over {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 28vh 24px 0;
+}
+
+.stop__over p {
+  margin-top: 8px;
+}

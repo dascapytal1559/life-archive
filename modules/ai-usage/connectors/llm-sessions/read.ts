@@ -17,7 +17,7 @@
 // in the archive's settings, unless said), and of each only the sessions at the top of its folder: what is in the folders
 // beside them (a session's subagents, its tools' output) never is. A session is left out, and counted, when
 //   - it ran headless (its entrypoint is sdk-cli, print mode, or sdk-ts or sdk-py, the Agent SDK): nobody saw it;
-//     unless T3 runs it (T3_CODE_STATE's record of its sessions), which runs its threads through the Agent SDK;
+//     unless T3 runs it, or did (T3_CODE_STATE's record of its sessions, and the archive's saved one), which runs its threads through the Agent SDK;
 //   - it ran in another folder than the project (two paths can make one folder name): a worker in its worktree;
 //   - the captain wrote nothing in it;
 //   - an orchestrator began it for a worker (FirstMate's launch brief among its first prompts: provenance.ts).
@@ -44,6 +44,7 @@ import { type ConversationSource, conversationConnector, filesIn, type Folder, t
 import { COMPUTER_NAME } from "../../server/folders.ts";
 import { mirror, sizeOf } from "../../server/sessionCopies.ts";
 import { t3Sessions } from "../../server/warehouse/context.ts";
+import { type SavedRecords, savedRecords } from "../../server/warehouse/savedRecords.ts";
 import { type Classify, classifierOf, markerOf } from "../../server/warehouse/markers.ts";
 import { configuredProvenance } from "../../server/warehouse/provenance.ts";
 import { claudeProfiles } from "../../server/warehouse/sources.ts";
@@ -101,27 +102,28 @@ export interface ReadOptions {
   begunAsWorker?: (markers: ReadonlyArray<string | undefined>) => boolean;
 }
 
-let provenance: { classify: Classify; begunAsWorker: (markers: ReadonlyArray<string | undefined>) => boolean } | undefined;
-let t3: { at: number; sessions: Set<string> } | undefined;
+// Each kept with the files it was read from: the server outlives a save (savedRecords.ts), which changes where they are.
+let provenance: { from: string | null; reading: Pick<ReadOptions, "classify" | "begunAsWorker"> } | undefined;
+let t3: { from: string; at: number; sessions: Set<string> } | undefined;
 /** How long T3's sessions, once read, are taken as they were. */
 const T3_FRESH_MS = 30_000;
 
 /**
  * What this installation tells readSession, as the LLM warehouse is told it: the configured orchestrator's shapes, then
- * the tools' (classifierOf), its workers' sessions by their launch brief, and the sessions T3 runs (T3_CODE_STATE, its
- * database read again at most every 30 s, and only when a session asks).
+ * the tools' (classifierOf), its workers' sessions by their launch brief, and the sessions T3 runs or ran (T3_CODE_STATE
+ * and its saved record, read again at most every 30 s, and only when a session asks).
  */
-export function configuredReading(): ReadOptions {
-  if (!provenance) {
-    const configured = configuredProvenance();
-    provenance = { classify: classifierOf(configured), begunAsWorker: (markers) => configured?.begunAsWorker(markers) ?? false };
+export function configuredReading(saved: SavedRecords = savedRecords()): ReadOptions {
+  if (provenance?.from !== saved.firstmate) {
+    const configured = configuredProvenance({ saved });
+    provenance = { from: saved.firstmate, reading: { classify: classifierOf(configured), begunAsWorker: (markers) => configured?.begunAsWorker(markers) ?? false } };
   }
-  const t3File = pathSetting("T3_CODE_STATE") ?? null;
+  const files = { live: pathSetting("T3_CODE_STATE") ?? null, saved: saved.t3 };
+  const from = JSON.stringify(files);
   return {
-    ...provenance,
+    ...provenance.reading,
     runByT3: (session) => {
-      if (t3File === null) return false;
-      if (!t3 || Date.now() - t3.at > T3_FRESH_MS) t3 = { at: Date.now(), sessions: t3Sessions(t3File) };
+      if (t3?.from !== from || Date.now() - t3.at > T3_FRESH_MS) t3 = { from, at: Date.now(), sessions: t3Sessions(files) };
       return t3.sessions.has(session);
     },
   };

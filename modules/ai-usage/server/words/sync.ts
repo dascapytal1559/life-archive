@@ -48,6 +48,7 @@ import { type Classify, classifierOf } from "../warehouse/markers.ts";
 import { readPiSession } from "../warehouse/pi.ts";
 import { keptCopies } from "../warehouse/sources.ts";
 import { configuredProvenance } from "../warehouse/provenance.ts";
+import { savedRecords } from "../warehouse/savedRecords.ts";
 import { type ToolCall, WAREHOUSE_CONNECTOR, type TurnWords } from "../warehouse/types.ts";
 import { CALL_ORIGIN, indexCalls } from "./calls.ts";
 import { CHATS_LEFT_OUT, type ChatRead, chatReads, mayBeBy, readChats } from "./chatReads.ts";
@@ -202,7 +203,7 @@ export function syncWords(ai: Db, words: DatabaseSync, dataDir: string, { events
   log(`${batches.length} ${batches.length === 1 ? "session" : "sessions"} to read words from`);
   // What only the warehouse's sessions need, worked out once and only when one is read.
   let reading = classify;
-  const classifying = () => (reading ??= classifierOf(configuredProvenance()));
+  const classifying = () => (reading ??= classifierOf(configuredProvenance({ saved: savedRecords(dataDir) })));
   let kept: ReadonlyMap<string, string> | undefined;
   const keptCopy = (file: string) => (kept ??= copies()).get(file);
   const reads = trail();

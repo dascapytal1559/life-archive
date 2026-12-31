@@ -3,7 +3,7 @@
 // dialog that asks for the password again over a page with boxes of its own (Meta's, its box in no form). A real
 // browser and made-up pages (server/fixtures/madeUpSignIn.ts).
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { afterAll, beforeAll, describe, expect, vi } from "vitest";
 import type { NoHeadlessBrowser } from "../../fixtures/headlessBrowser.ts";
 import { inLab, PASSWORD, type SignInLab, signInLab, SOON, TIMES, USERNAME } from "../../fixtures/signInLab.ts";
 
@@ -40,6 +40,52 @@ describe("a box laid out off the page", () => {
   });
 });
 
+describe("a code its owner gives", () => {
+  const DIGITS = "482913";
+  /** The page opened and its boxes drawn, which it does a moment after. */
+  const drawn = async ({ open, values }: SignInLab, query: string) => {
+    await open(query);
+    await vi.waitFor(async () => expect(await values()).not.toEqual({}), { timeout: 10_000 });
+  };
+  /** Asked before each thing done, letting `most` through. */
+  const upTo = (most: number) => async () => {
+    if (most-- <= 0) throw new Error("the stop is over");
+  };
+
+  page("goes no further once it may not: a stop that ends part-way leaves the rest untyped and nothing sent", async (here) => {
+    await drawn(here, "shape=pin-row");
+    await expect(here.tab.giveCode(DIGITS, upTo(2), null)).rejects.toThrow("the stop is over");
+    expect(Object.values(await here.values()).join("")).toBe("48");
+    await drawn(here, "shape=stop&stop=code");
+    await expect(here.tab.giveCode(DIGITS, upTo(1), null)).rejects.toThrow("the stop is over");
+    expect(await here.values()).toEqual({ "Verification code": DIGITS });
+    expect(here.received()).toEqual([]);
+  });
+
+  page("is typed nowhere on a page with no box for it, whatever else of the page has the focus", async (here) => {
+    await drawn(here, "shape=password-only");
+    const { cdp, sessionId } = here.tab.devtools();
+    await cdp.send("Runtime.evaluate", { expression: `document.getElementById("pw").focus()` }, sessionId);
+    expect(await here.tab.giveCode(DIGITS, async () => {}, null)).toBe(false);
+    expect((await here.values()).pw).toBe("");
+    expect(here.received()).toEqual([]);
+  });
+
+  page("goes into the frame its owner chose alone: neither it nor its Enter follows the focus that moved while it was asked about", async (here) => {
+    const { cdp, sessionId } = here.tab.devtools();
+    const evaluate = async (expression: string) => ((await cdp.send("Runtime.evaluate", { expression, returnByValue: true }, sessionId)) as { result: { value?: unknown } }).result.value;
+    for (const [moves, sent] of [[1, false], [2, true]] as const) {
+      await here.open("shape=stop&stop=framed-code");
+      await vi.waitFor(async () => expect(await evaluate("Boolean(document.querySelector('iframe'))")).toBe(true), { timeout: 10_000 });
+      await evaluate(`document.body.insertAdjacentHTML("beforeend", '<input id="other" onkeydown="this.dataset.key = event.key">'); document.querySelector("iframe").focus()`);
+      let asked = 0;
+      const guard = async () => void (++asked === moves && (await evaluate(`document.getElementById("other").focus()`)));
+      expect(await here.tab.giveCode(DIGITS, guard, await here.tab.focusedFrame())).toBe(sent);
+      expect(await evaluate(`[document.getElementById("other").value, document.getElementById("other").dataset.key ?? null]`)).toEqual(["", null]);
+    }
+  });
+});
+
 describe("a password alone", () => {
   page("is typed and sent, with a username saved or none", async ({ open, tab, password, received }) => {
     await open("shape=password-only");
@@ -70,7 +116,7 @@ describe("a dialog that asks for the password again, over a page with boxes of i
 
   page("a code asked for after it is the owner's to give", async ({ open, tab, password }) => {
     await open("shape=dialog&code=after-password");
-    expect(await tab.login(password(), TIMES)).toMatchObject({ status: "stopped", owners: true, typed: ["password"] });
+    expect(await tab.login(password(), TIMES)).toMatchObject({ status: "stopped", owners: "code", typed: ["password"] });
   });
 });
 
@@ -78,7 +124,7 @@ describe("a page that keeps its password box after Enter", () => {
   /** The words of the buttons a sign-in pressed on a page of `html`, which keeps its box whatever is sent. */
   const pressed = async ({ open, tab, password, received }: SignInLab, html: string): Promise<string[]> => {
     await open(`shape=html&html=${encodeURIComponent(html)}`);
-    expect(await tab.login(password({ username: null }), { ...TIMES, ...SOON })).toMatchObject({ status: "stopped", typed: ["password"], why: "the page did not change after the password was sent" });
+    expect(await tab.login(password({ username: null }), { ...TIMES, stepMs: SOON.stepMs })).toMatchObject({ status: "stopped", typed: ["password"], why: "the page did not change after the password was sent" });
     return received().filter((one) => one.what === "pressed").map((one) => one.value);
   };
 

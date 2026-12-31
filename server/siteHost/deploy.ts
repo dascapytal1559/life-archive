@@ -31,7 +31,7 @@ import { sshArgs } from "./session.ts";
 /** The files of remote/ the host is given, and where under its folder each goes. */
 const REMOTE = join(import.meta.dirname, "remote");
 /** What the image is built from, sent to the host by each deploy: the Dockerfiles and every file they copy. */
-export const IMAGE_FILES = ["Dockerfile", "round.Dockerfile", "chromium-policy.json", "asks.ts", "bridgeCore.ts", "browser.ts", "browserd.ts", "cardFill.ts", "cdp.ts", "frame.ts", "handover.ts", "lock.ts", "login.ts", "makeKey.ts", "outline.ts", "roundBridge.ts", "seal.ts", "session.ts", "signIn.ts"];
+export const IMAGE_FILES = ["Dockerfile", "round.Dockerfile", "chromium-policy.json", "asks.ts", "bridgeCore.ts", "browser.ts", "browserd.ts", "cardFill.ts", "cdp.ts", "frame.ts", "handover.ts", "lock.ts", "login.ts", "makeKey.ts", "outline.ts", "ownerAsks.ts", "roundBridge.ts", "seal.ts", "session.ts", "signIn.ts"];
 const ROOT_FILES = ["install-root.sh", "firewall.sh", "site-visits-firewall.service"];
 
 /** Where on the host, from the login's home. */

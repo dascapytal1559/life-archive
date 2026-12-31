@@ -26,13 +26,15 @@
 // the owner could read the key and open the logins.
 
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { appendFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Data, Effect, Schedule } from "effect";
 import { dayKey } from "../../src/time.ts";
 import { isAlive } from "../alive.ts";
+import { onVolume, refuseLocked } from "../dataHome.ts";
+import { atomicWrite } from "../files.ts";
 import { Notifier } from "../notifier/notifier.ts";
 import { settings } from "../settings.ts";
 import { fingerprint, newLockKeys } from "./remote/lock.ts";
@@ -49,9 +51,20 @@ export type Bridge = keyof typeof PINNED_KEY;
 
 /**
  * Where this machine's own bridge key is kept: outside the archive's folder (never in its backups), in a folder of the
- * owner's alone. LIFE_ARCHIVE_BRIDGE_KEY names another file (the tests name one of their own).
+ * owner's alone. On a locked volume it belongs with the working files. Otherwise LIFE_ARCHIVE_BRIDGE_KEY can name another file.
  */
 export function localBridgeKeyFile(env = process.env, home = homedir(), os = process.platform): string {
+  const folders = onVolume({ env });
+  if (folders) {
+    refuseLocked({ env });
+    for (const name of ["bridge.key", "bridge.pub"]) {
+      const file = lstatSync(join(folders.own, name), { throwIfNoEntry: false });
+      if (file && (!file.isFile() || file.uid !== process.getuid!() || (name === "bridge.key" && (file.mode & 0o077) !== 0))) {
+        throw new VaultRefused({ message: "the local bridge key pair must belong to this account alone and the private key must be private" });
+      }
+    }
+    return join(folders.own, "bridge.key");
+  }
   if (env.LIFE_ARCHIVE_BRIDGE_KEY) return env.LIFE_ARCHIVE_BRIDGE_KEY;
   return os === "darwin" ? join(home, "Library", "Application Support", "LifeArchive", "vault", "bridge.key") : join(home, ".local", "share", "life-archive", "vault", "bridge.key");
 }
@@ -261,6 +274,28 @@ export const saveLogin = (dataDir: string, site: string, secret: { username: str
     await appendTrail(dataDir, { event: replaced ? "replaced" : "saved", site }, now);
   }));
 
+/** A copied archive can have the source pin and seals. Refuse any other pin or a single changed login before replacing
+ * any of them. The original vault stays intact, and the copied trail continues rather than starting over. */
+export const acceptLocalLogins = (dataDir: string, source: string, logins: Array<{ site: string; sealed: Buffer; previous: string }>) =>
+  locked(dataDir, Effect.promise(async () => {
+    const { publicKey } = localBridgeKey();
+    const pinned = await pinnedKey(dataDir, publicKey, "local");
+    if (pinned.changedFrom && pinned.changedFrom !== source) throw new Error("unexpected destination pin");
+    const replacing = new Set<string>();
+    for (const { site, previous } of logins) {
+      const file = sealedFile(dataDir, site);
+      if (!existsSync(file)) continue;
+      if (createHash("sha256").update(await readFile(file)).digest("hex") !== previous) throw new Error("destination login differs");
+      replacing.add(site);
+    }
+    await mkdir(join(dataDir, LOGINS), { recursive: true, mode: 0o700 });
+    for (const { site, sealed } of logins) {
+      await atomicWrite(sealedFile(dataDir, site), sealed, { mode: 0o600 });
+      await appendTrail(dataDir, { event: replacing.has(site) ? "replaced" : "saved", site, via: "reseal" }, Date.now());
+    }
+    if (pinned.first || pinned.changedFrom) await atomicWrite(join(dataDir, PINNED_KEY.local), publicKey, { mode: 0o644 });
+  }));
+
 /** A site's login taken away, and the trail told; false when there was none. */
 export const removeLogin = (dataDir: string, site: string, now = Date.now()) =>
   locked(dataDir, Effect.promise(async () => {
@@ -352,10 +387,11 @@ export function fillAnswer(line: unknown, job: string, via: string): LoginAnswer
 
 /**
  * The bridge's answer to a sign-in, in the trail. A refusal, and a stop, are also sent as an alert: the login was
- * handed over and the sign-in did not end with the page taking it. With `handed` false (a look that found the page
- * asking for nothing a login answers, so none was handed over), the trail keeps it and no alert is sent.
+ * handed over and the sign-in did not end with the page taking it. With `alerted` false (a look that found the page
+ * asking for nothing a login answers, so none was handed over; a stop its owner is asked to finish another way), the
+ * trail keeps it and no alert is sent.
  */
-export const recordAnswer = (dataDir: string, answer: LoginAnswer, now = Date.now(), handed = true) =>
+export const recordAnswer = (dataDir: string, answer: LoginAnswer, now = Date.now(), alerted = true) =>
   Effect.gen(function* () {
     const event: TrailEvent = {
       event: answer.outcome,
@@ -369,7 +405,7 @@ export const recordAnswer = (dataDir: string, answer: LoginAnswer, now = Date.no
       ...(answer.shows ? { shows: answer.shows.slice(0, 600) } : {}),
     };
     yield* writeTrail(dataDir, event, now);
-    if (!handed) return;
+    if (!alerted) return;
     const where = answer.page ? ` on ${answer.page}` : "";
     if (answer.outcome === "refused") yield* alert(event, `the bridge refused to type ${answer.site}'s login${where}: ${answer.why ?? "no reason given"}`);
     else if (answer.outcome === "stopped") yield* alert(event, `${answer.site}'s sign-in stopped${where}, having typed ${typedWords(answer.typed)}: ${answer.why ?? "no reason given"}`);

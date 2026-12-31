@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The life archive's AI usage module: its owner's conversations with AI agents on his computer, as an index of sessions, prompts and replies that never holds their words, every LLM tool's sessions in one warehouse, tagged, every transcript kept, and T3 Code's usage records and limits.",
   "lifeArchive": {
-    "sdk": ">=5.47.0",
+    "sdk": ">=5.59.0",
     "mark": "unfinished",
     "name": "AI usage",
     "tracks": "Their conversations with AI agents on this computer (Claude Code, Codex, Grok and Pi), as an index of sessions, prompts and replies, never their words, with how much they use: tokens and cost by day, provider, kind of work, device and process, and how close each account came to its limits.",

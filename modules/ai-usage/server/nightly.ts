@@ -7,7 +7,8 @@
 // with its first mate's turns (warehouse/infinitaryUsage.ts), and last the earlier versions of the databases the
 // transcripts keep leave this Mac for the NAS, all but each newest and what it is read from, with the files a source
 // lets leave whole once unchanged for a month (every tool's sessions, OpenSuperWhisper's recordings)
-// (transcriptVersions.ts), and what has left is looked for where its record says it is (awayCheck.ts). A dry run takes the dry runs of the
+// (transcriptVersions.ts), what every source keeps and what of it left is counted again for the last pass's word
+// (transcripts.ts's recountTranscripts), and what has left is looked for where its record says it is (awayCheck.ts). A dry run takes the dry runs of the
 // transcripts, this computer's and the others', and of the versions that would leave, and nothing else.
 // It was the core's own nightly work, in the same shape, until the module was made; it says the same lines.
 //
@@ -18,11 +19,11 @@
 // Each pass opens the module's database itself (db.ts's openForPass), as the server's core opens it.
 
 import { Data, Effect } from "effect";
-import { type ModuleContext, type NightlyRun, notify, openNasRestic } from "life-archive/sdk/server.ts";
+import { type ModuleContext, type NightlyRun, notify, openNasRestic, type Restic } from "life-archive/sdk/server.ts";
 import { checkAway } from "./awayCheck.ts";
 import { namedComputers, takeFromComputer } from "./nightlyComputers.ts";
 import { otherComputers } from "./otherComputers.ts";
-import { bytes, captureTranscripts, TRANSCRIPT_SOURCES, type CaptureStatus, type TranscriptSource, type TranscriptsError, transcriptsFolder } from "./transcripts.ts";
+import { bytes, captureTranscripts, recountTranscripts, TRANSCRIPT_SOURCES, type CaptureStatus, type TranscriptSource, type TranscriptsError, transcriptsFolder } from "./transcripts.ts";
 import { leaveVersions } from "./transcriptVersions.ts";
 import { warehousePass } from "./warehouse/pass.ts";
 import { t3Pass, t3PassLines } from "./warehouse/t3Pass.ts";
@@ -69,6 +70,23 @@ export const takeComputers = (dataDir: string, { log, dryRun }: NightlyRun): Eff
       if (!dryRun) notify(`The life archive could not take Infinitary's work on ${computer.name}`, said);
     }
     return failures;
+  });
+
+/**
+ * What can leave this Mac leaves, and what every source keeps and what of it left is then counted again, if tonight's
+ * pass was made (`taken`). A NAS that does not answer costs nothing but this: the stored versions waiting stay on the
+ * Mac and the next night tries again; said and notified, and the snapshot still made.
+ */
+export const leaveForNas = (
+  { dataDir, sources, restic, taken, now }: { dataDir: string; sources: readonly TranscriptSource[]; restic: Effect.Effect<Restic, Error>; taken: boolean; now?: number },
+  { log, dryRun }: NightlyRun,
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    yield* leaveVersions({ dataDir, sources, restic, now, log, dryRun }).pipe(
+      Effect.tap(({ problems }) => Effect.sync(() => problems.length > 0 && notify("The life archive could not check some stored copies of its transcripts", `${problems.length} could not be checked: see ~/Library/Logs/LifeArchive/nas-backup.log`))),
+      Effect.catch((error) => passFailed(log, "the stored transcripts leaving the Mac", error.message)),
+    );
+    if (taken && !dryRun) yield* recountTranscripts(dataDir).pipe(Effect.catch((error) => passFailed(log, "the count of the transcripts kept and left", error.message)));
   });
 
 /** The module's nightly work in the archive's folder `folder`, as the top of this file says. */
@@ -120,12 +138,8 @@ export const aiUsageNightly = ({ folder: dataDir }: ModuleContext, { log, dryRun
         Effect.catch((error) => passFailed(log, "Infinitary's usage", error.message)),
       );
     }
-    // Last, so a NAS that does not answer costs nothing but this: the stored versions waiting to leave stay on the Mac
-    // and the next night tries again; said and notified, and the snapshot still made.
-    yield* leaveVersions({ dataDir, sources: keptSources(dataDir), restic: openNasRestic, log, dryRun }).pipe(
-      Effect.tap(({ problems }) => Effect.sync(() => problems.length > 0 && notify("The life archive could not check some stored copies of its transcripts", `${problems.length} could not be checked: see ~/Library/Logs/LifeArchive/nas-backup.log`))),
-      Effect.catch((error) => passFailed(log, "the stored transcripts leaving the Mac", error.message)),
-    );
+    // After all that reads or brings transcripts.
+    yield* leaveForNas({ dataDir, sources: keptSources(dataDir), restic: openNasRestic, taken: failed === null }, { log, dryRun });
     // Then what left, this night or before, looked for where its record says it is: the NAS's is its only copy. A dry
     // run leaves it out, as it opens no repository.
     if (!dryRun) {

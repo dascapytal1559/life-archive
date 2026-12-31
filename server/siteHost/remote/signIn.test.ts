@@ -28,6 +28,10 @@ const NOTHING = seen([box({ type: "search", label: "Search" })]);
 /** A made-up page: what it holds now, and what the loop did to it. */
 interface MadeUp {
   address: string;
+  /** The name its host is registered under, as a browser says it. */
+  domain: string;
+  /** The names the login's own hosts are registered under, as the browser said them. */
+  registered: string[];
   seen: Seen;
   alert: string | null;
   /** Every act, in order: "type <box>", "enter <box>", "press <box>", "clear <box>". */
@@ -49,14 +53,20 @@ interface MadeUp {
   unfocusable?: boolean;
   /** The browser will not put the focus back on a box to clear it. */
   unclearable?: boolean;
+  /** What the page asks of its owner alone, beyond its boxes. */
+  owners?: Awaited<ReturnType<SignInPage["owners"]>>;
+  /** The page's words cannot be read, though its boxes can. */
+  wordless?: boolean;
   /** Where the alerts were last read from. */
   alertsWithin?: number | null;
 }
 
 function madeUp(first: Seen, address = PAGE): { page: MadeUp; driver: SignInPage } {
-  const page: MadeUp = { address, seen: first, alert: null, did: [], values: new Map(), looks: 0 };
+  const page: MadeUp = { address, domain: "example.com", registered: ["example.com"], seen: first, alert: null, did: [], values: new Map(), looks: 0 };
   const driver: SignInPage = {
     address: async () => page.address,
+    where: async () => ({ address: page.address, domain: page.domain }),
+    registered: () => page.registered,
     seen: async () => {
       page.onLook?.(++page.looks);
       if (page.unreadable) throw new Error("the document is gone");
@@ -84,6 +94,10 @@ function madeUp(first: Seen, address = PAGE): { page: MadeUp; driver: SignInPage
       page.did.push(`clear ${id}`);
       page.values.set(id, "");
       return true;
+    },
+    owners: async () => {
+      if (page.wordless) throw new Refused("the page's words could not be read");
+      return page.owners ?? null;
     },
   };
   return { page, driver };
@@ -301,7 +315,7 @@ describe("the password is typed at most once", () => {
     // Four seconds after the password, the same page asks for a code: past the quiet a page that moved on is given.
     const stays = madeUp(seen([passwordBox()]));
     stays.page.onEnter = () => ((stays.page.seen = NOTHING), void setTimeout(() => (stays.page.seen = seen([codeBox()])), SIGN_IN_TIMES.quietMs + 1000));
-    expect(await ended(signIn(stays.driver, password))).toMatchObject({ status: "stopped", owners: true, typed: ["password"], why: expect.stringMatching(/^the page took the password and now asks for a code/) });
+    expect(await ended(signIn(stays.driver, password))).toMatchObject({ status: "stopped", owners: "code", typed: ["password"], why: expect.stringMatching(/^the page took the password and now asks for a code/) });
 
     const moved = madeUp(seen([passwordBox()]));
     moved.page.onEnter = () => ((moved.page.address = `${SITE}/home`), (moved.page.seen = NOTHING), void setTimeout(() => (moved.page.seen = seen([codeBox()])), SIGN_IN_TIMES.quietMs + 1000));
@@ -318,6 +332,34 @@ describe("the password is typed at most once", () => {
   });
 });
 
+describe("what only the owner can give", () => {
+  it("a code asked for at an address the login is not for is still theirs to give, not a site that moved on", async () => {
+    const { page, driver } = madeUp(seen([passwordBox()]));
+    page.onEnter = () => ((page.address = "https://verify.example.com/check"), (page.seen = seen([codeBox()])));
+    expect(await ended(signIn(driver, password))).toMatchObject({ status: "stopped", owners: "code", typed: ["password"] });
+  });
+
+  // The page on their phone names the login's site, so another site's question is never put to them as its.
+  it.each<[string, Partial<MadeUp>]>([
+    ["a code", { seen: seen([codeBox()]) }],
+    ["a tap", { seen: NOTHING, owners: "app" }],
+  ])("%s asked for by another site altogether is asked of nobody, and is no sign-in's end", async (_, asking) => {
+    const { page, driver } = madeUp(seen([passwordBox()]));
+    page.onEnter = () => void Object.assign(page, asking, { address: "https://elsewhere.example/check", domain: "elsewhere.example" });
+    const answer = await ended(signIn(driver, password, { alerts: "page" }));
+    expect(answer).toMatchObject({ status: "stopped", typed: ["password"], why: expect.stringMatching(/^the tab is at https:\/\/elsewhere\.example, .* another site's, so nobody is asked for it$/) });
+    expect(answer).not.toHaveProperty("owners");
+    expect(await ended(look(driver, password, { kind: "password" }, { alerts: "page" }))).toMatchObject({ ready: false, anothers: true });
+  });
+
+  it("a page whose words cannot be read is not read as signed in", async () => {
+    const { page, driver } = madeUp(seen([passwordBox()]));
+    page.onEnter = () => ((page.address = `${SITE}/check`), (page.seen = NOTHING), (page.wordless = true));
+    expect(await ended(signIn(driver, password, { alerts: "page" }))).toMatchObject({ status: "stopped", typed: ["password"], why: expect.stringMatching(/^the page could not be read/) });
+    expect(await ended(look(driver, password, { kind: "password" }, { alerts: "page" }))).toMatchObject({ ready: false, unread: true });
+  });
+});
+
 describe("the username", () => {
   it("sent before a stop is in what was typed, never nothing: a code asked for next is the owner's to give", async () => {
     const username = usernameBox();
@@ -331,7 +373,7 @@ describe("the username", () => {
       typedOn: [PAGE],
       why: 'the page asks for a code, which this login does not hold (a code box ("Verification code")): the owner\'s to give',
       shows: 'usable code box "Verification code"',
-      owners: true,
+      owners: "code",
     });
     expect(page.values.has(code.backend)).toBe(false);
   });
@@ -539,7 +581,7 @@ describe("a look, with no login in hand", () => {
   });
 
   it("a page that asks for a code, nothing, or is on another site is not ready", async () => {
-    expect(await ended(look(madeUp(seen([codeBox()])).driver, password, { kind: "password" }))).toMatchObject({ ready: false, asks: "code", owners: true });
+    expect(await ended(look(madeUp(seen([codeBox()])).driver, password, { kind: "password" }))).toMatchObject({ ready: false, asks: "code", owners: "code" });
     expect(await ended(look(madeUp(NOTHING).driver, password, { kind: "password" }))).toMatchObject({ ready: false, asks: "nothing" });
     expect(await ended(look(madeUp(seen([usernameBox()]), "https://example.org/login").driver, password, { kind: "password" }))).toMatchObject({ ready: false, elsewhere: true, why: "the tab is at https://example.org, not an address its login is for" });
   });

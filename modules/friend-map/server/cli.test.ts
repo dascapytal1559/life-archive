@@ -530,6 +530,21 @@ it("tells where each connector's imports stand and what to do next, those never 
   expect(json.unused).toContainEqual(expect.objectContaining({ connector: "instagram-dyi", coversTo: null }));
 }, 60_000);
 
+// A bug (31 December 2026): opening the archive wrote to it, so a long import made every command that only reads fail,
+// and the Mac's exports with them.
+it("answers import-status while an import holds the archive", async () => {
+  openArchive(archiveFile()).close();
+  // The first open of a new archive runs the people rules, which write.
+  expect((await archive("import-status")).code).toBe(0);
+  const db = openArchive(archiveFile());
+  db.exec("BEGIN IMMEDIATE");
+  const { code, stderr } = await archive("import-status", "--json");
+  db.exec("ROLLBACK");
+  db.close();
+  expect(stderr).not.toContain("friend-map is broken");
+  expect(code).toBe(0);
+}, 60_000);
+
 it("reads content only into the trail, as LIFE_ARCHIVE_READER names the reader; and shows its shape with --redacted, --json and --testing", async () => {
   const made = await openTestArchive(dataDir);
   await writeMadeUpChats(dataDir, { db: made.db });

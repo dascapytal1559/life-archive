@@ -166,8 +166,9 @@ for (let i = 0; i < 25; i++) await Effect.runPromise(writeTrail(${JSON.stringify
     expect(localBridgeKey(file)).toEqual({ publicKey: made.publicKey, made: false });
     await run(saveLogin(scratch, "class-site", { username: null, secret: "made-up-local-password" }, made.publicKey, NOW, RULES));
     expect(openLogin("class-site", readFileSync(sealedFile(scratch, "class-site")), readFileSync(file, "utf8")).secret).toBe("made-up-local-password");
-    expect(localBridgeKeyFile({ LIFE_ARCHIVE_BRIDGE_KEY: "/made-up/key" })).toBe("/made-up/key");
-    expect(localBridgeKeyFile({}, "/Users/made-up", "darwin")).toBe("/Users/made-up/Library/Application Support/LifeArchive/vault/bridge.key");
-    expect(localBridgeKeyFile({}, "/home/made-up", "linux")).toBe("/home/made-up/.local/share/life-archive/vault/bridge.key");
+    const env = { LIFE_ARCHIVE_VOLUME: "" };
+    expect(localBridgeKeyFile({ ...env, LIFE_ARCHIVE_BRIDGE_KEY: "/made-up/key" })).toBe("/made-up/key");
+    expect(localBridgeKeyFile(env, "/Users/made-up", "darwin")).toBe("/Users/made-up/Library/Application Support/LifeArchive/vault/bridge.key");
+    expect(localBridgeKeyFile(env, "/home/made-up", "linux")).toBe("/home/made-up/.local/share/life-archive/vault/bridge.key");
   });
 });

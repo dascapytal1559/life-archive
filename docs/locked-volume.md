@@ -40,6 +40,8 @@ refused. So is a link, or another disk mounted, at `.life-archive/` or a folder 
 |---|---|
 | `<the archive's folder>/` | the archive, as docs/data.md describes it |
 | `.life-archive/sign-ins.json` | the sign-ins the Keychain holds otherwise, readable by the account alone |
+| `.life-archive/bridge.key` and `bridge.pub` | the local login bridge’s private key (0600, never copied) and public half; the sealed logins and trail stay in the archive |
+| `LIFE_ARCHIVE_BROWSER_FOLDER` | the export browser’s private folder, when named; otherwise `export-browser/` in the archive |
 | `.life-archive/tmp/` | temporary files (`TMPDIR` of every process of the archive's), which hold copies of recordings, photos and exports |
 | `.life-archive/codex/` | Codex's home for the archive (`CODEX_HOME`, `CODEX_SQLITE_HOME`): its sign-in, its settings, and its databases, whose log keeps the text of what it was asked |
 | `.life-archive/logs/` | the jobs' and the server's logs: where a document names one in `~/Library/Logs/LifeArchive/`, it is here instead |
@@ -47,6 +49,21 @@ refused. So is a link, or another disk mounted, at `.life-archive/` or a folder 
 
 Off it stay the code, the agents' launchers, each agent's own waiting log and `locked-notice.json` (what this restart was
 told), in `~/Library/Logs/LifeArchive/`.
+
+## The export browser
+
+Run Chrome, the rounds, the balance check and the archive in the same signed-in account. The screen can stay locked.
+To use a separate folder on the encrypted disk, set `LIFE_ARCHIVE_BROWSER_FOLDER=/Volumes/LifeArchive/Browser` in
+`.env.local`. Choose a short, new, non-hidden folder directly under the mount point, outside the archive, not one of the
+other folders backed up to the NAS. Its path plus `/agent.sock` must fit the system’s Unix socket limit. The browser
+creates it, `profile/` and `downloads/` with mode 0700. A link, another disk, an overlap with the archive or permissions
+that would let others in stop it. The agent’s session, the phone stop and checkout discovery all use that same folder.
+
+Scheduled exports and gift card checks wait at the launch gate. A direct command against a locked archive exits 2 as
+above. The jobs also use the SDK’s `whileArchiveOpen` (5.58.0): if the volume was locked after settings loaded, they
+wait again before starting work. An open directory holds the mount busy through cleanup, so a normal lock during a
+write cannot replace the disk under a job. Let work finish before locking; never force an unmount. To revert the folder
+setting, stop browser work, remove the setting and restart the archive; the profile in the separate folder stays put.
 
 ## Setting one up
 

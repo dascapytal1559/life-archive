@@ -24,12 +24,13 @@
 // back, so a location set since a name was changed stays when the name change is undone. A loose column (when a row
 // was last edited, say) is put back only when nothing has changed it since, and never refuses an undo.
 //
-// Changesets are kept for KEEP_DAYS days, and older ones are deleted when the database opens.
+// Changesets are kept for KEEP_DAYS days, and older ones are deleted when the database opens (at a later open, when
+// another write holds it then).
 
 import type { ChangeSurface, ChangesetInfo, PersonChange } from "../../src/changeLog.ts";
 import { InvalidInputError, NotFoundError, UnavailableError } from "../errors.ts";
 import { installTriggers, type Row, specsIn, type TableSpec } from "./changeTables.ts";
-import { transaction, type Db } from "./db.ts";
+import { heldPastWait, transaction, type Db } from "./db.ts";
 
 /** How long a changeset is kept. */
 export const KEEP_DAYS = 90;
@@ -330,9 +331,20 @@ export class Changes {
     return { value: this.show(done.changeset), changeset: done.changeset };
   }
 
-  /** Deletes changesets older than KEEP_DAYS. Returns how many went. */
+  /**
+   * Deletes changesets older than KEEP_DAYS. Returns how many went. Every open of the database asks this, a command's that
+   * only reads too, and an import can hold the database for many minutes: so nothing is written unless one is old, and
+   * with the database held past its wait they stay for the next open.
+   */
   prune(now = Date.now()): number {
-    return Number(this.db.prepare("DELETE FROM changeset WHERE at < ?").run(now - KEEP_DAYS * 24 * 60 * 60 * 1000).changes);
+    const before = now - KEEP_DAYS * 24 * 60 * 60 * 1000;
+    if (!this.db.prepare("SELECT 1 FROM changeset WHERE at < ? LIMIT 1").get(before)) return 0;
+    try {
+      return Number(this.db.prepare("DELETE FROM changeset WHERE at < ?").run(before).changes);
+    } catch (error) {
+      if (heldPastWait(error as Error)) return 0;
+      throw error;
+    }
   }
 
   // --- recording

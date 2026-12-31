@@ -76,7 +76,7 @@ function checkLine(card: CardDetail, where: string): string {
   const done = card.checked_at ? `Checked on ${where} · ${moment(card.checked_at)}` : "Not checked yet";
   switch (card.check_state) {
     case "asked": return `${done}. Waiting for the Mac to check it.`;
-    case "needs-you": return `${done}. The site wants a puzzle solved: press Check now while you are at the Mac.`;
+    case "needs-you": return `${done}. The site wants a puzzle solved: press Check now, and solve it from the note on your phone or in the window on the Mac.`;
     case "rejected": return `${done}. The site refused the number or PIN: edit them to try again.`;
     case "blocked": return `${done}. The site is not answering the Mac for now; it will wait a day.`;
     case "site-changed": return `${done}. The site's page changed, so it could not be read.`;

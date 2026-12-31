@@ -18,10 +18,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import {
-  archiveFolder, CORE_FILE, driveExportBrowserPage, Effect, envSetting, exportBrowser, exportBrowserClients, installLaunchAgent, jobNode, localTime, LOG_FOLDER, notifierLayer, removeLaunchAgent, REPO, runArchiveFolder, runMain, takeExportBrowser, tickExportBrowserBox,
+  archiveFolder, CORE_FILE, driveExportBrowserPage, Effect, envSetting, exportBrowser, exportBrowserClients, exportBrowserOwnerStop, installLaunchAgent, jobNode, localTime, LOG_FOLDER, notifierLayer, removeLaunchAgent, REPO, runArchiveFolder, runMain, whileArchiveOpen, runPromise, takeExportBrowser, tickExportBrowserBox,
 } from "life-archive/sdk/server.ts";
 import { PER_HOUR } from "./budget.ts";
-import { FORM_WAIT_MS, pageLine } from "./check.ts";
+import { FORM_WAIT_MS, pageLine, PUZZLE_WAIT_MS } from "./check.ts";
 import { logoRound } from "./logos.ts";
 import { buildLauncher, LAUNCHER, plist } from "./live.ts";
 import { HOLD_WAIT_SECONDS, pass } from "./pass.ts";
@@ -74,7 +74,17 @@ const check = Effect.gen(function* () {
       tick: () => tickExportBrowserBox(browser.port, { address: new URL(recipe.origin).hostname, connectMs: 30_000 }),
       sleep,
       now: Date.now,
-      personIsHere,
+      askPuzzle: personIsHere
+        ? (solved) =>
+            runPromise(
+              exportBrowserOwnerStop({
+                browser, targetId: page.targetId, sites: [{ name: recipe.site, origins: [recipe.origin], domains: [] }], where: page.where, until: Date.now() + PUZZLE_WAIT_MS, say: log,
+                look: async () => ((await solved()) ? null : "puzzle"),
+                // The check goes on in this tab, where a puzzle's answer may have been typed, and closes it at its end.
+                typing: null,
+              }).pipe(Effect.map((end) => end.finished), Effect.provide(notifierLayer(() => {}, TITLE))),
+            )
+        : null,
       show: values.card ? (words) => console.log(`The answer page, with card numbers taken out:\n${words}`) : undefined,
       log,
     }),
@@ -146,4 +156,4 @@ const program = Effect.gen(function* () {
     })),
 );
 
-await runMain(program);
+await runMain(whileArchiveOpen(program));

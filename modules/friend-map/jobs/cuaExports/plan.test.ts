@@ -171,6 +171,16 @@ describe("noteFor", () => {
     expect(noteFor(event({ kind: "needs-user", platform: "instagram", at: "2026-11-30T07:02:00Z", stop: "sign-in" }), place)).toMatch(/stopped for the captain: it needs to be signed in\. The captain does it in the made-up export browser/);
   });
 
+  // By the time a stop is collected, the captain may have finished it.
+  it("asks nothing for a stop the round asked the captain for itself, tells of one that ended unfinished as over, and asks for one nobody was asked for", () => {
+    const line = (more: object) => JSON.stringify({ id: "made-up-stop", at: "2026-12-30T01:00:00Z", kind: "needs-user", platform: "discord", stop: "code", ...more });
+    const [asked, unfinished, ...not] = parseEvents([line({ asked: true }), line({ id: "made-up-ended", asked: true, unfinished: true }), line({ id: "made-up-other", asked: 1 }), line({ id: "made-up-third", unfinished: 1 })].join("\n")).events;
+    expect(noteFor(asked!, place)).toBeNull();
+    expect(noteFor(unfinished!, place)).toBe("[life-archive exports, automated] Discord: the export round on this Mac's export browser needed something only the captain can give, and did not get it. " +
+      "Nothing is asked of them now: the next daily round tries again by itself.");
+    expect(not.map((event) => noteFor(event, place))).toEqual([1, 2].map(() => expect.stringMatching(/stopped for the captain: .* The captain does it in the made-up export browser/)));
+  });
+
   it("sends nothing for a check that found the export still being prepared, or for the end of a round", () => {
     expect(noteFor(event({ kind: "pending", platform: "instagram", at: "2026-10-21T01:00:00Z" }), place)).toBeNull();
     expect(noteFor(event({ kind: "round", at: "2026-10-21T01:00:00Z" }), place)).toBeNull();

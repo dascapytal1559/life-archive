@@ -21,15 +21,16 @@
 // is found, so the session is read once, and read as a Claude transcript where it is not: a session that ran on another
 // of the owner's computers has only this copy here.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, sep } from "node:path";
+import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { pathSetting } from "life-archive/sdk/server.ts";
 import { conversationName, plainSizeOf, sameDate } from "../compressedConversations.ts";
 import { transcriptsFolder } from "../folders.ts";
 import { holdsInfinitaryRecords, INFINITARY_CLAUDE_PREFIX, infinitaryData, isInfinitaryRecord, sidecarOf } from "../infinitary.ts";
 import { otherComputers } from "../otherComputers.ts";
-import { versionFile, type SourceIndex } from "../transcripts.ts";
+import { type StoredFile, withTranscriptIndex } from "../transcriptIndex.ts";
+import { versionFile } from "../transcripts.ts";
 import { GROK_FILES } from "./grok.ts";
 
 /** The transcripts source that keeps Infinitary's Claude accounts' folders (../transcripts.ts). */
@@ -98,7 +99,8 @@ const accountSource = (source: string, base: string, name: string): WarehouseSou
 export function absentAccountsSources(dataDir: string, here: readonly WarehouseSource[] = warehouseSources()): WarehouseSource[] {
   return [CLAUDE_PROFILES_SOURCE, INFINITARY_CLAUDE_SOURCE].flatMap((source) => {
     const present = new Set(here.flatMap(({ copies }) => (copies?.source === source ? [copies.prefix] : [])));
-    return keptHomes(dataDir, source).map((name) => accountSource(source, sourceIndex(dataDir, source)!.root, name)).filter(({ copies }) => !present.has(copies!.prefix));
+    const root = withTranscriptIndex(dataDir, (index) => index.sources().find(({ name }) => name === source)?.root);
+    return root === undefined ? [] : keptHomes(dataDir, source).map((name) => accountSource(source, root, name)).filter(({ copies }) => !present.has(copies!.prefix));
   });
 }
 
@@ -116,12 +118,18 @@ export function otherComputersSources(dataDir: string): WarehouseSource[] {
 
 /** The Claude Code homes (profiles, or Infinitary's accounts' folders) with sessions that the transcripts source `name` keeps, by name. */
 function keptHomes(dataDir: string, name: string): string[] {
-  const names = Object.keys(sourceIndex(dataDir, name)?.files ?? {}).flatMap((rel) => (rel.split("/")[1] === "projects" ? [rel.split("/")[0]] : []));
-  return [...new Set(names)].sort();
+  const homes = new Set<string>();
+  withTranscriptIndex(dataDir, (index) => {
+    for (const [rel] of index.files(name)) {
+      const [home, folder] = rel.split("/");
+      if (folder === "projects") homes.add(home!);
+    }
+  });
+  return [...homes].sort();
 }
 
 /** Every folder of sessions the warehouse reads: this machine's tools', then, from what the archive in `dataDir` keeps, the accounts' not on it and the other computers'. */
-export const everySource = (dataDir: string): WarehouseSource[] => [...warehouseSources(), ...absentAccountsSources(dataDir), ...otherComputersSources(dataDir)];
+export const everySource = (dataDir: string): WarehouseSource[] => withTranscriptIndex(dataDir, () => [...warehouseSources(), ...absentAccountsSources(dataDir), ...otherComputersSources(dataDir)]);
 
 /** The Claude Code profiles in `folder` (CLAUDE_PROFILES_DIR): each folder in it with a projects folder, by name; none when there is no folder. */
 export function claudeProfiles(folder: string | null): string[] {
@@ -161,14 +169,20 @@ export const isClaudeCopies = ({ kind, layout }: WarehouseSource): boolean => ki
  * session whose own file is among them, a tool's or the archive's copy of it. That takes every source together.
  */
 export function warehouseFiles(sources: readonly WarehouseSource[], dataDir: string | null): SessionFile[] {
+  return dataDir === null ? sessionsOf(sources, null) : withTranscriptIndex(dataDir, () => sessionsOf(sources, dataDir));
+}
+
+function sessionsOf(sources: readonly WarehouseSource[], dataDir: string | null): SessionFile[] {
   const files = sources.flatMap((source) => sessionFiles(source, dataDir));
   const originals = new Set(files.flatMap((f) => (f.source.kind === "claude" && !isClaudeCopies(f.source) && !f.subagent ? [basename(f.rel)] : [])));
   // The archive's copies of an account whose folder is not in this home are among no source's files: an archive moved to
   // another computer holds them, their sessions indexed where it was, and must not read each again from Infinitary's copy.
-  for (const rel of dataDir ? Object.keys(sourceIndex(dataDir, INFINITARY_CLAUDE_SOURCE)?.files ?? {}) : []) {
-    const [, folder, , name, ...deeper] = rel.split("/");
-    if (folder === "projects" && name !== undefined && deeper.length === 0) originals.add(name);
-  }
+  if (dataDir !== null) withTranscriptIndex(dataDir, (index) => {
+    for (const [rel] of index.files(INFINITARY_CLAUDE_SOURCE)) {
+      const [, folder, , name, ...deeper] = rel.split("/");
+      if (folder === "projects" && name !== undefined && deeper.length === 0) originals.add(name);
+    }
+  });
   return files.filter((f) => !isClaudeCopies(f.source) || !originals.has(basename(f.rel)));
 }
 
@@ -265,7 +279,7 @@ export function sessionFiles(source: WarehouseSource, dataDir: string | null, on
 interface KeptFile {
   own: string;
   stored: string;
-  entry: Pick<SourceIndex["files"][string], "size" | "mtimeMs">;
+  entry: Pick<StoredFile, "size" | "mtimeMs">;
 }
 
 /** The Grok sessions `kept` holds, each one folder with its files' size and time together, as sessionFiles bookmarks one the CLI has. */
@@ -281,22 +295,26 @@ function keptFolders(kept: readonly KeptFile[]): KeptFile[] {
   });
 }
 
-/** What the transcripts source `name` keeps, by its index; null for one never taken. */
-function sourceIndex(dataDir: string, name: string): SourceIndex | null {
-  const file = join(transcriptsFolder(dataDir), `${name}.json`);
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as SourceIndex) : null;
+/** Whether `own`, a file of a source's by its path below the root, is one a session is read by: a session, a Grok session's file or Infinitary's sidecar. */
+const ofSession = (source: WarehouseSource, own: string): boolean =>
+  source.kind === "grok" ? (GROK_FILES as readonly string[]).includes(basename(own)) : own.endsWith(".served.jsonl") || sessionOf(source, own) !== null;
+
+/** The archive's copy of each of a source's files a session is read by; the others it keeps are thirty times as many. */
+function keptFiles(source: WarehouseSource, dataDir: string | null): KeptFile[] {
+  const { copies } = source;
+  if (!copies || !dataDir) return [];
+  const kept: KeptFile[] = [];
+  withTranscriptIndex(dataDir, (index) => {
+    for (const [rel, entry] of index.files(copies.source, copies.prefix ? { under: copies.prefix } : {})) {
+      const own = copies.prefix ? rel.slice(copies.prefix.length + 1) : rel;
+      if (ofSession(source, own)) kept.push({ own, stored: storedAt(dataDir, copies.source, rel, entry), entry });
+    }
+  });
+  return kept;
 }
 
-/** The archive's copy of each file of a source's, as the transcripts' index lists them. */
-function keptFiles(source: WarehouseSource, dataDir: string | null): KeptFile[] {
-  if (!source.copies || !dataDir) return [];
-  const kept = transcriptsFolder(dataDir);
-  const index = sourceIndex(dataDir, source.copies.source);
-  const prefix = source.copies.prefix ? `${source.copies.prefix}/` : "";
-  const { source: name } = source.copies;
-  return Object.entries(index?.files ?? {}).flatMap(([rel, entry]) =>
-    rel.startsWith(prefix) ? [{ own: rel.slice(prefix.length), stored: join(kept, name, versionFile(rel, entry.versions)), entry }] : []);
-}
+/** Where the newest version of a file a transcripts source keeps is stored. */
+const storedAt = (dataDir: string, name: string, rel: string, { versions }: StoredFile): string => join(transcriptsFolder(dataDir), name, versionFile(rel, versions));
 
 /**
  * Where the archive keeps a copy of each tool's session file, by the tool's own path: for a session the index still
@@ -304,9 +322,15 @@ function keptFiles(source: WarehouseSource, dataDir: string | null): KeptFile[] 
  * ../words/sync.ts).
  */
 export function keptCopies(dataDir: string, sources: readonly WarehouseSource[] = everySource(dataDir)): Map<string, string> {
-  return new Map(sources.flatMap((source) => keptFiles(source, dataDir).map(({ own, stored }) => [join(source.root, own), stored] as const)));
+  return withTranscriptIndex(dataDir, () => new Map(sources.flatMap((source) => keptFiles(source, dataDir).map(({ own, stored }) => [join(source.root, own), stored] as const))));
 }
 
-/** The archive's copy of one tool's session file, `path`: only its own folder's list is read, as all of them take seconds. */
+/** The archive's copy of one tool's session file, `path`, asked for alone: as keptCopies has it, the last source's that keeps one. */
 export const keptCopyOf = (dataDir: string, path: string): string | undefined =>
-  keptCopies(dataDir, everySource(dataDir).filter(({ root }) => path.startsWith(root + sep))).get(path);
+  withTranscriptIndex(dataDir, (index) =>
+    everySource(dataDir).flatMap(({ root, copies }) => {
+      if (!copies || !path.startsWith(root + sep)) return [];
+      const rel = posix.join(copies.prefix, relative(root, path).split(sep).join("/"));
+      const entry = index.file(copies.source, rel);
+      return entry ? [storedAt(dataDir, copies.source, rel, entry)] : [];
+    }).at(-1));

@@ -4,7 +4,7 @@
 // warehouse and the word index keep what they hold for one that has left; a full rebuild brings the files back from the
 // snapshot in turn, or says plainly which are away; opening one restores it. Skipped where restic is not installed.
 
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -19,7 +19,8 @@ import { ContentAwayError, openLlmContent } from "./content.ts";
 import { openAiUsage } from "./db.ts";
 import { EventWriter } from "./events.ts";
 import { transcriptsStaging } from "./folders.ts";
-import { type AwayVersions, awayFile, captureTranscripts, type TranscriptSource, transcriptsFolder } from "./transcripts.ts";
+import { recordLeft, recordsOf } from "../testing/transcriptRecords.ts";
+import { captureTranscripts, type TranscriptSource, transcriptsFolder } from "./transcripts.ts";
 import { leaveVersions } from "./transcriptVersions.ts";
 import { FIRST_MATE_HOME, fileFirstMateTurns } from "./warehouse/firstMateTurns.ts";
 import { keptCopies, warehouseSources } from "./warehouse/sources.ts";
@@ -217,9 +218,8 @@ describe.skipIf(!resticBin)("a session whose stored copy has left for the NAS", 
 
   it("is not opened from a snapshot that gives back other bytes than those that left", async () => {
     await read({ from: nas, again: true });
-    const record = JSON.parse(readFileSync(awayFile(dataDir, "claude-code"), "utf8")) as AwayVersions;
-    record[BEANS.replace(".claude/", "")]![1]!.sha256 = "0".repeat(64);
-    writeFileSync(awayFile(dataDir, "claude-code"), JSON.stringify(record));
+    const beans = BEANS.replace(".claude/", "");
+    await recordLeft(dataDir, "claude-code", beans, 1, { ...recordsOf(dataDir, "claude-code").away[beans]![1]!, sha256: "0".repeat(64) });
     await expect(runPromise(openLlmContent(db, dataDir, sessionEvent("beans"), { nas }))).rejects.toThrow("is not what left");
     expect(here()).toEqual([]);
   });
@@ -278,7 +278,7 @@ describe.skipIf(!resticBin)("a session whose stored copy has left for the NAS", 
     lines = [];
     expect(await leave(NIGHT + 6 * DAY)).toMatchObject({ left: 29, stays: 0, problems: [expect.stringContaining("bed-7.jsonl: the NAS's copy")] });
     expect(here()).toEqual([`claude-code/projects/${projectFolder(CWD)}/bed-7.jsonl.zst`]);
-    const record = JSON.parse(readFileSync(awayFile(dataDir, "claude-code"), "utf8")) as AwayVersions;
+    const record = recordsOf(dataDir, "claude-code").away;
     expect(Object.keys(record).filter((rel) => rel.includes("/bed-"))).toHaveLength(29);
     expect(lines.filter((line) => line.includes("left the Mac: "))).toEqual([expect.stringContaining("29 whole files of claude-code")]);
   });

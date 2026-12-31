@@ -32,9 +32,9 @@ import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { Effect, Layer } from "effect";
+import { Effect, FiberSet, Layer } from "effect";
 import {
-  archiveCommandsLayer, archiveFolder, exportBrowser, exportBrowserEndpoint, handedLogins, installLaunchAgent, jobNode, jobPath, launchdPlist, localBridgeKeyFile, localTime, LOG_FOLDER, MAIL_KEY, mailAxi, notifierLayer, notify, openExportBrowserByHand, pathSetting, REPO, runArchiveFolder, runMain, BrowserTab,
+  archiveCommandsLayer, archiveFolder, exportBrowser, exportBrowserEndpoint, handedLogins, installLaunchAgent, jobNode, jobPath, launchdPlist, localBridgeKeyFile, localTime, LOG_FOLDER, MAIL_KEY, mailAxi, type Notifier, notifierLayer, notify, openExportBrowserByHand, pathSetting, REPO, type RoundBridge, runArchiveFolder, runMain, whileArchiveOpen, BrowserTab,
 } from "life-archive/sdk/server.ts";
 import { archivePath } from "../server/storage.ts";
 import { hosting } from "./cuaExports/hosting.ts";
@@ -42,7 +42,7 @@ import { sendUnsent } from "./cuaExports/notes.ts";
 import { recordOutcome } from "./cuaExports/outage.ts";
 import { EXPORT_PLATFORMS, parseEvents, platform, VAULT_STOPS } from "./cuaExports/plan.ts";
 import { exportRound, type ExportSide, nudgeRound, readState, RoundHost, SHARED, writeState } from "./cuaExports/round.ts";
-import { HANDED, macBridge, serveStdio } from "./macExports/bridge.ts";
+import { askOwner, HANDED, macBridge, serveStdio } from "./macExports/bridge.ts";
 import { downloadPlaces } from "./macExports/downloads.ts";
 import { fetchEmailedPackage } from "./macExports/emailedPackage.ts";
 import { MAC_LABEL, MAC_STATE, macLayer, pruneRuns, readRuns, roundFolder } from "./macExports/host.ts";
@@ -172,8 +172,9 @@ const runOnce = (dataDir: string) =>
     }
     const result = yield* exportRound({ dataDir, now: Date.now(), dryRun, log, side: mac }).pipe(Effect.provide(layer));
     if (!dryRun) yield* plain(() => pruneRuns(roundFolder(dataDir), Date.now()));
-    // A stop at a box the vault answers is firstmate's to mend (its note says so), never a notification for the captain.
-    for (const e of result.handled.filter((e) => e.kind === "needs-user" && !VAULT_STOPS.includes(e.stop!) && !dryRun)) {
+    // A stop at a box the vault answers is firstmate's to mend (its note says so), and one the round asked the captain
+    // for itself may be over: neither is a notification for the captain.
+    for (const e of result.handled.filter((e) => e.kind === "needs-user" && !VAULT_STOPS.includes(e.stop!) && !e.asked && !dryRun)) {
       notify(`${platform(e.platform!).label} export: the export browser needs you`, `${e.stop}: npm run module -- friend-map mac-exports browser opens it; then ${NUDGE}`);
     }
     log(`${dryRun ? "dry run: " : ""}${result.handled.length} new event${result.handled.length === 1 ? "" : "s"}, ${result.imported.length} import${result.imported.length === 1 ? "" : "s"}; ` +
@@ -209,8 +210,8 @@ async function openForHim(): Promise<void> {
   console.log("Opened the export browser. Sign in or clear what the round stopped at, then quit it (Chrome Beta > Quit): no job can use it while it is open by hand.");
 }
 
-/** The round's bridge on this process's input and output, until the round's model closes them. */
-async function bridge(folder: string): Promise<void> {
+/** The round's bridge on this process's input and output, until the round's model closes them; a stop its captain is still finishing is then let go. */
+const bridge = (folder: string) => Effect.scoped(Effect.gen(function* () {
   const dataDir = archiveFolder();
   const browser = exportBrowser(dataDir);
   const say = (line: string) => void appendFile(join(folder, "bridge.log"), `${localTime(new Date())} ${line}\n`).catch(() => {});
@@ -221,12 +222,22 @@ async function bridge(folder: string): Promise<void> {
     // none handed: every fill is refused
   }
   const logins = handedLogins(new Map(Object.entries(handed).map(([site, sealed]) => [site, Buffer.from(sealed, "base64")])), localBridgeKeyFile(), "round");
-  const round = macBridge({ folder, downloads: downloadPlaces(browser.downloads), since: Date.now(), logins, tab: () => BrowserTab.local(exportBrowserEndpoint(browser), browser.downloads), say });
+  let round: RoundBridge | null = null;
+  // Made before the stops' fibers, so it runs after them: a stop still waited for has the tab.
+  yield* Effect.addFinalizer(() => Effect.sync(() => {
+    round?.tabTaken()?.detach();
+    say("ended");
+  }));
+  const run = yield* FiberSet.makeRuntimePromise<Notifier>();
+  const served = (round = macBridge({ folder, downloads: downloadPlaces(browser.downloads), since: Date.now(), logins, tab: () => BrowserTab.local(exportBrowserEndpoint(browser), browser.downloads), say,
+    ownerStop: (stop) => {
+      const asked = askOwner(browser, folder, stop, say);
+      return asked && (() => run(asked));
+    },
+  }));
   say("started");
-  await serveStdio(round, process.stdin, process.stdout);
-  round.tabTaken()?.detach();
-  say("ended");
-}
+  yield* plain(() => serveStdio(served, process.stdin, process.stdout));
+}).pipe(Effect.provide(notifierLayer(() => {}, NOTES_TITLE))));
 
 const program = Effect.gen(function* () {
   if (command === "run") {
@@ -257,7 +268,7 @@ const program = Effect.gen(function* () {
   } else if (command === "bridge") {
     const folder = positionals[1];
     if (!folder || folder !== roundFolder(archiveFolder())) return yield* Effect.fail(new Error("bridge takes the round's folder: it is started by the round's model, never by hand"));
-    yield* plain(() => bridge(folder));
+    yield* bridge(folder);
   } else return yield* Effect.fail(new Error(`unknown command ${command}: run, status, setup, nudge, browser, install, round or bridge`));
 }).pipe(
   Effect.catch((error: Error) =>
@@ -269,4 +280,4 @@ const program = Effect.gen(function* () {
   ),
 );
 
-await runMain(program);
+await runMain(whileArchiveOpen(program));

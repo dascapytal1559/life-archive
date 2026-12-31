@@ -6,11 +6,11 @@
 // there on every pass (warehouse/sources.ts), so the folder they came from may go once they are taken. The name is the
 // only record of whose they are.
 
-import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { COMPUTER_NAME, transcriptsFolder } from "./folders.ts";
+import { globSync } from "node:fs";
+import { COMPUTER_NAME } from "./folders.ts";
 import { INFINITARY_ELSEWHERE_TAKE } from "./infinitary.ts";
-import { claudeProfilesSource, type SourceIndex, type TranscriptSource, TRANSCRIPT_SOURCES } from "./transcripts.ts";
+import { withTranscriptIndex } from "./transcriptIndex.ts";
+import { claudeProfilesSource, type TranscriptSource, TRANSCRIPT_SOURCES } from "./transcripts.ts";
 
 /**
  * The tools whose sessions can come from another computer, by their transcripts source's name: those whose sessions the
@@ -40,14 +40,10 @@ export function otherComputer(tool: OtherTool, computer: string, root: string): 
   return { tool, computer, source: { name: `${tool}@${computer}`, about: `${own.about} on ${computer}`, root, take, ...(own.leaves ? { leaves: own.leaves } : {}), ...(own.compresses ? { compresses: true } : {}) } };
 }
 
-/** Every other computer's sessions the archive in `dataDir` keeps, by its transcripts' indexes. */
+/** Every other computer's sessions the archive in `dataDir` keeps. */
 export function otherComputers(dataDir: string): OtherComputer[] {
-  const folder = transcriptsFolder(dataDir);
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder).sort().flatMap((file) => {
-    // Not the record of what left for the NAS, beside an index (transcripts.ts's awayFile).
-    const [, tool, computer] = file.endsWith(".away.json") ? [] : (/^([^@]+)@(.+)\.json$/.exec(file) ?? []);
-    if (!tool || !computer || !isOtherTool(tool) || !isComputerName(computer)) return [];
-    return [otherComputer(tool, computer, (JSON.parse(readFileSync(join(folder, file), "utf8")) as SourceIndex).root)];
+  return withTranscriptIndex(dataDir, (index) => index.sources()).flatMap(({ name, root }) => {
+    const [, tool, computer] = /^([^@]+)@(.+)$/.exec(name) ?? [];
+    return tool && computer && isOtherTool(tool) && isComputerName(computer) ? [otherComputer(tool, computer, root)] : [];
   });
 }

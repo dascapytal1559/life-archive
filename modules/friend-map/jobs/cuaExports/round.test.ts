@@ -11,6 +11,7 @@ import { writeInstagramZip } from "../../fixtures/instagram-dyi.ts";
 import { exportFiles as messengerExportFiles } from "../../fixtures/messenger.ts";
 import { ArchiveCommands, archiveCommandsLayer, Notifier, RunFailed, writeZip, ARCHIVE_COMMAND } from "life-archive/sdk/server.ts";
 import { openArchive } from "../../server/db.ts";
+import { sendUnsent } from "./notes.ts";
 import { ALL_ON_MAC, type ExportEvent } from "./plan.ts";
 import { type AgentRun, COLLECT_LOCK, exportFolder, exportRound, type ExportSide, nudgeRound, readState, roundDue, roundFinished, RoundHost, type RoundStart, type Schedule, SHARED, writeState } from "./round.ts";
 
@@ -181,6 +182,29 @@ describe("exportRound", () => {
       expect(existsSync(join(downloads, ZIP))).toBe(true);
       expect(yield* Effect.promise(() => readdir(join(dataDir, "platform-exports", "instagram", "2026-10-21")))).toEqual([]);
       expect((yield* Effect.promise(() => readState(dataDir, STATE))).seen).toEqual([]);
+    }));
+
+  // One stop is told of once, however often its note could not be sent.
+  it.live("tells of a stop that ended unfinished at the next run when its note could not be sent, by the same id, and never again", () =>
+    Effect.gen(function* () {
+      const stop = { at: "2026-10-21T00:30:00Z", kind: "needs-user", platform: "discord", stop: "code", asked: true };
+      const volume = new Map<string, string>([[SHARED.events, events({ ...stop, id: "event-stop-0001" }, { ...stop, id: "event-stop-0002", unfinished: true })]]);
+      const tried: string[] = [];
+      let down = true;
+      const notifier = Layer.succeed(Notifier, { note: (id: string) => Effect.suspend(() => (tried.push(id), down ? Effect.fail(new RunFailed({ message: "the inbox does not answer" })) : Effect.void)) });
+      // As each run of the job does (mac-exports.ts): the notes kept from before, then what the round said.
+      const run = (minutes: number) => {
+        const now = NOW + minutes * 60_000;
+        return Effect.andThen(sendUnsent({ dataDir, stateFile: STATE, now }), exportRound({ dataDir, now, side: SIDE })).pipe(Effect.provide(Layer.mergeAll(fakeHost(volume), noArchive, notifier)));
+      };
+      const kept = () => Effect.promise(() => readState(dataDir, STATE)).pipe(Effect.map(({ unsent }) => unsent?.map(({ id }) => id)));
+      yield* run(0);
+      expect(yield* kept()).toEqual(["mac-exports-event-stop-0002"]);
+      down = false;
+      yield* run(15);
+      expect(yield* kept()).toBeUndefined();
+      yield* run(30);
+      expect(tried).toEqual(["mac-exports-event-stop-0002", "mac-exports-event-stop-0002"]);
     }));
 
   it.live("takes nothing in while another collector holds the exports' lock, says nothing to firstmate, and takes it next run", () =>

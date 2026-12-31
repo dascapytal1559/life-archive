@@ -11,8 +11,9 @@
 //   sign-in <site>        a first sign-in: the site's sign-in page opened where its rule's bridge is (the export
 //                         browser on this machine, or a signed-in session on the site host) and signed in to through
 //                         the vault's door (signInDoor.ts): how it ended, what was typed and, at a stop, what the page
-//                         showed. A stop that is the owner's to finish (a code) leaves the export browser's window open
-//                         on it and waits for him. With --look, a rehearsal: what the page asks, with no login handed
+//                         showed. A stop that is the owner's to finish (a code) is sent to their phone as a page of its
+//                         own (exportBrowser/ownerStop.ts), with the export browser's window open on it too, and waited
+//                         for. With --look, a rehearsal: what the page asks, with no login handed
 //                         over and nothing typed
 //
 // No secret is ever printed, passed in an argument or the environment, or written but sealed.
@@ -23,18 +24,14 @@ import { run } from "../childProcess.ts";
 import { archiveFolder } from "../dataHome.ts";
 import { endpointOf, exportBrowser } from "../exportBrowser/browser.ts";
 import { takeExportBrowser } from "../exportBrowser/hold.ts";
+import { OWNER_WAIT_MS, signInWithOwner } from "../exportBrowser/ownersSignIn.ts";
 import { notifierLayer } from "../notifier/notifier.ts";
 import { settings } from "../settings.ts";
 import { siteSession, sshArgs } from "./session.ts";
 import { Tab } from "./remote/browser.ts";
 import { type Look, lookFor, type SignInOptions } from "./remote/signIn.ts";
-import { answerWords, lookShows, policyOf, signInOnThisMachine } from "./signInDoor.ts";
-import { listLogins, localBridgeKey, type LoginRule, pinKey, pinnedKey, readTrail, removeLogin, ruleOf, saveLogin, typedWords, VaultRefused } from "./vault.ts";
-
-/** How long a sign-in that stopped at something only its owner can give waits for him to give it in the export browser's window, before the browser is quit. */
-const OWNER_WAIT_MS = 10 * 60_000;
-/** How long each look at the page takes while it waits for him. */
-const OWNER_LOOK_MS = 3000;
+import { answerWords, lookShows, policyOf } from "./signInDoor.ts";
+import { listLogins, localBridgeKey, pinKey, pinnedKey, readTrail, removeLogin, ruleOf, saveLogin, typedWords, VaultRefused } from "./vault.ts";
 
 const say = (line: string) => Effect.sync(() => console.log(line));
 
@@ -170,41 +167,6 @@ const lookWords = (site: string, looked: Look): string =>
     ? `${site}: the page${looked.page ? ` at ${looked.page}` : ""} asks for a ${looked.asks === "code" ? "PIN" : looked.asks} (${looked.why}): a sign-in would type here. It shows: ${lookShows(looked)}.`
     : `${site}: a sign-in would type nothing here${looked.page ? ` (${looked.page})` : ""}: ${looked.why}. It shows: ${lookShows(looked)}.`;
 
-/**
- * Whether the page asks nothing more of the owner, by a look at it: it asks nothing, the tab has left where the login is
- * typed, or it asks for a username on a page that is none of those the sign-in went through (`signInPages`: those it
- * typed on and the one it stopped at): a signed-in page's own email or contact box, as the sign-in loop takes one. A
- * tab sent back to where the username was typed still asks.
- */
-const askedNoMore = (now: Look, signInPages: ReadonlySet<string>): boolean =>
-  !now.owners && ((!now.ready && (now.asks === "nothing" || now.elsewhere === true)) || (now.asks === "username" && now.page !== null && !signInPages.has(now.page)));
-
-/**
- * What only the owner can give (a code), waited for: the export browser's window put in front of him on the page that
- * asks, and the page looked at until it asks nothing more or OWNER_WAIT_MS have passed. The command holds the browser
- * meanwhile, so no job takes it from under him. Whether the page stopped asking.
- */
-const finishedByHand = (tab: Tab, rule: LoginRule, site: string, signInPages: ReadonlySet<string>) =>
-  Effect.tryPromise({
-    try: async () => {
-      await tab.show();
-      console.log(`${site}: that is yours to give. The export browser's window is open on it: give it there. This waits up to ${OWNER_WAIT_MS / 60_000} minutes, then quits the browser.`);
-      const { sealed, want } = lookFor(policyOf(rule));
-      const until = Date.now() + OWNER_WAIT_MS;
-      while (Date.now() < until) {
-        const now = await tab.asks(sealed, want, { firstMs: OWNER_LOOK_MS });
-        if (askedNoMore(now, signInPages)) {
-          console.log(`${site}: the page asks nothing more${now.page ? `, at ${now.page}` : ""}.`);
-          return true;
-        }
-        await new Promise((done) => setTimeout(done, OWNER_LOOK_MS));
-      }
-      console.log(`${site}: the page still asks after ${OWNER_WAIT_MS / 60_000} minutes.`);
-      return false;
-    },
-    catch: refusal,
-  });
-
 export const signInCommand = (site: string, lookOnly = false) =>
   Effect.gen(function* () {
     const rule = yield* theRule(site);
@@ -223,11 +185,22 @@ export const signInCommand = (site: string, lookOnly = false) =>
         const { sealed, want } = lookFor(policyOf(rule));
         return yield* say(lookWords(site, yield* Effect.tryPromise({ try: () => tab.asks(sealed, want, options), catch: refusal })));
       }
-      const answer = yield* signInOnThisMachine(tab, { dataDir, site, job: "sign-in", via: "sign-in" }, options);
-      yield* say(answerWords(site, answer));
-      if (answer.status === "accepted") return;
-      const signInPages = new Set([...answer.typedOn, answer.after ?? answer.page].filter((page): page is string => page !== null));
-      if (answer.owners && (yield* finishedByHand(tab, rule, site, signInPages))) return;
+      // The command holds the browser while its owner is waited for, so no job takes it from under them. Its window is put
+      // in front of them too: whoever runs this may be at the machine.
+      const { answer, finished } = yield* signInWithOwner({
+        browser, tab, rule, options,
+        whose: { dataDir, site, job: "sign-in", via: "sign-in" },
+        say: (line) => console.log(`  ${line}`),
+        stopped: (stop) =>
+          Effect.gen(function* () {
+            yield* say(answerWords(site, stop));
+            const phone = stop.owners === "app" ? "tap it in the site's own app" : "open the link in the note sent to your phone, when that note has one";
+            yield* say(`${site}: that is yours to give: ${phone}, or finish it in the export browser's window, which is open on it. This waits up to ${OWNER_WAIT_MS / 60_000} minutes, then quits the browser.`);
+            yield* Effect.promise(() => tab.show().catch(() => {}));
+          }),
+      });
+      if (finished === null) yield* say(answerWords(site, answer));
+      if (answer.status === "accepted" || finished) return;
       return yield* new VaultRefused({ message: `${site}'s sign-in stopped` });
     }
     const session = yield* siteSession(yield* theHost);

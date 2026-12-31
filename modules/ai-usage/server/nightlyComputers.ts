@@ -35,9 +35,10 @@ import { Data, Effect } from "effect";
 import { holdLock, moduleSettings, run, type RunFailed, spawnScoped } from "life-archive/sdk/server.ts";
 import { AiUsageSettingsSchema } from "../connectors/llm-sessions/read.ts";
 import { conversationName, plainSize, SIZE_BYTES } from "./compressedConversations.ts";
-import { stagingFolder, transcriptsFolder } from "./folders.ts";
+import { stagingFolder } from "./folders.ts";
 import { otherComputer } from "./otherComputers.ts";
-import { bytes, captureTranscripts, isSecretName, readIndex, type SourceIndex, type TranscriptsError } from "./transcripts.ts";
+import { type StoredFile, withTranscriptIndex } from "./transcriptIndex.ts";
+import { bytes, captureTranscripts, isSecretName, type TranscriptsError } from "./transcripts.ts";
 import { CALL_WORDS, type CallWordsRow, callsLine, HAS_CALL_WORDS, keepCalls } from "./words/calls.ts";
 
 /** A computer the settings name: its host name, which its sessions are kept and counted under, and as ssh reaches it. */
@@ -162,22 +163,32 @@ function readListing(stdout: string): Listing | null {
 /** What a file is told by across sources: a main session (or its sidecar) by its name, which holds its id, any other by its path. */
 const sameAs = (rel: string): string => /(?:^|\/)(?:projects\/[^/]+|sessions|claude)\/([^/]+\.jsonl)$/.exec(rel)?.[1] ?? rel;
 
-/** The most the archive holds of each file in the sources `names`. */
-async function heldIn(dataDir: string, names: readonly string[]): Promise<Map<string, number>> {
+/** The most the archive holds of each of `files` in the sources `names`, by what tells it (sameAs). */
+function heldIn(dataDir: string, names: readonly string[], files: readonly FoundThere[]): Map<string, number> {
+  const asked = new Set(files.map(({ rel }) => sameAs(rel)));
   const held = new Map<string, number>();
-  for (const name of names) {
-    const { files } = await indexOf(dataDir, name);
-    for (const [rel, { size }] of Object.entries(files)) held.set(sameAs(rel), Math.max(size, held.get(sameAs(rel)) ?? 0));
-  }
+  withTranscriptIndex(dataDir, (index) => {
+    for (const name of names) {
+      for (const [rel, { size }] of index.files(name)) {
+        const same = sameAs(rel);
+        if (asked.has(same)) held.set(same, Math.max(size, held.get(same) ?? 0));
+      }
+    }
+  });
   return held;
 }
 
-const indexOf = (dataDir: string, name: string): Promise<SourceIndex> => readIndex(join(transcriptsFolder(dataDir), `${name}.json`), "");
+/** What the source `name` keeps of each of `files`, by path. */
+const ownOf = (dataDir: string, name: string, files: readonly FoundThere[]): Map<string, StoredFile> =>
+  withTranscriptIndex(dataDir, (index) => new Map(files.flatMap(({ rel }) => {
+    const entry = index.file(name, rel);
+    return entry ? [[rel, entry] as const] : [];
+  })));
 
 /** The files to bring: those of the source's own that changed, and those the archive has less of, or nothing. */
-function toBring(files: readonly FoundThere[], own: SourceIndex["files"], held: ReadonlyMap<string, number>): FoundThere[] {
+function toBring(files: readonly FoundThere[], own: ReadonlyMap<string, StoredFile>, held: ReadonlyMap<string, number>): FoundThere[] {
   return files.filter(({ rel, path, size, mtime }) => {
-    const entry = own[rel];
+    const entry = own.get(rel);
     // A compressed file's date was rounded to a millisecond, which may be the next second's.
     const late = entry ? Math.abs(Math.floor(entry.mtimeMs / 1000) - mtime) : 0;
     return entry ? entry.size !== size || late > (rel === path ? 0 : 1) : size > (held.get(sameAs(rel)) ?? -1);
@@ -272,11 +283,12 @@ export const takeFromComputer = (pass: ComputerPass): Effect.Effect<number, Comp
           log(`${source.name}: no Infinitary's own folder there`);
           continue;
         }
-        const own = yield* work(() => indexOf(dataDir, source.name));
-        const held = yield* work(() => heldIn(dataDir, tool === "infinitary" ? [...KEPT_HERE, otherComputer("claude-infinitary", computer.name, "").source.name] : KEPT_HERE));
-        const files = toBring(listing.files, own.files, held);
+        const { files: there } = listing;
+        const own = yield* work(async () => ownOf(dataDir, source.name, there));
+        const held = yield* work(async () => heldIn(dataDir, tool === "infinitary" ? [...KEPT_HERE, otherComputer("claude-infinitary", computer.name, "").source.name] : KEPT_HERE, there));
+        const files = toBring(listing.files, own, held);
         const bringing = new Set(files);
-        const elsewhere = listing.files.filter((file) => !own.files[file.rel] && !bringing.has(file)).length;
+        const elsewhere = listing.files.filter((file) => !own.has(file.rel) && !bringing.has(file)).length;
         log(`${source.name}: ${listing.files.length} files there, ${files.length} ${dryRun ? "would be brought" : "to bring"} (${bytes(sum(files))}); ${elsewhere} left there, which the archive has from another source`);
         problem(listing.whole ? 0 : 1, `${source.name}: a folder there could not be read whole`);
         if (dryRun) continue;

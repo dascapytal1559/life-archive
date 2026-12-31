@@ -2,8 +2,10 @@
 // orchestrator such as FirstMate runs in T3: its own session there is read live, T3's Agent SDK runs and all, and counted
 // in the calendar's agent messages both ways; a worker's session in the same folder (begun by FirstMate's launch brief)
 // and a headless helper T3 does not run are left out; and a session the LLM warehouse indexed first is taken over, its
-// turns as the warehouse read them (a reply of tools alone among them) gone, the connector's in their place.
+// turns as the warehouse read them (a reply of tools alone among them) gone, the connector's in their place. And how it
+// goes on reading them once FirstMate's records are saved in the archive and its home is gone.
 
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +18,9 @@ import { AGENT_MESSAGES } from "../server/calendar.ts";
 import { EventWriter } from "../server/events.ts";
 import { WAREHOUSE_CONNECTOR } from "../server/warehouse/types.ts";
 import { indexSession } from "../server/warehouse/warehouse.ts";
-import { projectFolder } from "./llm-sessions/read.ts";
+import { saveRecords } from "../server/warehouse/saveRecords.ts";
+import { savedRecords } from "../server/warehouse/savedRecords.ts";
+import { configuredReading, projectFolder } from "./llm-sessions/read.ts";
 
 const HOME = "/home/sample/Projects/firstmate";
 const MAIN = "0a1b2c3d-0000-4000-8000-0000000000a1";
@@ -128,5 +132,20 @@ describe("the llm-sessions connector over Claude Code's profiles", () => {
   it("counts his messages with FirstMate there both ways", () => {
     const [day] = calendarDays(life.reads(), { from: "2026-03-05", to: "2026-03-06" }).days;
     expect(day?.rows.find((row) => row.kind === AGENT_MESSAGES)?.summary).toEqual({ tokens: 0, prompts: 2, clicks: 0 });
+  });
+
+  // The archive keeps FirstMate's labels once its home is gone (savedRecords.ts), under a server that
+  // read its sessions before they were saved: a worker's launch brief, known only by its record, would come in as his own words.
+  it("reads the records once they are saved, in a server that read FirstMate's home before", () => {
+    const home = join(dir, "firstmate-home");
+    const inbox = join(home, "state", "operational-inbox");
+    mkdirSync(inbox, { recursive: true });
+    writeFileSync(join(inbox, "0305-ab.msg"), "FIRSTMATE_OP: v1 launch-brief: a made-up task");
+    const doorbell = `: Firstmate operational input waiting: read '${join(inbox, "0305-ab.msg")}' and handle it`;
+    const marker = () => configuredReading(savedRecords(join(dir, "data"))).classify!(doorbell);
+    expect(marker()).toBe("launch-brief");
+    saveRecords({ dataDir: join(dir, "data"), t3File: null, firstmateHome: home });
+    rmSync(home, { recursive: true });
+    expect(marker()).toBe("launch-brief");
   });
 });

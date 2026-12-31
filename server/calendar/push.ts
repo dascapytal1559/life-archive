@@ -42,12 +42,6 @@ const builtKey = (id: string): string => `${BUILT}${id}`;
  */
 export type RowsFailed = (module: string, error: Error, unread: boolean) => void;
 
-/** Whether `error` is SQLite's busy or locked: the calendar held by another write past its wait, no fault of the rows. */
-export const heldPastWait = (error: Error): boolean => {
-  const code = (error as { errcode?: unknown }).errcode;
-  return typeof code === "number" && [5, 6].includes(code & 0xff);
-};
-
 /** How many rows the calendar holds of a module this checkout does not have: left as they are. */
 export interface AbsentRows {
   module: string;

@@ -1,8 +1,9 @@
 // `npm run archive` (cli.ts) and the core's own commands: its list of commands names each of them (CORE_COMMANDS) and no
 // other, a name the core has is always the core's command, and a module that claims one is said once and left out
 // whole, as the server leaves it out (server/modules/claims.ts), the command going on without it. The archive's folder
-// that is not there is never made, and a command no one has is refused before the archive is opened. On a made-up
-// folder with the made-up modules alone, the garden and a pond that names the core's `import`.
+// that is not there is never made, a command no one has is refused before the archive is opened, and one whose module
+// broke as it opened says why. On a made-up folder with the made-up modules alone, the garden, a pond that names the
+// core's `import` and one whose rows cannot be read.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -32,7 +33,7 @@ beforeAll(async () => {
   const flaky = join(flakyModules, "flaky");
   mkdirSync(flaky, { recursive: true });
   writeFileSync(join(flaky, "package.json"), JSON.stringify({ name: "life-archive-flaky", private: true, lifeArchive: true }));
-  writeFileSync(join(flaky, "module.ts"), `export default { id: "flaky", events: () => ({ labelPeople: () => ({}), detail: () => null, rows: () => { throw new Error("a made-up store that cannot be read"); } }) };\n`);
+  writeFileSync(join(flaky, "module.ts"), `export default { id: "flaky", commands: { names: ["flaky"], run: async () => {} }, events: () => ({ labelPeople: () => ({}), detail: () => null, rows: () => { throw new Error("a made-up store that cannot be read"); } }) };\n`);
 });
 
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -70,6 +71,17 @@ describe("the archive's commands", () => {
     const garden = run(["garden", "zone"]);
     expect(garden.stderr).toBe("The module pond claims the command import, which the life archive itself holds, so it is left out.\n");
     expect(garden.status).toBe(0);
+  });
+});
+
+describe("a command of a module that broke as the archive opened", () => {
+  it("is said to be its module's, with why that broke, and never called unknown", () => {
+    const at = join(folder, "broken-command-archive");
+    mkdirSync(at);
+    const ran = run(["flaky"], flakyModules, at);
+    expect(ran.stderr.trimEnd().split("\n").at(-1)).toBe(
+      "flaky is a command of the module flaky, which is broken and left out: its events' rows could not be read for the calendar: a made-up store that cannot be read");
+    expect(ran.status).toBe(1);
   });
 });
 

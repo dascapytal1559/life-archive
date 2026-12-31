@@ -3,6 +3,9 @@
 // by. A made-up describer says its changes, and each of the door's hooks is tried; every log a module keeps (friend
 // map's people, the inspirations', the exercise module's corrections) is tested with its owner.
 
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { madeUpName } from "../fixtures/madeUpNames.ts";
@@ -222,6 +225,28 @@ describe("listing and showing", () => {
     expect(changes.list().map((c) => c.id)).toEqual([recent]);
     expect(() => changes.show(old)).toThrow(`no changeset #${old} (they are kept for ${KEEP_DAYS} days)`);
     expect(db.prepare("SELECT count(*) AS n FROM change_row WHERE changeset_id = ?").get(old)).toEqual({ n: 0 });
+  });
+
+  // A bug (31 December 2026): this runs as the database opens, and failing there took the module out of every command.
+  it("leaves the old ones for the next open while another write holds the database", () => {
+    const folder = mkdtempSync(join(tmpdir(), "life-archive-changes-"));
+    const file = join(folder, "garden.sqlite");
+    db.exec(`VACUUM INTO '${file}'`);
+    const importing = new DatabaseSync(file);
+    const opened = new DatabaseSync(file, { timeout: 0 });
+    try {
+      importing.exec("PRAGMA journal_mode = WAL");
+      importing.prepare("INSERT INTO changeset (at, surface, action, summary_json) VALUES (?, 'cli', 'old', '{}')").run(Date.now() - (KEEP_DAYS + 1) * 24 * 60 * 60 * 1000);
+      const changes = new Changes(opened, { tables: GARDEN_TABLES });
+      importing.exec("BEGIN IMMEDIATE");
+      expect(changes.prune()).toBe(0);
+      importing.exec("ROLLBACK");
+      expect(changes.prune()).toBe(1);
+    } finally {
+      opened.close();
+      importing.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
 

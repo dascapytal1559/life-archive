@@ -17,7 +17,7 @@ import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, Layer } from "effect";
-import { atomicWrite, type ExportBrowser, moduleFolder, RunFailed } from "life-archive/sdk/server.ts";
+import { atomicWrite, type ExportBrowser, moduleFolder, prepareExportBrowserStorage, RunFailed } from "life-archive/sdk/server.ts";
 import { type ExportEvent, parseEvents } from "../cuaExports/plan.ts";
 import { type AgentRun, readState, RoundHost, SHARED } from "../cuaExports/round.ts";
 import { type DownloadPlace, downloadPlaces, findDownload } from "./downloads.ts";
@@ -114,8 +114,9 @@ export async function macEvents(dataDir: string): Promise<ExportEvent[]> {
 }
 
 /** A download's path where a round may see it (downloads.ts); its name checked again (plan.ts lets only an export's own through). */
-function downloadPath(places: readonly DownloadPlace[], name: string): string {
+function downloadPath(browser: ExportBrowser, places: readonly DownloadPlace[], name: string): string {
   if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new Error(`refused a download named ${JSON.stringify(name)}`);
+  prepareExportBrowserStorage(browser.folder);
   const path = findDownload(places, name);
   if (!path) throw new Error(`there is no download ${name}`);
   return path;
@@ -162,8 +163,8 @@ export const macLayer = (dataDir: string, browser: ExportBrowser, start: (id: st
         },
         catch: failed(`could not write ${name}`),
       }),
-    copyOut: (name: string, to: string) => Effect.tryPromise({ try: () => copyFile(downloadPath(places, name), to), catch: failed(`could not copy ${name}`) }),
-    removeDownload: (name: string) => Effect.tryPromise({ try: () => rm(downloadPath(places, name), { force: true }), catch: failed(`could not remove ${name}`) }),
+    copyOut: (name: string, to: string) => Effect.tryPromise({ try: () => copyFile(downloadPath(browser, places, name), to), catch: failed(`could not copy ${name}`) }),
+    removeDownload: (name: string) => Effect.tryPromise({ try: () => rm(downloadPath(browser, places, name), { force: true }), catch: failed(`could not remove ${name}`) }),
     runs: Effect.tryPromise({ try: async () => (await readRuns(folder)).map((record) => agentRun(record)), catch: failed("could not read the rounds") }),
     startRound: Effect.tryPromise({
       try: async () => {

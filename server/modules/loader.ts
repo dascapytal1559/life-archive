@@ -22,7 +22,8 @@
 // the SDK: what it declares as `sdk` (written before 5.7.0) is read by nothing.
 // The NAS backup, which loads them with `all`, takes the folder of one that does not load whole, as plain files, and
 // fails at its end saying so (archive/nasKept.ts's modulesKept); its
-// nightly work before the snapshot loads those on, as the server does (nightlyModules, archive/nasNight.ts).
+// nightly work before the snapshot is that of those on, as the server has them, and both are of one reading of the
+// checkout, made as the run starts (nightlyModules, archive/nasNight.ts).
 //
 // The server loads the modules on (serverLayer.ts: their databases, their connectors with the archive's host, then
 // their hooks called once, compose.ts, their services built and their work run, running.ts, and their routes at
@@ -311,15 +312,27 @@ export function moduleBackups({ on }: Modules): Array<{ id: string; databases: r
   });
 }
 
+/** The modules with nightly work, and every installed module, switched off or not, of the same reading of the checkout. */
+export interface NightlyModules extends Modules {
+  readonly installed: Modules;
+}
+
 /**
- * The modules with nightly work (sdk/server.ts's `nightly`), loaded as the server loads them (those `switches` and
+ * The modules with nightly work (sdk/server.ts's `nightly`), as the server has them (those `switches` and
  * `pages` leave on, settings.json's), for the NAS backup to run before its snapshot (archive/nasNight.ts): those on
  * that declare it, in the modules' order, and every module on that is broken, since whether it has any cannot be told.
+ * Every installed module is loaded with them (`installed`), for the snapshot to know what each keeps
+ * (archive/nasKept.ts). The nightly work takes many minutes, and a merge into the checkout meanwhile changes its files
+ * under this process, whose SDK stays the one it started on: a module read again after that would be refused as written
+ * for another SDK, so the night reads the checkout this once.
  * A switch naming no installed module is not said here: the server says it, and the backup's log is not the place.
  */
-export async function nightlyModules({ root = REPO, switches = {}, pages = "added" }: { root?: string; switches?: Readonly<Record<string, boolean>>; pages?: PageChoice } = {}): Promise<Modules> {
-  const modules = await loadModules({ root, switches, pages, warn: () => {} });
-  return { ...modules, on: modules.on.filter((m) => m.definition.nightly) };
+export async function nightlyModules({ root = REPO, switches = {}, pages = "added" }: { root?: string; switches?: Readonly<Record<string, boolean>>; pages?: PageChoice } = {}): Promise<NightlyModules> {
+  const found = installedModules(root);
+  const installed = await loadListed(found, { all: true });
+  const off = found.filter((m) => !switchedOn(m, switches, pages));
+  const isOff = new Set(off.map((m) => m.id));
+  return { on: installed.on.filter((m) => !isOff.has(m.id) && m.definition.nightly), off, broken: installed.broken.filter((m) => !isOff.has(m.id)), installed };
 }
 
 /** Each module's privacy lines, in the modules' order. */

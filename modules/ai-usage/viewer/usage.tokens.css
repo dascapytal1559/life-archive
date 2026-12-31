@@ -1,7 +1,12 @@
 /* The AI usage page's own palette, beside the console's tokens (viewer/skin/console.tokens.css): T3 Code's, since the
-   page follows T3's Usage page (usageFormat.ts). Each provider in T3's colour (its usageProviders.ts: Claude Code's
-   clay, Grok Build a lighter ink), but Codex in the purple Infinitary's Quotas panel gives it, so the two agree,
-   with DeepSeek's and local models' own, which T3 has not; the apps' two; four for the computers, by name; the breakdowns' parts in T3's split colours (its
+   page follows T3's Usage page (usageFormat.ts). Each provider Infinitary's Quotas panel shows (Codex, Claude, Grok,
+   and Antigravity, here Gemini) in that panel's colour, so the two agree: Codex in ChatGPT's green and Gemini in its
+   logo's blue, by day and by night, Claude and Grok as Infinitary's Light and Dark themes give them (its minimap.css
+   names their tokens; here they are the values, since the page cannot read them), and its limits' bars in the same
+   colour at 35 parts over the page; the others in T3's (its usageProviders.ts), with Grok Bot's, DeepSeek's and local
+   models' own, which neither has: DeepSeek a magenta, not its maker's blue, which is too near Gemini's to tell apart in
+   a square this small, and local models a violet; the apps' two; four for the computers, by name; the breakdowns'
+   parts in T3's split colours (its
    usageSplitPalette.ts and usageBreakdowns.ts): phone amber and computer blue, each with its direct and orchestrated
    in neighbouring hues, the processes a rose, a green, a blue and an amber, the kinds of work T3's six (a warm grey,
    a red, a green, a plum, a teal and a leaf, by a group's place in the captain's order) with Other in the ink at 36,
@@ -15,14 +20,14 @@
   --au-fold-dur: 0.2s;
   --au-fold-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --au-chevron-dur: 0.3s;
-  --au-codex: #8257c8;
-  --au-claude: #d97757;
-  --au-grok: color-mix(in oklab, var(--c-text) 72%, var(--c-page));
+  --au-codex: #17b38c;
+  --au-claude: #d97a1f;
+  --au-grok: #424755;
   --au-cursor: #8b8b8b;
   --au-opencode: #5b9bbd;
-  --au-antigravity: #8c7bd1;
-  --au-deepseek: #4d6bfe;
-  --au-local: #4d9f8a;
+  --au-antigravity: #3186ff;
+  --au-deepseek: #bb208a;
+  --au-local: #6a46d8;
   --au-grok-bot: color-mix(in oklab, var(--c-text) 45%, var(--c-page));
   --au-phone: oklch(0.74 0.145 66);
   --au-phone-orchestrated: oklch(0.68 0.17 42);
@@ -82,12 +87,15 @@
   --au-track: color-mix(in oklab, var(--c-text) 7%, var(--c-page));
   --au-hatch: color-mix(in oklab, var(--c-text) 14%, var(--c-page));
   --au-limit-other: color-mix(in oklab, var(--c-text) 38%, var(--c-page));
-  --au-limit-claude: color-mix(in oklab, #d97757 35%, var(--c-page));
   --au-limit-codex: color-mix(in oklab, var(--au-codex) 35%, var(--c-page));
+  --au-limit-claude: color-mix(in oklab, var(--au-claude) 35%, var(--c-page));
+  --au-limit-grok: color-mix(in oklab, var(--au-grok) 35%, var(--c-page));
+  --au-limit-antigravity: color-mix(in oklab, var(--au-antigravity) 35%, var(--c-page));
 }
 
 [data-skin="console"][data-theme="dark"] {
-  --au-codex: #b99aff;
+  --au-claude: #ffa257;
+  --au-grok: #bcc1cb;
   --au-phone: oklch(0.82 0.145 66);
   --au-phone-orchestrated: oklch(0.76 0.17 42);
   --au-phone-direct: oklch(0.86 0.15 92);

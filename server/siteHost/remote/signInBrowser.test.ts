@@ -90,20 +90,20 @@ describe("a username first, then the password on a later screen", () => {
 
   page("a code asked for after the username is the owner's to give: nothing more is typed", async ({ open, tab, password, received }) => {
     await open("shape=two-screens&code=after-username");
-    expect(await tab.login(password(), TIMES)).toMatchObject({ status: "stopped", owners: true, typed: ["username"], why: 'the page asks for a code, which this login does not hold (a code box ("Verification code")): the owner\'s to give' });
+    expect(await tab.login(password(), TIMES)).toMatchObject({ status: "stopped", owners: "code", typed: ["username"], why: 'the page asks for a code, which this login does not hold (a code box ("Verification code")): the owner\'s to give' });
     expect(received()).toEqual([{ what: "username", value: USERNAME }]);
   });
 
   page("a code asked for after the password says the password was taken", async ({ open, tab, password, received }) => {
     await open("shape=two-screens&code=after-password");
-    expect(await tab.login(password(), TIMES)).toMatchObject({ status: "stopped", owners: true, typed: ["username", "password"], why: 'the page took the password and now asks for a code, which this login does not hold (a code box ("Verification code")): the owner\'s to give' });
+    expect(await tab.login(password(), TIMES)).toMatchObject({ status: "stopped", owners: "code", typed: ["username", "password"], why: 'the page took the password and now asks for a code, which this login does not hold (a code box ("Verification code")): the owner\'s to give' });
     expect(received().map((one) => one.what)).toEqual(["username", "password"]);
   });
 
   page("a page that does not change after the password was sent is a stop, the password taken out of its box", async ({ open, tab, password, received, values }) => {
     // The form holds a tick box the browser requires, so it sends nothing.
     await open("shape=two-screens&block=1");
-    expect(await tab.login(password(), { ...TIMES, ...SOON })).toMatchObject({ status: "stopped", typed: ["username", "password"], why: "the page did not change after the password was sent" });
+    expect(await tab.login(password(), { ...TIMES, stepMs: SOON.stepMs })).toMatchObject({ status: "stopped", typed: ["username", "password"], why: "the page did not change after the password was sent" });
     expect(received()).toEqual([{ what: "username", value: USERNAME }]);
     expect((await values()).pw).toBe("");
   });

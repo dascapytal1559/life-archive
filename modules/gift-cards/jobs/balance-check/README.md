@@ -18,8 +18,9 @@ A pass takes the export browser's hold (waiting at most 2 minutes), reveals the 
 vault), opens the recipe's page, confirms no other program is connected to the browser, types the number and PIN into the
 boxes on the exact origin and path, ticks the robot box once, presses the button once, reads the balance, expiry or
 refusal, clears them and tells the vault. It never tries again after a refusal, never solves a puzzle, and uses no
-stealth plugin or changed user agent. A puzzle is shown on screen and waited for 10 minutes when you pressed Check now
-in the last 15 minutes; otherwise the card is marked needs-you.
+stealth plugin or changed user agent. When you pressed Check now in the last 15 minutes, a puzzle is asked of
+you on your phone, and shown in the browser's window too, for 10 minutes (docs/data.md's "A stop on your phone");
+otherwise the card is marked needs-you.
 
 A check that stops at the form, before anything is typed, logs one line of what the page was: its address without a
 query, the names of its text boxes and buttons, and its robot box (`none`, `unticked`, `ticked`, `puzzle`, or `unread`

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -12,9 +12,11 @@ import { runPromise } from "life-archive/sdk/server.ts";
 import { compressConversation } from "../fixtures/compressedConversation.ts";
 import { restoreVersion, storedFile } from "./databaseVersions.ts";
 import {
-  captureStatusFile, captureTranscripts, checkTranscripts, claudeProfilesSource, isSecretName, readCaptureStatus, type SourceIndex, type SourceResult, storedBytes, takeFile,
+  captureStatusFile, captureTranscripts, checkTranscripts, claudeProfilesSource, isSecretName, readCaptureStatus, type SourceResult, storedBytes, takeFile,
   type TranscriptSource, transcriptsFolder, transcriptsLine, transcriptsStaging, TRANSCRIPT_SOURCES, versionFile,
 } from "./transcripts.ts";
+import { transcriptIndexFile } from "./transcriptIndex.ts";
+import { forgetFile, recordsOf } from "../testing/transcriptRecords.ts";
 
 let root: string;
 let dataDir: string;
@@ -52,7 +54,7 @@ async function pass(sources: TranscriptSource[] = [source], options: { dryRun?: 
 }
 
 const kept = (rel: string, version = 1, name = "agent") => versionFile(join(transcriptsFolder(dataDir), name, rel), version);
-const index = (name = "agent") => JSON.parse(readFileSync(join(transcriptsFolder(dataDir), `${name}.json`), "utf8")) as SourceIndex;
+const index = (name = "agent") => recordsOf(dataDir, name).index;
 const hasZstd = spawnSync("zstd", ["--version"]).status === 0;
 
 describe("the transcripts' pass", () => {
@@ -67,7 +69,7 @@ describe("the transcripts' pass", () => {
     expect(result.rawBytes).toBe(7000 + 30);
     if (hasZstd) expect(spawnSync("zstd", ["-dc", kept("history.jsonl")]).stdout.toString()).toBe('{"prompt":"a made-up prompt"}\n');
     // The index and the stored files alone: nothing temporary is left.
-    expect((await readdir(transcriptsFolder(dataDir))).sort()).toEqual(["agent", "agent.json", "capture.json"]);
+    expect((await readdir(transcriptsFolder(dataDir))).sort()).toEqual(["agent", "capture.json", "index.sqlite"]);
     expect(await readdir(join(transcriptsFolder(dataDir), "agent"))).toEqual(["history.jsonl.zst", "sessions"]);
   });
 
@@ -359,11 +361,11 @@ describe("a database far bigger than what changes in it", () => {
 
   it("is not misled by the pages a pass killed before it saved its index had stored", async () => {
     await night();
-    const index = await readFile(join(transcriptsFolder(dataDir), "store.json"));
+    const index = await readFile(transcriptIndexFile(dataDir));
     add(1000);
     await night();
     expect(stored(2)).toMatch(/\.pages\.zst$/);
-    await writeFile(join(transcriptsFolder(dataDir), "store.json"), index);
+    await writeFile(transcriptIndexFile(dataDir), index);
     db.exec("UPDATE thread SET body = randomblob(9000)");
     expect(await night()).toMatchObject({ replaced: 1, problems: [] });
     expect(stored(2)).toMatch(/changed-1\.zst$/);
@@ -378,7 +380,7 @@ describe("OpenSuperWhisper's dictations", () => {
   const wav = (n: number) => Buffer.from(Array.from({ length: 4000 }, (_, i) => (i * (n + 3) + (i >> 3) * n) % 251));
   const recording = (id: string, n: number) => put(`recordings/${id}.wav`, wav(n));
   const kept = (rel: string, version = 1) => versionFile(join(transcriptsFolder(dataDir), "opensuperwhisper", rel), version);
-  const index = () => JSON.parse(readFileSync(join(transcriptsFolder(dataDir), "opensuperwhisper.json"), "utf8")) as SourceIndex;
+  const index = () => recordsOf(dataDir, "opensuperwhisper").index;
 
   beforeEach(async () => {
     // The app's folder as it is kept: recordings, their database, and the model's weights beside them.
@@ -469,9 +471,7 @@ describe("OpenSuperWhisper's dictations", () => {
   it("starts again cleanly after a pass killed between a recording's file and its index", async () => {
     await pass([dictations]);
     // Killed after 22222222-bbbb was stored and before the index was saved: its entry is not there, and a partial file is.
-    const saved = index();
-    delete saved.files["recordings/22222222-bbbb.wav"];
-    await writeFile(join(transcriptsFolder(dataDir), "opensuperwhisper.json"), JSON.stringify(saved));
+    forgetFile(dataDir, "recordings/22222222-bbbb.wav");
     await writeFile(`${kept("recordings/33333333-cccc.wav")}.partial`, "half a frame");
     await recording("33333333-cccc", 3);
     expect((await pass([dictations]))[0]).toMatchObject({ new: 2, same: 2, files: 4, problems: [] });
@@ -537,8 +537,7 @@ describe("the sound of Infinitary's calls", () => {
     expect(await pass([calls])).toMatchObject([{ new: 1, files: 1, problems: [] }]);
     await rm(join(app, rel));
     expect(await pass([calls], { now: Date.parse("2027-01-30T06:00:00+11:00") })).toMatchObject([{ gone: 1, files: 1, problems: [] }]);
-    const index = JSON.parse(readFileSync(join(transcriptsFolder(dataDir), "infinitary.json"), "utf8")) as SourceIndex;
-    expect(index.files[rel].goneAt).toBe("2027-01-29T19:00:00.000Z");
+    expect(index("infinitary").files[rel].goneAt).toBe("2027-01-29T19:00:00.000Z");
     expect(storedBytes(versionFile(join(transcriptsFolder(dataDir), "infinitary", rel), 1)).equals(callSound())).toBe(true);
   });
 });

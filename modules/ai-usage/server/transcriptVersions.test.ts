@@ -18,8 +18,12 @@ import { Restic, runPromise, TRANSCRIPTS_TAG } from "life-archive/sdk/server.ts"
 import { copyTestRepository, findRestic, FolderRepository, type PasswordStore } from "life-archive/sdk/testing.ts";
 import { restoreVersion, storedFile } from "./databaseVersions.ts";
 import { checkAway } from "./awayCheck.ts";
+import { leaveForNas } from "./nightly.ts";
+import { otherComputer } from "./otherComputers.ts";
 import { leaveVersions } from "./transcriptVersions.ts";
-import { type AwayVersions, awayFile, captureTranscripts, checkTranscripts, readIndex, sourceLine, type SourceResult, storedBytes, type TranscriptSource, transcriptsFolder, versionFile } from "./transcripts.ts";
+import { recordLeft, recordsOf } from "../testing/transcriptRecords.ts";
+import type { SourceRecords } from "./transcriptIndex.ts";
+import { captureTranscripts, checkTranscripts, readCaptureStatus, sourceLine, type SourceResult, storedBytes, type TranscriptSource, transcriptsFolder, versionFile } from "./transcripts.ts";
 
 const DAY = 86_400_000;
 /** The made-up night the snapshot of the folders kept for ever is made. */
@@ -94,7 +98,7 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
 
   const file = (version: number) => versionFile(join(transcriptsFolder(dataDir), "store", "threads.db"), version);
   /** What the record of the versions that left says of the made-up database. */
-  const away = (): AwayVersions[string] | undefined => (existsSync(awayFile(dataDir, "store")) ? (JSON.parse(readFileSync(awayFile(dataDir, "store"), "utf8")) as AwayVersions)["threads.db"] : undefined);
+  const away = (): SourceRecords["away"][string] | undefined => recordsOf(dataDir, "store").away["threads.db"];
   const sha = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
   /** The snapshot of the folders kept for ever, as the night's job makes it. */
@@ -129,14 +133,13 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
     await leave(NIGHT + 3 * DAY);
     expect(await look()).toEqual({ versions: 2, looked: 2, lost: [] });
     // The record of version 1 says another size than the snapshot holds, and version 9 is one it never held.
-    const kept = JSON.parse(readFileSync(awayFile(dataDir, "store"), "utf8")) as AwayVersions;
-    const record: AwayVersions[string] = { ...kept["threads.db"], 9: kept["threads.db"][2] };
-    record[1] = { ...record[1], size: record[1].size + 1 };
-    await writeFile(awayFile(dataDir, "store"), JSON.stringify({ "threads.db": record }));
+    const kept = away()!;
+    await recordLeft(dataDir, "store", "threads.db", 1, { ...kept[1], size: kept[1].size + 1 });
+    await recordLeft(dataDir, "store", "threads.db", 9, kept[2]);
     lines = [];
     expect((await look()).lost).toEqual([expect.stringMatching(/^store\/threads\.db version 1: snapshot .* holds /), expect.stringMatching(/^store\/threads\.db version 9: snapshot .* does not hold it$/)]);
     expect(lines.filter((line) => line.startsWith("PROBLEM transcripts: store/threads.db version "))).toHaveLength(2);
-    await runPromise(restic.run(["forget", kept["threads.db"][1].snapshot]));
+    await runPromise(restic.run(["forget", kept[1].snapshot]));
     expect((await look()).lost).toEqual([1, 2, 9].map((version) => expect.stringMatching(new RegExp(`^store/threads\\.db version ${version}: its snapshot .* is gone$`))));
   });
 
@@ -237,6 +240,28 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
     expect(lines).toEqual([]);
   });
 
+  it("is in the last pass's word the same night, as is what left of another computer's source", async () => {
+    // Asked 31 December 2026: that word counted before the night's files left, and left out what other computers' sources had sent away.
+    const there = join(root, "there");
+    const session = join(there, "projects", "-home-other-garden", "beans.jsonl");
+    await mkdir(join(session, ".."), { recursive: true });
+    await writeFile(session, `${JSON.stringify({ type: "user", message: { role: "user", content: "Sow the broad beans." } })}\n`);
+    await utimes(session, (NIGHT - 40 * DAY) / 1000, (NIGHT - 40 * DAY) / 1000);
+    const brought = otherComputer("claude-code", "garden-server", there).source;
+    await runPromise(captureTranscripts({ dataDir, sources: [brought], unrecorded: true, minFreeBytes: 0 }));
+    for (let i = 0; i < 3; i++) await night();
+    const stored = versionFile(join(transcriptsFolder(dataDir), brought.name, "projects", "-home-other-garden", "beans.jsonl"), 1);
+    const sizes = [file(1), storedFile(join(transcriptsFolder(dataDir), "store", "threads.db"), 2), stored].map((path) => readFileSync(path).length);
+    const counts = async () => (await readCaptureStatus(dataDir))!.sources.map(({ name, files, awayVersions, awayBytes }) => ({ name, files, awayVersions, awayBytes }));
+    expect(await counts()).toEqual(["store", brought.name].map((name) => ({ name, files: 1, awayVersions: 0, awayBytes: 0 })));
+    await snapshot(NIGHT);
+    await runPromise(leaveForNas({ dataDir, sources: [source, brought], restic: Effect.succeed(restic), taken: true, now: NIGHT + 3 * DAY }, { log: (line) => lines.push(line), dryRun: false }));
+    expect(await counts()).toEqual([
+      { name: "store", files: 1, awayVersions: 2, awayBytes: sizes[0] + sizes[1] },
+      { name: brought.name, files: 1, awayVersions: 1, awayBytes: sizes[2] },
+    ]);
+  });
+
   it("is looked at and not done in a dry run, which does not reach the NAS", async () => {
     for (let i = 0; i < 3; i++) await night();
     await snapshot(NIGHT);
@@ -253,11 +278,8 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
     await snapshot(NIGHT);
     await leave(NIGHT + 3 * DAY);
     // A pass stopped after the index said version 1 had left and before its file was removed: the file is back.
-    const kept = JSON.parse(readFileSync(awayFile(dataDir, "store"), "utf8")) as AwayVersions;
     await writeFile(file(1), await readFile(file(3)));
-    kept["threads.db"][1].sha256 = sha(file(1));
-    kept["threads.db"][1].size = readFileSync(file(1)).length;
-    await writeFile(awayFile(dataDir, "store"), JSON.stringify(kept));
+    await recordLeft(dataDir, "store", "threads.db", 1, { ...away()![1], sha256: sha(file(1)), size: readFileSync(file(1)).length });
     await leave(NIGHT + 4 * DAY);
     expect(existsSync(file(1))).toBe(false);
     expect(lines.join("\n")).toContain("left for the NAS already");
@@ -296,15 +318,15 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
     await snapshot(NIGHT);
     await leave(NIGHT + 3 * DAY);
     expect(existsSync(versionFile(join(transcriptsFolder(dataDir), "store", "notes.txt"), 1))).toBe(true);
-    expect(Object.keys(JSON.parse(readFileSync(awayFile(dataDir, "store"), "utf8")))).toEqual(["threads.db"]);
+    expect(Object.keys(recordsOf(dataDir, "store").away)).toEqual(["threads.db"]);
   });
 
   describe("a file its source lets leave whole", () => {
     const OLD = NIGHT - 40 * DAY;
     const recording = (name: string) => join(source.root, "recordings", name);
     const stored = (name: string, version = 1) => versionFile(join(transcriptsFolder(dataDir), "store", "recordings", name), version);
-    const record = (rel: string) => (JSON.parse(readFileSync(awayFile(dataDir, "store"), "utf8")) as AwayVersions)[rel];
-    const index = () => readIndex(join(transcriptsFolder(dataDir), "store.json"), "");
+    const record = (rel: string) => recordsOf(dataDir, "store").away[rel];
+    const index = () => recordsOf(dataDir, "store").index;
 
     /** A made-up recording, its time `at`. */
     async function record_(name: string, bytes: Buffer, at: number) {
@@ -335,7 +357,7 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
       await utimes(join(source.root, "notes.txt"), OLD / 1000, OLD / 1000);
       await night();
       await night();
-      const entryBefore = (await index()).files["recordings/old.wav"];
+      const entryBefore = index().files["recordings/old.wav"];
       await snapshot(NIGHT);
       const result = await leave(NIGHT + 3 * DAY);
       // The old recording and the database's earlier version leave; the week-old recording, the notes (not under
@@ -345,8 +367,8 @@ describe.skipIf(!resticBin)("an earlier version of a database leaving the Mac", 
       expect(existsSync(stored("new.wav"))).toBe(true);
       expect(existsSync(versionFile(join(transcriptsFolder(dataDir), "store", "notes.txt"), 1))).toBe(true);
       expect([1, 2].map((v) => existsSync(file(v)))).toEqual([false, true]);
-      expect((await index()).files["recordings/old.wav"]).toEqual(entryBefore);
-      // As the home server's warehouse reads it: the record under the index's number of versions.
+      expect(index().files["recordings/old.wav"]).toEqual(entryBefore);
+      // Under the index's number of versions.
       const left = record("recordings/old.wav")[entryBefore.versions];
       expect(left).toMatchObject({ leftAt: new Date(NIGHT + 3 * DAY).toISOString() });
       expect(record("recordings/new.wav")).toBeUndefined();

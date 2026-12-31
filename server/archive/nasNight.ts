@@ -11,27 +11,30 @@
 // line says whose failed: "backing up <folder> (<id>'s nightly work failed)", each such module named (as
 // "(without tonight's transcripts)" said it while the transcripts' pass was the core's). With no module declaring
 // nightly work, nothing of the modules is opened or said.
+//
+// The snapshot takes what the modules keep as they were loaded before the nightly work (loader.ts's nightlyModules),
+// so a merge into the checkout while the night runs changes nothing of it.
 
 import { Cause, Effect } from "effect";
 import type { ModuleContext, NightlyRun } from "../../sdk/server.ts";
-import type { Modules } from "../modules/loader.ts";
+import type { Modules, NightlyModules } from "../modules/loader.ts";
 import { closeModuleStores, openModuleStores } from "../modules/store.ts";
 import { runNasBackup, type NasBackupResult, type NasBackupOptions, type Restic } from "./nasBackup.ts";
 
 /** A module's nightly work (`nightly`). */
 export type NightlyWork = (context: ModuleContext, run: NightlyRun) => Effect.Effect<void, Error>;
 
-export interface NightOptions extends Omit<NasBackupOptions, "restic" | "log" | "dryRun"> {
+export interface NightOptions extends Omit<NasBackupOptions, "restic" | "log" | "dryRun" | "installed"> {
   /** The backup's log, which stamps each line with its time. */
   log: (line: string) => void;
   dryRun: boolean;
   /** restic on the NAS, reached once the nightly work is done (so a NAS that does not answer still lets it run). */
   restic: Effect.Effect<Restic, Error>;
   /**
-   * The modules with nightly work, and those broken, as nightlyModules loads them; a failure to load them is an ERROR
-   * line, and the snapshot is still made.
+   * The modules with nightly work, those broken and every one installed, as nightlyModules loads them; a failure to load
+   * them is an ERROR line, and the snapshot is still made, loading them itself.
    */
-  modules: Effect.Effect<Modules, Error>;
+  modules: Effect.Effect<NightlyModules, Error>;
 }
 
 export interface NightResult {
@@ -44,17 +47,17 @@ export interface NightResult {
 export const runNight = ({ log, dryRun, restic, modules, ...backup }: NightOptions): Effect.Effect<NightResult, Error> =>
   Effect.gen(function* () {
     const run: NightlyRun = { log, dryRun };
-    const night = yield* modules.pipe(
-      Effect.flatMap((loaded) => modulesNightly(backup.dataDir, loaded, run)),
+    const loaded = yield* modules.pipe(
       Effect.catch((error) =>
-        Effect.sync((): ModulesNight => {
+        Effect.sync(() => {
           log(`ERROR the modules' nightly work: ${error.message}`);
-          return { failed: true, without: [] };
+          return null;
         }),
       ),
     );
+    const night: ModulesNight = loaded ? yield* modulesNightly(backup.dataDir, loaded, run) : { failed: true, without: [] };
     log(`${dryRun ? "dry run" : "backing up"} ${backup.dataDir}${night.without.length > 0 ? ` (${sayAll(night.without.map((id) => `${id}'s`))} nightly work failed)` : ""}`);
-    const result = yield* runNasBackup({ ...backup, restic: yield* restic, log, dryRun });
+    const result = yield* runNasBackup({ ...backup, ...(loaded ? { installed: loaded.installed } : {}), restic: yield* restic, log, dryRun });
     log(dryRun ? "dry run done: nothing backed up or forgotten" : "done");
     return { failed: night.failed, backup: result };
   });

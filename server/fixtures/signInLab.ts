@@ -25,12 +25,16 @@ export const SOON: Pick<SignInTimes, "firstMs" | "stepMs"> = { firstMs: 600, ste
 export interface SignInLab {
   readonly site: MadeUpSite;
   readonly tab: Tab;
+  /** The browser's DevTools port. */
+  readonly port: number;
   /** The tab opened at the site's sign-in page of `query`, or at the address `query` is; what the site was sent before is forgotten. */
   readonly open: (query: string) => Promise<void>;
   /** What the site was sent since the page was opened. */
   readonly received: () => Received[];
-  /** What each box of the page holds now, by its id, else its name, else its label. */
-  readonly values: () => Promise<Record<string, string>>;
+  /** What each box of the page, or of the one frame of another site's it shows, holds now, by its id, else its name, else its label. */
+  readonly values: (where?: "page" | "iframe") => Promise<Record<string, string>>;
+  /** Whether the mouse is over a box in the one frame of another site's the page shows. Chrome sends a click into a frame only once it has drawn it in its place, later than the frame's own page is there to be read: until then the frame takes the focus and none of its boxes does. */
+  readonly overFramedBox: () => Promise<boolean>;
   /** A password's login for the site: sealed for any page of it unless `more` lists some. */
   readonly password: (more?: Partial<SavedLogin>) => SavedLogin;
   /** A PIN's login for the site's restore dialog. */
@@ -47,13 +51,15 @@ export async function signInLab(): Promise<SignInLab | NoHeadlessBrowser> {
   return {
     site,
     tab,
+    port: Number(browser.endpoint.split(":")[1]),
     open: async (query) => {
       const said = await tab.navigate(/^https?:/.test(query) ? query : site.page(query));
       if (said.refusal) throw new Error(`the made-up page did not open: ${said.refusal}`);
       site.received();
     },
     received: site.received,
-    values: () => browser.evaluate(`Object.fromEntries([...document.querySelectorAll("input")].map((box) => [box.id || box.name || box.getAttribute("aria-label"), box.value]))`) as Promise<Record<string, string>>,
+    values: (where) => browser.evaluate(`Object.fromEntries([...document.querySelectorAll("input")].map((box) => [box.id || box.name || box.getAttribute("aria-label"), box.value]))`, where) as Promise<Record<string, string>>,
+    overFramedBox: () => browser.evaluate(`document.querySelector("input:hover") !== null`, "iframe") as Promise<boolean>,
     password: (more = {}) => ({ kind: "password", origins: [site.origin], paths: [], dialog: null, username: USERNAME, secret: PASSWORD, ...more }),
     pin: (more = {}) => ({ kind: "pin", origins: [site.origin], paths: [], dialog: /^Enter your PIN to restore your chats$/, username: null, secret: PIN, ...more }),
     close: async () => {

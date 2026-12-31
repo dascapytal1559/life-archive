@@ -4,6 +4,10 @@
 //   round-login <ssh host>      signs the rounds' Codex in (deploy.ts)
 //   status [<ssh host>]         what the visits' gate says is deployed (the settings' siteHost.visits unless named)
 //   save-login <site>           the vault: seals a site's login (the owner, in his own terminal; logins.ts)
+//   local-key                   prepares this machine's bridge key pair
+//   reseal-logins <ssh host> --key <public key file> <site> ...
+//                               sends only new seals for named local logins, leaving the class site behind
+//   receive-logins <site> ...   the destination half of reseal-logins, reading the seals on standard input
 //   remove-login <site>         takes a site's login away (the owner, in his own terminal)
 //   logins                      each login, where it is typed, which jobs it is handed to, its uses
 //   login-log                   the vault's trail, and whether its chain holds
@@ -20,9 +24,11 @@ import { runMain } from "../effectRuntime.ts";
 import { settings } from "../settings.ts";
 import { ALIAS, deploy, roundLogin, status } from "./deploy.ts";
 import { loginLogCommand, loginsCommand, removeLoginCommand, saveLoginCommand, signInCommand } from "./logins.ts";
+import { prepareLocalKey, receiveLogins, resealLogins } from "./reseal.ts";
 import { readResolvers } from "./resolvers.ts";
 
 const USAGE = `usage: npm run site-host -- deploy <ssh host> [--resolvers <address,address>] [--key <public key file>] [--signed-in-key <public key file>] [--from <address>]
+       npm run site-host -- local-key | reseal-logins <ssh host> --key <new public key file> <site> ...
        npm run site-host -- round-login <ssh host> | status [<ssh host>]
        npm run site-host -- save-login <site> | remove-login <site> | logins | login-log | sign-in <site> [--look]`;
 
@@ -51,6 +57,12 @@ const program = (): Effect.Effect<unknown, { message: string }> => {
       return roundLogin(host(argument));
     case "status":
       return status(host(argument ?? settings().siteHost.visits ?? undefined));
+    case "local-key":
+      return prepareLocalKey;
+    case "reseal-logins":
+      return resealLogins(host(argument), values.key ?? usage(), positionals.slice(2));
+    case "receive-logins":
+      return receiveLogins(positionals.slice(1));
     case "save-login":
       return saveLoginCommand(site());
     case "remove-login":

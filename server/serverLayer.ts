@@ -57,6 +57,7 @@ import { REPOSITORY_PATH } from "./archive/nasBackup.ts";
 import { OpenArchive } from "./archive/index.ts";
 import { refileWork } from "./calendar/refile.ts";
 import { archiveServer } from "./archive/server.ts";
+import { stopRoute } from "./archive/stop.ts";
 import { archiveFolder, archiveUrl, REPO } from "./dataHome.ts";
 import { pageHtml } from "./modulePages.ts";
 import { startVite } from "./vite.ts";
@@ -64,6 +65,7 @@ import { DEFAULT_OWNER, loadSettings, settings, type Settings, type SettingsProb
 import { ServiceDownError } from "./errors.ts";
 import { buildDoor, offParts } from "./mcp/door.ts";
 import { mcpDoor } from "./mcp/http.ts";
+import { exportBrowser } from "./exportBrowser/browser.ts";
 import { tabsWith } from "./viewer/tabs.ts";
 import { handler, sendJson, type ApiHandler } from "./jsonApi.ts";
 import { composeModules, moduleHandler, moduleMounts, moduleOwners, moduleViewerSettings, readyModules, type ComposedModule } from "./modules/compose.ts";
@@ -308,6 +310,11 @@ const Http = Layer.effectDiscard(
     const sources = yield* handler(sourcesRoute(folder));
     // The archive's copy of the rail's order (railOrder.ts), which the console sends as it changes.
     const railOrder = yield* handler(railOrderRoute(folder));
+    // A stop of the export browser's (server/archive/stop.ts), its page through the viewer's Vite.
+    const stop = yield* handler(stopRoute(exportBrowser(folder).folder, (req, res) => {
+      if (vite === null || vite instanceof Error) return sendJson(res, 503, { error: "the page is not available yet" });
+      vite.middlewares(req, res);
+    }));
     // The agents' MCP door (server/mcp/): the core's tools and the modules', run with the same services as the routes.
     const { archive } = yield* OpenArchive;
     const mcp = mcpDoor(buildDoor({
@@ -382,6 +389,7 @@ const Http = Layer.effectDiscard(
             sources,
             railOrder,
             edits,
+            stop,
             settings: pageSettings,
             moduleList,
             mcp,

@@ -4,7 +4,7 @@
 // field by field (json_extract), never their text, and the orchestrator's records by their headers alone.
 //
 // What it keeps, in the module's database (../db.ts):
-//   llm_t3_prompt  each user-role message T3 has (T3_CODE_STATE, read-only, as context.ts reads it): who sent it and
+//   llm_t3_prompt  each user-role message T3 has (T3_CODE_STATE and its saved record, as context.ts reads them): who sent it and
 //                  from where (createdBy, creationSource, T3's device stamp, the sending thread, a notice, a scheduled
 //                  task's), whether its thread works for another (crewOf), and for one that started a run, the
 //                  provider session it ran in, when, and the warehouse prompt it became (matched below)
@@ -22,11 +22,11 @@
 // its run's start, within two minutes, each once (`session-time`, `inferred`). attribution.ts follows the causes from a
 // reply's prompt to the one that started the work.
 
-import { existsSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-import { type Db, readOnlyAddress, transaction } from "life-archive/sdk/server.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { type Db, transaction } from "life-archive/sdk/server.ts";
 import { causeRefOf, type Provenance, type RecordedCause } from "./provenance.ts";
 import { matchMessages } from "./rules.ts";
+import { readingT3, type T3Files } from "./savedRecords.ts";
 
 /** A T3 user message as llm_t3_prompt keeps it, before the match. */
 export interface T3PromptRow {
@@ -76,22 +76,13 @@ const msOf = (text: string | null): number | null => {
   return Number.isFinite(ms) ? ms : null;
 };
 
-/** T3's prompts, provider turns and causes from its database at `file` (see the top of this file); none when it is not there, and none, with why, when it cannot be read. */
-export function readT3Causes(file: string): T3CauseRecords {
-  if (!existsSync(file)) return { prompts: [], turns: [], causes: [] };
-  try {
-    const db = new DatabaseSync(readOnlyAddress(file), { readOnly: true, timeout: 5_000 });
-    try {
-      db.exec("BEGIN");
-      const records = readFrom(db);
-      db.exec("COMMIT");
-      return records;
-    } finally {
-      db.close();
-    }
-  } catch (error) {
-    return { prompts: [], turns: [], causes: [], problem: `T3's database (${file}) could not be read: ${(error as Error).message}` };
-  }
+/**
+ * T3's prompts, provider turns and causes from its database and its saved record (see the top of this file); none when
+ * neither is there, and why the live one could not be read, when it could not (savedRecords.ts's readingT3).
+ */
+export function readT3Causes(files: T3Files): T3CauseRecords {
+  const { records, problem } = readingT3(files, readFrom);
+  return { ...(records ?? { prompts: [], turns: [], causes: [] }), ...(problem ? { problem } : {}) };
 }
 
 type Row = Record<string, string | number | null>;
@@ -205,11 +196,11 @@ export interface CauseResult {
 }
 
 /**
- * One import (see the top of this file): T3's records from `t3File` (none when null) and the orchestrator's causes
- * (none without one), written and matched in one transaction. A T3 that cannot be read is a problem said, not a stop.
+ * One import (see the top of this file): T3's records from `t3File` (none when null) and its saved record `savedT3`,
+ * and the orchestrator's causes (none without one), written and matched in one transaction. A live T3 that cannot be read is a problem said, not a stop.
  */
-export function importCauses(db: Db, { t3File, provenance, now = Date.now }: { t3File: string | null; provenance: Provenance | null; now?: () => number }): CauseResult {
-  const t3 = t3File === null ? { prompts: [], turns: [], causes: [] } : readT3Causes(t3File);
+export function importCauses(db: Db, { t3File, savedT3 = null, provenance, now = Date.now }: { t3File: string | null; savedT3?: string | null; provenance: Provenance | null; now?: () => number }): CauseResult {
+  const t3: T3CauseRecords = readT3Causes({ live: t3File, saved: savedT3 });
   const problems = t3.problem ? [t3.problem] : [];
   let orchestrated: RecordedCause[] = [];
   try {

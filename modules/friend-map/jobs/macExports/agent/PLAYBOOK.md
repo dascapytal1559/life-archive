@@ -30,10 +30,12 @@ Every thing that happens is one `report` call: `kind`, `platform`, and its field
 
 When a site wants a sign-in, a password (but Meta's box asking for it again: see the next section), a code (2FA), a PIN, an identity check, a captcha, or anything else only the captain can give:
 
-1. Leave the page as it is: he finds it in the export browser's window.
-2. `report` `needs-user` for the platform, `stop` one of `sign-in`, `password`, `code`, `pin`, `identity-check`, `other`, `detail` the dialog's title.
-3. Wait for him, up to 45 minutes: `wait` 60 seconds, then `read_page` with a narrow query for the dialog, again and again. Once it is gone, go on with this task from where it stopped. Never touch the dialog's fields yourself.
-4. Still there after 45 minutes: leave it, and go on with the next task. The next round tries again.
+1. Leave the page as it is.
+2. `report` `needs-user` for the platform, `stop` one of `sign-in`, `password`, `code`, `approval` (the site waits for a tap in its own app), `pin`, `identity-check`, `other`, `detail` the dialog's title; `platform` exactly as the plan names it. The report asks the captain for it, on their phone or in the browser's window, and from then the page is theirs: every tool that reaches it is refused until they are done. A `password` or `pin` report asks them nothing on their phone and refuses you no tool: step 6 is for those.
+3. `wait` 60 seconds, again and again, while it answers `captain` `still at it`.
+4. `captain` `finished`: read the page, and go on with this task from where it stopped. A blank page is no failure (what they typed is cleared so): `open_page` it again, and go on. It asks for something else only they can give: `report` that, a stop of its own.
+5. `captain` `not finished`: they did not come in 45 minutes, or the page was at another site than the platform's, so nobody was asked. The page is blank by then. Go on with the next task. The next round tries again. `wait` refused, saying the page could not be cleared: `report` `round`, and end.
+6. `wait` says nothing of the captain for a `password` or a `pin` stop, which is not finished that way, nor for one it could not ask them for: `read_page` between waits, with a narrow query for the dialog, up to 45 minutes. Gone: go on. Still there: leave it, and go on with the next task. Never touch the dialog's fields yourself.
 
 ## Meta's password box
 

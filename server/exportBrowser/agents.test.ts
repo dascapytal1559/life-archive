@@ -28,11 +28,15 @@ beforeEach(async () => {
 });
 afterEach(() => rm(scratch, { recursive: true, force: true }));
 
+/** For the tests that start and quit browsers, each many programs run one after another: a computer three times as busy as one that takes 9 seconds over it took 30. */
+const STARTS_MS = 120_000;
+
 /** A made-up sign-in: it says a step, then ends as `site` says (a site named "stops" stops), slowly enough to overlap. */
 const madeUpSignIn: SignInHere = (site, say) =>
   Effect.gen(function* () {
     say(`  looked at ${site}'s sign-in page`);
     if (site === "hangs") return yield* Effect.never;
+    if (site === "uncleared") return yield* Effect.die(new Error("the browser would not quit"));
     yield* Effect.sleep("150 millis");
     if (site === "stops") return yield* new VaultRefused({ message: `${site}: stopped at /ap/mfa: the page asks for a code` });
     return `${site}: accepted`;
@@ -60,7 +64,7 @@ async function session(options: Partial<SessionOptions> = {}) {
   return { log, ready: ready as AgentSession | null, fiber };
 }
 
-it.skipIf(lockTool() === null)("holds the browser for the agent: a job steps aside naming it, sign-ins are answered one at a time, and a release is answered once the browser is quit", { timeout: 30_000 }, async () => {
+it.skipIf(lockTool() === null)("holds the browser for the agent: a job steps aside naming it, sign-ins are answered one at a time, and a release is answered once the browser is quit", { timeout: STARTS_MS }, async () => {
   await madeUpBrowser(browser, scratch);
   const { log, ready, fiber } = await session();
   expect(ready).toEqual({ for: "albert", pid: process.pid, port: browser.port, door: browser.doorPort, since: expect.any(String), until: expect.any(String) });
@@ -110,7 +114,31 @@ it.skipIf(lockTool() === null)("holds the browser for the agent: a job steps asi
   expect(await askSession(browser, { do: "release" }, () => {})).toBeNull();
 });
 
-it.skipIf(lockTool() === null)("ends when its minutes run out, as a release does, and steps aside at once from a job that holds the browser", { timeout: 30_000 }, async () => {
+// An SSH session asks for a free port; the client must be able to forward the door named in the ready message.
+it.skipIf(lockTool() === null)("announces a reachable session door when the system chooses its port", { timeout: STARTS_MS }, async () => {
+  browser = { ...browser, doorPort: 0 };
+  await madeUpBrowser(browser, scratch);
+  const { ready, fiber } = await session({ linked: true });
+  try {
+    expect(ready!.door).toBeGreaterThan(0);
+    expect(ready!.door).not.toBe(browser.port);
+    const answer = await fetch(`http://127.0.0.1:${ready!.door}/json/version`);
+    expect(await answer.json()).toEqual({ webSocketDebuggerUrl: `ws://127.0.0.1:${browser.port}/devtools` });
+  } finally {
+    await Effect.runPromise(Fiber.interrupt(fiber));
+  }
+});
+
+it.skipIf(lockTool() === null)("ends when a sign-in leaves the browser unfit to hand back, telling the agent why", { timeout: STARTS_MS }, async () => {
+  await madeUpBrowser(browser, scratch);
+  const { fiber } = await session();
+  const why = "the sign-in to uncleared failed, and the browser is not handed back: the browser would not quit";
+  expect(await askSession(browser, { do: "sign-in", site: "uncleared" }, () => {})).toEqual({ ok: false, message: `${why}. The session ends.` });
+  expect(await Effect.runPromise(Fiber.join(fiber))).toBe(why);
+  expect(await jobProcesses(browser)).toEqual([]);
+});
+
+it.skipIf(lockTool() === null)("ends when its minutes run out, as a release does, and steps aside at once from a job that holds the browser", { timeout: STARTS_MS }, async () => {
   await madeUpBrowser(browser, scratch);
   const { fiber } = await session({ minutes: 1 / 60 });
   expect(await Effect.runPromise(Fiber.join(fiber))).toBe("its 0 minutes ran out");

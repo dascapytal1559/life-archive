@@ -1,7 +1,8 @@
 // Who is connected to the export browser's DevTools (docs/data.md's "The agents' browser"): every TCP connection open
 // to its port on loopback, by the process that holds it, as the system sees it. DevTools itself cannot say: Chrome
 // lists no other clients, and a client connected to the browser that has not attached to a tab yet shows nowhere in it.
-// The fence (fence.ts) asks this before the vault types a sign-in, and before each value and each send.
+// The fence (fence.ts) asks this before the vault types a sign-in, and before each value and each send; a stop its owner
+// finishes from their phone (ownerStop.ts) asks it all the while, and before anything they type goes in.
 //
 // macOS: lsof (part of the system), which sees the processes of the user it runs as. Linux: the kernel's own tables
 // (/proc/net/tcp and tcp6), each connection's socket found among the processes' open files; a connection whose process
@@ -32,6 +33,20 @@ export async function clientsOf(port: number, os: NodeJS.Platform = process.plat
   if (os === "darwin") return lsofClients(port);
   if (os === "linux") return procClients(port);
   throw new Error(`which programs are connected to the browser's DevTools cannot be asked on ${os}`);
+}
+
+const named = (clients: readonly Client[]): string =>
+  [...new Map(clients.map((client) => [client.pid ?? client.command, client])).values()].map((client) => (client.pid === null ? client.command : `${client.command || "a process"} (process ${client.pid})`)).join(", ");
+
+/**
+ * Throws, saying which, when a process other than this one is connected to DevTools' port; and when this process's own
+ * connection is not seen, since a check that misses it cannot be trusted to see another's.
+ */
+export async function onlyUs(port: number, clients: (port: number) => Promise<Client[]> = clientsOf): Promise<void> {
+  const seen = await clients(port);
+  if (!seen.some((client) => client.pid === process.pid)) throw new Error("the check of who is connected to the browser's DevTools did not see even this holder's own connection, so it cannot be trusted to see another's");
+  const others = seen.filter((client) => client.pid !== process.pid);
+  if (others.length > 0) throw new Error(`another program is connected to the browser's DevTools, past the agents' door: ${named(others)}. Stop it (a script, or a tool pointed at the browser's own port) and sign in again`);
 }
 
 /** macOS: lsof's fields (-F: p its pid, c its name, n the connection, local->remote) for the connections at the port. */

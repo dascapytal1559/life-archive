@@ -18,6 +18,7 @@
 //             pin-row        the same dialog with six one-digit boxes
 //             framed         the sign-in form inside a frame
 //             sign-up        a form that asks for a new password
+//             stop           what `stop` names, with no sign-in before it
 //             html           the page `html` gives, which keeps its boxes whatever is sent, and says which of its
 //                            buttons a mouse pressed
 //   draw      the milliseconds before the form is drawn (30)
@@ -28,6 +29,12 @@
 //             password-only); the next screen takes it away
 //   again     1: a second username screen before the password; email: one that takes an email address alone
 //   code      after-username or after-password: a code is asked for then
+//   stop      what the site asks of its owner once the password is taken, each clearing to the site's home (`cleared`):
+//             code        a code: 482913 alone is right, any other is refused with the site's words
+//             framed-code the same, its box in a frame from another site
+//             approve     a tap in the site's own app (`approve`)
+//             puzzle      a piece dragged to its gap by the mouse alone; left short of it, it goes back
+//             check       "Was this you?", answered by a button
 //   block     1: the form holds a required tick box, so the browser sends nothing
 //   selfsend  0: the PIN's box does not send itself; Enter does
 //   covered   1: the PIN's see-through box lies under the circles, where no click reaches it
@@ -45,7 +52,7 @@ import type { AddressInfo } from "node:net";
 
 /** One thing the made-up site was sent. */
 export interface Received {
-  readonly what: "username" | "password" | "code" | "pin" | "pressed";
+  readonly what: "username" | "password" | "code" | "pin" | "pressed" | "cleared";
   readonly value: string;
 }
 
@@ -54,6 +61,8 @@ export interface MadeUpSite {
   readonly origin: string;
   /** The address of a sign-in page of `query` ("shape=two-screens&wrong=1"). */
   readonly page: (query: string) => string;
+  /** The sign-in approved in the site's own app: a page that waits for it moves on. */
+  readonly approve: () => void;
   /** What it was sent since the last call, in order. */
   readonly received: () => Received[];
   readonly close: () => Promise<void>;
@@ -114,9 +123,44 @@ function passwordScreen(username, refused) {
     after(check(), () => {
       if (q.wrong && !window.refusedOnce) { window.refusedOnce = true; passwordScreen(username, 'Wrong password.'); return; }
       if (q.code === 'after-password') return codeScreen();
+      if (q.stop) return stopScreen();
       done();
     });
   };
+}
+
+// The answer read before the page goes on, as a site reads its own: Chrome never says a request ended whose page left with its answer unread.
+const cleared = () => { send('cleared', q.stop).then((answer) => answer.text()).then(() => { window.top.location.href = '/home'; }); };
+
+function stopScreen() {
+  const dialog = (html) => { root.innerHTML = '<div role="dialog" aria-label="Made-up">' + html + '</div>'; };
+  if (q.stop === 'framed-code') {
+    const other = location.origin.replace('127.0.0.1', 'localhost');
+    dialog('<p>Enter the code we sent to your phone</p><iframe src="' + other + '/i/flow/login?shape=stop&stop=code" width="376" height="190" title="Verification"></iframe>');
+  } else if (q.stop === 'code') {
+    dialog('<form id="f"><p>We sent a code to your phone</p><label class="field"><span>Verification code</span><input type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="6" aria-label="Verification code"></label><button type="submit">Verify</button></form>');
+    const box = document.querySelector('#f input');
+    document.getElementById('f').onsubmit = (event) => {
+      event.preventDefault();
+      send('code', box.value);
+      if (box.value === '482913') return after(check(), cleared);
+      box.value = ''; say('That code is not right.');
+    };
+  } else if (q.stop === 'approve') {
+    dialog('<h2>Approve this sign-in</h2><p>Open the Made-up app on your phone and tap Approve.</p>');
+    const wait = () => fetch('/approved').then((r) => r.json()).then((yes) => (yes ? cleared() : after(200, wait)));
+    wait();
+  } else if (q.stop === 'check') {
+    dialog('<h2>Was this you?</h2><p>Someone signed in from a new device.</p><button type="button">No</button> <button type="button" id="yes">Yes, it was me</button>');
+    document.getElementById('yes').onclick = cleared;
+  } else {
+    dialog('<h2>Drag the slider to complete the puzzle</h2><div class="track"><div class="gap"></div><div class="piece"></div></div>');
+    const piece = root.querySelector('.piece');
+    let from = null;
+    piece.onmousedown = (event) => { event.preventDefault(); from = event.clientX; };
+    document.onmousemove = (event) => { if (from !== null) piece.style.left = Math.max(0, Math.min(300, event.clientX - from)) + 'px'; };
+    document.onmouseup = () => { if (from === null) return; from = null; if (Math.abs(parseFloat(piece.style.left) - 240) < 12) cleared(); else piece.style.left = '0px'; };
+  }
 }
 
 function codeScreen() {
@@ -185,6 +229,7 @@ after(q.draw ?? 30, () => {
   else if (q.shape === 'dialog') passwordAgainDialog();
   else if (q.shape === 'pin') pinDialog(false);
   else if (q.shape === 'pin-row') pinDialog(true);
+  else if (q.shape === 'stop') stopScreen();
   else if (q.shape === 'framed') root.innerHTML = '<iframe src="/frame" width="360" height="200" title="Sign in"></iframe>';
   else if (q.shape === 'sign-up') root.innerHTML = '<form><label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" aria-label="Email"></label><label class="field"><span>Choose a password</span><input type="password" autocomplete="new-password" aria-label="Choose a password"></label></form>';
   else if (q.shape === 'html') {
@@ -202,13 +247,15 @@ const STYLE = `label.field{display:block;position:relative;margin:8px 0;width:34
 [role=dialog]{border:1px solid #888;padding:12px;width:380px;background:#fff} .circles{position:relative;width:333px;height:72px}
 .hidden-pin{position:absolute;left:0;top:0;width:333px;height:72px;opacity:0} .digit{width:30px;height:30px}
 .cover{position:absolute;left:0;top:0;width:333px;height:72px;z-index:2;background:#fff}
+.track{position:relative;width:340px;height:60px;margin:16px 0;background:#e8eef6} .piece{position:absolute;left:0;top:10px;width:40px;height:40px;background:#2b6cb0;cursor:grab} .gap{position:absolute;left:240px;top:10px;width:40px;height:40px;box-sizing:border-box;border:2px dashed #2b6cb0}
 .offscreen{position:absolute;left:-9999px;top:0;width:200px;height:20px}`;
 
-const page = (title: string, body: string) => `<!doctype html><meta charset="utf-8"><title>${title}</title><style>${STYLE}</style>${body}`;
+const page = (title: string, body: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>${STYLE}</style>${body}`;
 
 /** The made-up site, listening on a port of its own on 127.0.0.1. */
 export async function madeUpSignInSite(): Promise<MadeUpSite> {
   let received: Received[] = [];
+  let approved = false;
   const server: Server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     if (url.pathname === "/received" && request.method === "POST") {
@@ -220,6 +267,7 @@ export async function madeUpSignInSite(): Promise<MadeUpSite> {
       });
       return;
     }
+    if (url.pathname === "/approved") return void response.setHeader("content-type", "application/json").end(String(approved));
     response.setHeader("content-type", "text/html");
     if (url.pathname === "/home") {
       response.end(page("Made-up home", `<h1>Home</h1><input type="search" aria-label="Search">${url.searchParams.get("show") === "boxes" ? '<form><input type="email" name="contact" aria-label="Your contact email"></form>' : ""}`));
@@ -232,6 +280,7 @@ export async function madeUpSignInSite(): Promise<MadeUpSite> {
   return {
     origin,
     page: (query) => `${origin}/i/flow/login?${query}`,
+    approve: () => void (approved = true),
     received: () => {
       const said = received;
       received = [];

@@ -1,5 +1,7 @@
 // FirstMate's provenance (provenance.ts), for an installation whose agents FirstMate runs: configured by FIRSTMATE_HOME
-// (its home; none when unset). Read only, never changed.
+// (its home; none when unset). Read only, never changed. Once the archive has saved its records (savedRecords.ts), they are
+// read there, by the paths they have in its home, and its home itself is never read again: only its path is asked of, as that is
+// where its sessions ran.
 //
 // Its prompt shapes, as its own code writes them, each kept as a marker:
 //   - its operational input (bin/fm-operational-input.sh): U+2063 "FIRSTMATE_OP: v1 <kind>: <body>", which some
@@ -31,7 +33,7 @@
 
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { visible } from "./markers.ts";
 import { causeRefOf, type Orchestrator, type Provenance, type RecordedCause, type Said } from "./provenance.ts";
 import { projectOf, under, type SessionKind, type SessionRecord } from "./rules.ts";
@@ -51,7 +53,7 @@ export type FirstmateMarker = (typeof FIRSTMATE_MARKERS)[number];
  * names holds, read with `openRecord` (firstmate prunes its records after about a week; one gone is
  * "operational-doorbell").
  */
-export function firstmateMarkerOf(text: string, openRecord: (path: string) => string | null = readRecord): FirstmateMarker | null {
+export function firstmateMarkerOf(text: string, openRecord: (path: string) => string | null = (path) => readRecord(path)): FirstmateMarker | null {
   const t = visible(text);
   if (t.startsWith("FIRSTMATE_OP: v1 launch-brief:")) return "launch-brief";
   if (t.startsWith("FIRSTMATE_OP:")) return "operational";
@@ -71,11 +73,15 @@ export function firstmateMarkerOf(text: string, openRecord: (path: string) => st
   return null;
 }
 
-/** An operational record's envelope, read only from where firstmate keeps them (<home>/state/operational-inbox/<name>.msg); null when it is not there. */
-export function readRecord(path: string): string | null {
+/**
+ * An operational record's envelope, read only from where firstmate keeps them (<home>/state/operational-inbox/<name>.msg);
+ * null when it is not there. With `saved`, one under its home is read where its records are saved.
+ */
+export function readRecord(path: string, saved?: { home: string; records: string }): string | null {
   if (!/\/state\/operational-inbox\/[0-9a-z-]+\.msg$/.test(path)) return null;
+  const file = saved && under(path, saved.home) ? join(saved.records, relative(saved.home, path)) : path;
   try {
-    return readFileSync(path, "utf8");
+    return readFileSync(file, "utf8");
   } catch {
     return null;
   }
@@ -97,11 +103,12 @@ export interface FirstmateRecords {
 /** No records yet, in `home`. */
 export const noRecords = (home: string): FirstmateRecords => ({ home, tasks: new Set(), taskOfThread: new Map(), mainThread: null, secondmateHomes: [], briefs: [] });
 
-/** firstmate's records from its home (see the top of this file); none when it is not there. */
-export function readFirstmate(home: string): FirstmateRecords {
+/** firstmate's records in `folder` (see the top of this file), those of the home it has or had at `home`; none when the home is not there. Throws when saved ones are not. */
+export function readFirstmate(home: string, folder = home): FirstmateRecords {
+  if (folder !== home && !existsSync(folder)) throw new Error(`FirstMate's saved records are gone from ${folder}`);
   const records = noRecords(home);
-  const data = join(home, "data");
-  const state = join(home, "state");
+  const data = join(folder, "data");
+  const state = join(folder, "state");
   if (existsSync(data)) {
     for (const name of readdirSync(data)) {
       const brief = join(data, name, "launch-brief.md");
@@ -263,10 +270,10 @@ export function readFirstmateCauses(home: string): RecordedCause[] {
   return causes;
 }
 
-/** FirstMate's provenance, its records in `home`. */
-export const firstmateProvenance = (home: string): Provenance => ({
-  markerOf: (text) => firstmateMarkerOf(text),
+/** FirstMate's provenance, for the home it has or had at `home`, its records read in `records`. */
+export const firstmateProvenance = (home: string, records = home): Provenance => ({
+  markerOf: (text) => firstmateMarkerOf(text, (path) => readRecord(path, { home, records })),
   begunAsWorker: begunByBrief,
-  read: () => firstmateOrchestrator(readFirstmate(home)),
-  causes: () => readFirstmateCauses(home),
+  read: () => firstmateOrchestrator(readFirstmate(home, records)),
+  causes: () => readFirstmateCauses(records),
 });

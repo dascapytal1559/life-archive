@@ -12,7 +12,7 @@
     "zxing-wasm": "3.1.9"
   },
   "lifeArchive": {
-    "sdk": ">=5.54.0",
+    "sdk": ">=5.58.0",
     "mark": "unfinished",
     "name": "Gift Cards",
     "tracks": "Gift cards and vouchers kept in a vault you serve on your own network, shown in the console: the active ones, the used and expired ones and every spend. The archive keeps none of them.",

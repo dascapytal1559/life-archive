@@ -27,7 +27,7 @@
 //     its plain name: read out of zstd only when its size or date is not what is recorded.
 // A file whose size and modification time are those recorded is not read again.
 //
-// Each source's index, transcripts/<source>.json, records each file's size, modification time, sha-256, its
+// The index, transcripts/index.sqlite (transcriptIndex.ts), records each file's size, modification time, sha-256, its
 // versions and the bytes stored of its newest: it is what has been taken, saved as the pass goes and when it ends. A
 // pass cut short leaves a stored file with a frame the index does not know at most, and the next pass cuts it back to
 // what the index says before it appends. A SQLite store is taken as a consistent, checked copy (pageCopy, in the pass's
@@ -54,11 +54,12 @@ import { conversationName, decompressTo, plainSizeOf, sameDate, standingFile } f
 import { chainOf, dropCopy, keepPages, pageCopy, pagesFile, readVersion, versionFile } from "./databaseVersions.ts";
 import { transcriptsFolder, transcriptsStaging } from "./folders.ts";
 import { INFINITARY_CLAUDE_TAKE, INFINITARY_DATABASES, INFINITARY_TAKE, infinitaryData } from "./infinitary.ts";
+import { asJsonFiles, CAPTURE_STATUS, openForReading, openForWriting, type StoredFile, type TranscriptIndex } from "./transcriptIndex.ts";
 
 export { versionFile } from "./databaseVersions.ts";
 export { TRANSCRIPTS_FOLDER, transcriptsFolder, transcriptsStaging } from "./folders.ts";
 /** How the last pass went: its file in the transcripts' folder of the archive's folder `dataDir`. */
-export const captureStatusFile = (dataDir: string): string => join(transcriptsFolder(dataDir), "capture.json");
+export const captureStatusFile = (dataDir: string): string => join(transcriptsFolder(dataDir), CAPTURE_STATUS);
 /** The room a pass leaves this Mac's disk at the least; it refuses to start with less. */
 export const MIN_FREE_BYTES = 5e9;
 /** zstd's level: about 200 MB/s here, and within 1% of its best on these files. */
@@ -70,7 +71,7 @@ const LEVEL = 9;
  * SQLite store, taken as a checked copy.
  */
 export interface TranscriptSource {
-  /** Its folder in transcripts/ and its index's name. */
+  /** Its folder in transcripts/, and its name in the index. */
   name: string;
   about: string;
   root: string;
@@ -133,9 +134,8 @@ export const TRANSCRIPT_SOURCES: TranscriptSource[] = [
   { name: "claude-infinitary", about: "Claude Code's folders of Infinitary's Claude accounts", root: home, take: INFINITARY_CLAUDE_TAKE, leaves: SESSIONS_LEAVE },
   // OpenSuperWhisper's dictations: each recording's .wav (the app deletes one only when the captain does) and the
   // database that holds their transcripts; never its whisper-models/ (weights that can be downloaded again). A
-  // recording's copy leaves for the NAS once it is 30 days old, and then the home server's warehouse lets the app's
-  // own go too (its "dictation" source reads opensuperwhisper.json and .away.json). The captain, 5 December 2026, on
-  // the Mac's disk: "rest agreed".
+  // recording's copy leaves for the NAS once it is 30 days old. The captain, 5 December 2026, on the Mac's disk: "rest
+  // agreed".
   {
     name: "opensuperwhisper", about: "OpenSuperWhisper's recordings and their transcripts", root: join(appSupport, "ru.starmel.OpenSuperWhisper"),
     take: ["recordings", "recordings.sqlite"], databases: ["recordings.sqlite"], leaves: { under: ["recordings"], afterDays: 30 },
@@ -158,64 +158,13 @@ export function isSecretName(name: string): boolean {
   return SECRET_NAMES.some((pattern) => pattern.test(name));
 }
 
-/** What is kept of one file. */
-export interface StoredFile {
-  /** Its size and modification time when last taken, and the sha-256 of those bytes. */
-  size: number;
-  mtimeMs: number;
-  sha256: string;
-  /** How many versions are kept: 1 is <path>.zst alone, 2 adds <path>.changed-1.zst (or .pages.zst), and so on; the newest is the last. */
-  versions: number;
-  /** The bytes of the newest version's stored file. */
-  stored: number;
-  /** The bytes of the earlier versions' stored files, together. */
-  earlier: number;
-  /** When a pass first found it gone from its tool. */
-  goneAt?: string;
-  /** A database's file and -wal, as size:mtime, when it was last copied. */
-  stamp?: string;
-}
-
-/** A stored version that left the Mac for the NAS (an earlier one of a database's, or any of a file its source lets leave whole): what the NAS gave back for it, and where it is kept. */
-export interface AwayVersion {
-  /** The stored file's bytes and sha-256 (of the .zst), as the NAS gave them back before the Mac's copy was removed. */
-  size: number;
-  sha256: string;
-  /** The never-forgotten snapshot it was read back from, and its time. */
-  snapshot: string;
-  snapshotTime: string;
-  leftAt: string;
-}
-
-/** The versions of a source's files that have left this Mac (transcriptVersions.ts): by the file's path in the source, then the version's number. */
-export type AwayVersions = Record<string, Record<number, AwayVersion>>;
-
-/** Where a source's record of the versions that left is: beside its index, which says only what was taken from the tool. */
-export const awayFile = (dataDir: string, source: string): string => join(transcriptsFolder(dataDir), `${source}.away.json`);
-
-export async function readAway(file: string): Promise<AwayVersions> {
-  try {
-    return JSON.parse(await readFile(file, "utf8")) as AwayVersions;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
-    throw error;
-  }
-}
-
-export interface SourceIndex {
-  root: string;
-  /** A `once` source: when a pass took all of it. */
-  takenOnceAt?: string;
-  files: Record<string, StoredFile>;
-}
-
 export type Outcome = "new" | "grown" | "replaced" | "same";
 
 export interface SourceResult {
   name: string;
   root: string;
-  /** Why it was not looked at: taken once already, or its home is not on this Mac. */
-  skipped?: "once" | "not there";
+  /** Why it was not looked at: taken once already, its home is not on this Mac, or the pass was not over it (another computer's, say). */
+  skipped?: "once" | "not there" | "not in this pass";
   /** What this pass did, file by file (would do, in a dry run). */
   new: number;
   grown: number;
@@ -242,7 +191,9 @@ export interface SourceResult {
 
 export interface CaptureStatus {
   startedAt: string;
+  /** When what its sources keep was last counted: the pass's end, or, of a night's, once that night's files had left (recountTranscripts). */
   finishedAt: string;
+  /** In a recorded pass's, every source kept, those it was not over last. */
   sources: SourceResult[];
 }
 
@@ -282,24 +233,61 @@ export const captureTranscripts = ({ dataDir, sources, log = () => {}, now = Dat
       };
       const free = yield* files(room.free);
       if (free < minFreeBytes) return yield* new TranscriptsError({ message: `this Mac has ${bytes(free)} free, under the ${bytes(minFreeBytes)} the transcripts' pass leaves it` });
+      const index = yield* Effect.acquireRelease(files(async () => (dryRun ? openForReading(dataDir) : openForWriting(dataDir))), (opened) => Effect.sync(() => opened.close()));
       const results: SourceResult[] = [];
       for (const source of sources) {
-        const result = yield* captureSource(source, { dataDir, staging, now, dryRun, room });
+        const result = yield* captureSource(source, { dataDir, staging, now, dryRun, room, index });
         log(sourceLine(result, dryRun));
         for (const problem of result.problems) log(`PROBLEM ${source.name}: ${problem}`);
         results.push(result);
       }
-      const status: CaptureStatus = { startedAt: new Date(now).toISOString(), finishedAt: new Date().toISOString(), sources: results };
-      // Its folder made if no source had anything to take yet (a computer with none of the tools).
-      if (!dryRun && !unrecorded) yield* files(async () => {
-        await mkdir(transcriptsFolder(dataDir), { recursive: true });
-        await atomicWrite(captureStatusFile(dataDir), `${JSON.stringify(status, null, 2)}\n`);
-      });
+      const recorded = !dryRun && !unrecorded;
+      const status: CaptureStatus = { startedAt: new Date(now).toISOString(), finishedAt: new Date().toISOString(), sources: recorded ? everySource(index, results) : results };
+      if (recorded) yield* files(() => writeStatus(dataDir, status));
       return status;
     }),
   );
 
-const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun, room }: { dataDir: string; staging: string; now: number; dryRun: boolean; room: Room }): Effect.Effect<SourceResult, TranscriptsError> => {
+/**
+ * The last pass's word with what every source keeps, and what of it left, counted again: for once a night's work has
+ * brought other computers' files and let its own leave. Not after a night whose pass failed, or by hand after a leave
+ * alone: `finishedAt` would then say a pass was made that was not.
+ */
+export const recountTranscripts = (dataDir: string): Effect.Effect<void, TranscriptsError> =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      yield* holdLock(transcriptsStaging(dataDir), "transcripts' pass").pipe(Effect.mapError((error) => new TranscriptsError({ message: error.message })));
+      const status = yield* files(() => readCaptureStatus(dataDir));
+      if (!status) return;
+      const index = yield* Effect.acquireRelease(files(async () => openForReading(dataDir)), (opened) => Effect.sync(() => opened.close()));
+      const passed = status.sources.filter(({ skipped }) => skipped !== "not in this pass");
+      yield* files(() => writeStatus(dataDir, { ...status, finishedAt: new Date().toISOString(), sources: everySource(index, passed) }));
+    }),
+  );
+
+async function writeStatus(dataDir: string, status: CaptureStatus): Promise<void> {
+  // Not there yet when no source had anything to take (a computer with none of the tools).
+  await mkdir(transcriptsFolder(dataDir), { recursive: true });
+  await atomicWrite(captureStatusFile(dataDir), `${JSON.stringify(status, null, 2)}\n`);
+}
+
+const nothingDone = (name: string, root: string): SourceResult => ({
+  name, root, new: 0, grown: 0, replaced: 0, same: 0, gone: 0, read: 0, files: 0, goneTotal: 0, rawBytes: 0, storedBytes: 0, links: 0, secrets: [], problems: [],
+});
+
+/** What a source keeps now, and what of it left. */
+function keptNow(index: TranscriptIndex, source: string): Pick<SourceResult, "files" | "goneTotal" | "rawBytes" | "storedBytes" | "awayVersions" | "awayBytes"> {
+  const { files: kept, gone, raw, stored, left, leftBytes } = index.sums(source);
+  return { files: kept, goneTotal: gone, rawBytes: raw, storedBytes: stored - leftBytes, awayVersions: left, awayBytes: leftBytes };
+}
+
+/** What a pass did to the sources it was over, and then every other source the index has, each with what it keeps now. */
+function everySource(index: TranscriptIndex, passed: readonly SourceResult[]): SourceResult[] {
+  const others = index.sources().filter(({ name }) => !passed.some((one) => one.name === name));
+  return [...passed, ...others.map(({ name, root }) => ({ ...nothingDone(name, root), skipped: "not in this pass" as const }))].map((one) => ({ ...one, ...keptNow(index, one.name) }));
+}
+
+const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun, room, index }: { dataDir: string; staging: string; now: number; dryRun: boolean; room: Room; index: TranscriptIndex }): Effect.Effect<SourceResult, TranscriptsError> => {
   /**
    * Before a file that will be read: the room left must still be the pass's minimum after it (twice its size for a
    * database or a compressed conversation, which is copied before it is stored). The pass stops there with what it has
@@ -319,52 +307,39 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
     );
   };
   return Effect.gen(function* () {
-    const keptIn = transcriptsFolder(dataDir);
-    const indexFile = join(keptIn, `${source.name}.json`);
-    const storeDir = join(keptIn, source.name);
-    const index = yield* files(() => readIndex(indexFile, source.root));
-    const away = yield* files(() => readAway(awayFile(dataDir, source.name)));
-    const result: SourceResult = {
-      name: source.name, root: source.root, new: 0, grown: 0, replaced: 0, same: 0, gone: 0, read: 0, files: 0, goneTotal: 0, rawBytes: 0, storedBytes: 0, links: 0, secrets: [], problems: [],
-    };
-    const finish = () => {
-      const kept = Object.values(index.files);
-      const left = Object.values(away).flatMap((versions) => Object.values(versions));
-      const awayBytes = left.reduce((sum, version) => sum + version.size, 0);
-      Object.assign(result, {
-        files: kept.length, goneTotal: kept.filter((f) => f.goneAt).length,
-        rawBytes: kept.reduce((sum, f) => sum + f.size, 0),
-        storedBytes: kept.reduce((sum, f) => sum + f.stored + f.earlier, 0) - awayBytes,
-        awayVersions: left.length,
-        awayBytes,
-      });
-      return result;
-    };
-    if (source.once && index.takenOnceAt) return { ...finish(), skipped: "once" as const };
+    const storeDir = join(transcriptsFolder(dataDir), source.name);
+    const result = nothingDone(source.name, source.root);
+    const finish = () => Object.assign(result, keptNow(index, source.name));
+    if (source.once && index.sources().find(({ name }) => name === source.name)?.takenOnceAt) return { ...finish(), skipped: "once" as const };
     const { brought } = source;
     const from = brought?.folder ?? source.root;
     if (!existsSync(from)) return { ...finish(), skipped: "not there" as const };
 
     const at = new Date(now).toISOString();
-    let unsaved = 0;
+    let takenOnceAt: string | undefined;
+    /** What changed and is not saved yet, by path. */
+    const unsaved = new Map<string, StoredFile>();
+    const entryOf = (rel: string) => unsaved.get(rel) ?? index.file(source.name, rel);
     const vanished = new Set<string>();
-    const save = Effect.suspend(() => (dryRun || unsaved === 0 ? Effect.void : files(() => atomicWrite(indexFile, JSON.stringify(index))).pipe(Effect.tap(() => Effect.sync(() => (unsaved = 0))))));
+    const save = Effect.suspend(() => (unsaved.size === 0 && takenOnceAt === undefined ? Effect.void : files(async () => {
+      index.save({ name: source.name, root: source.root, takenOnceAt }, unsaved);
+      unsaved.clear();
+    })));
     /** One file's step: runs to its end once begun, and its index entry is changed only once its bytes are stored. */
     const take = (file: FoundFile, { rel, path } = file) =>
       Effect.uninterruptible(
         Effect.tryPromise({
           try: async () => {
-            const entry = index.files[rel];
+            const entry = entryOf(rel);
             if (dryRun) return dryOutcome(file, entry);
             const store = join(storeDir, rel);
             const copy = join(staging, `${source.name}-${rel.replaceAll("/", "-")}`);
-            const appends = !away[rel]?.[entry?.versions ?? 0];
+            const appends = !index.away(source.name, rel, entry?.versions ?? 0);
             const taken = isDatabase(source, rel)
               ? await takeDatabase(path, store, entry, copy)
               : file.compressed ? await takeCompressed(file, store, entry, copy, { appends }) : await takeFile(path, store, entry, { appends });
-            index.files[rel] = taken.entry;
             if (taken.problem) result.problems.push(`${rel}: ${taken.problem}`);
-            if (taken.outcome !== "same" || entry?.goneAt || entry?.mtimeMs !== taken.entry.mtimeMs) unsaved++;
+            if (taken.outcome !== "same" || entry?.goneAt || entry?.mtimeMs !== taken.entry.mtimeMs) unsaved.set(rel, taken.entry);
             return taken;
           },
           catch: (error) => error as Error,
@@ -383,7 +358,7 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
             else result.problems.push(`${rel}: ${(error as NodeJS.ErrnoException).code ?? error.message}`);
           }),
         ),
-        Effect.andThen(() => (unsaved >= 100 ? save : Effect.void)),
+        Effect.andThen(() => (unsaved.size >= 100 ? save : Effect.void)),
       );
 
     yield* Effect.gen(function* () {
@@ -392,23 +367,20 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
       result.secrets = found.secrets;
       result.problems.push(...found.problems);
       for (const file of found.files) {
-        if (!dryRun) yield* ensureRoom(source, file, index.files[file.rel]);
+        if (!dryRun) yield* ensureRoom(source, file, entryOf(file.rel));
         yield* take(file);
       }
       // Every file not found is gone, but under a folder that could not be read.
       const seen = brought ? brought.has : new Set(found.files.map((f) => f.rel).filter((rel) => !vanished.has(rel)));
-      for (const [rel, entry] of seen ? Object.entries(index.files) : []) {
+      yield* save;
+      for (const [rel, entry] of seen ? index.files(source.name, { there: true }) : []) {
         // Infinitary may have changed the form it stands in since the walk: the next pass takes it.
-        if (seen!.has(rel) || entry.goneAt || (source.compresses && !brought && standingFile(join(from, rel)) !== null) || found.unread.some((folder) => rel === folder || rel.startsWith(`${folder}/`))) continue;
+        if (seen!.has(rel) || (source.compresses && !brought && standingFile(join(from, rel)) !== null) || found.unread.some((folder) => rel === folder || rel.startsWith(`${folder}/`))) continue;
         result.gone++;
-        if (!dryRun) {
-          entry.goneAt = at;
-          unsaved++;
-        }
+        if (!dryRun) unsaved.set(rel, { ...entry, goneAt: at });
       }
       if (source.once && !dryRun && result.problems.length === 0) {
-        index.takenOnceAt = at;
-        unsaved++;
+        takenOnceAt = at;
       }
     }).pipe(Effect.ensuring(Effect.ignore(save)));
     // Said when the save above, however the pass ended, could not be made.
@@ -663,15 +635,6 @@ async function expand(root: string, take: string[], found: { problems: string[];
   return [...new Set(paths)];
 }
 
-export async function readIndex(file: string, root: string): Promise<SourceIndex> {
-  try {
-    return JSON.parse(await readFile(file, "utf8")) as SourceIndex;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { root, files: {} };
-    throw error;
-  }
-}
-
 /** The bytes a stored file gives back: each zstd frame in it decompressed in turn (node:zlib reads only a file's first). */
 export function storedBytes(file: string): Buffer {
   const data = readFileSync(file);
@@ -725,13 +688,12 @@ export interface CheckResult {
  * recorded, and against the tool's file itself when that is still as it was taken.
  */
 export const checkTranscripts = ({ dataDir, sources, log = () => {} }: { dataDir: string; sources: TranscriptSource[]; log?: (line: string) => void }): Effect.Effect<CheckResult, TranscriptsError> =>
-  Effect.gen(function* () {
+  Effect.scoped(Effect.gen(function* () {
+    const index = yield* Effect.acquireRelease(files(async () => openForReading(dataDir)), (opened) => Effect.sync(() => opened.close()));
     const result: CheckResult = { ok: 0, matchOriginal: 0, onNas: 0, bad: [] };
     for (const source of sources) {
-      const index = yield* files(() => readIndex(join(transcriptsFolder(dataDir), `${source.name}.json`), source.root));
-      const away = yield* files(() => readAway(awayFile(dataDir, source.name)));
       const before = { ...result, bad: result.bad.length };
-      for (const [rel, entry] of Object.entries(index.files)) {
+      for (const [rel, entry] of index.files(source.name)) {
         yield* files(async () => {
           const store = join(transcriptsFolder(dataDir), source.name, rel);
           try {
@@ -739,11 +701,11 @@ export const checkTranscripts = ({ dataDir, sources, log = () => {} }: { dataDir
             // as it streams (T3 Code's is 9 GB), and each last version of a chain reads every file of it.
             const database = entry.stamp !== undefined;
             for (let version = 1; version < entry.versions; version++) {
-              if (away[rel]?.[version]) continue;
+              if (index.away(source.name, rel, version)) continue;
               if (!database) storedBytes(versionFile(store, version));
               else if (chainOf(store, version + 1).wholeVersion === version + 1) await readVersion(store, version);
             }
-            if (away[rel]?.[entry.versions]) return void result.onNas++;
+            if (index.away(source.name, rel, entry.versions)) return void result.onNas++;
             const back = database ? await readVersion(store, entry.versions) : hashed(storedBytes(versionFile(store, entry.versions)));
             const { sha256 } = back;
             if (back.size !== entry.size || sha256 !== entry.sha256) return void result.bad.push(`${source.name}/${rel}: gives back ${back.size} bytes, not the ${entry.size} recorded, or other bytes`);
@@ -763,7 +725,16 @@ export const checkTranscripts = ({ dataDir, sources, log = () => {} }: { dataDir
     }
     for (const bad of result.bad) log(`WRONG ${bad}`);
     return result;
-  });
+  }));
+
+/** The way back to the code from before the index was a database (transcriptIndex.ts's asJsonFiles), while no pass runs. */
+export const recordsToJson = (dataDir: string): Effect.Effect<Array<{ source: string; files: number; left: number }>, TranscriptsError> =>
+  Effect.scoped(
+    holdLock(transcriptsStaging(dataDir), "transcripts' pass").pipe(
+      Effect.mapError((error) => new TranscriptsError({ message: error.message })),
+      Effect.andThen(files(() => asJsonFiles(dataDir))),
+    ),
+  );
 
 const hashed = (data: Buffer) => ({ size: data.length, sha256: createHash("sha256").update(data).digest("hex") });
 

@@ -19,7 +19,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parseArgs } from "node:util";
+import { parseArgs, parseEnv } from "node:util";
 
 /** Failed passes in a row before it tells: a Mac waking up or a short outage tells no one. Counted, as no pass runs while it sleeps. */
 const FAILURES_BEFORE_TELLING = 3;
@@ -232,7 +232,7 @@ function thisMac(options: { repo: string; service: string; url: string; serverLo
         const name = here.has(each.pid) && !server.has(each.pid) && each.pid !== process.pid ? script.exec(each.command)?.[1] : undefined;
         if (name) return name;
       }
-      const holder = join(archiveFolderOf(repo), "export-browser", "holder.json");
+      const holder = join(browserFolderOf(repo), "holder.json");
       if (existsSync(holder)) {
         const { pid: holding, job } = JSON.parse(readFileSync(holder, "utf8")) as { pid: number; job: string };
         if (running.some((each) => each.pid === holding)) return `the export browser's ${job}`;
@@ -272,11 +272,13 @@ function thisMac(options: { repo: string; service: string; url: string; serverLo
   };
 }
 
-/** The archive's folder, as the checkout's .env.local names it (server/dataHome.ts, which this file must not import). */
-function archiveFolderOf(repo: string): string {
-  const named = /^LIFE_ARCHIVE_DATA=["']?(.+?)["']?\s*$/m.exec(readFileSync(join(repo, ".env.local"), "utf8"))?.[1];
+/** Match storage.ts without importing the checkout: this job runs from its own installed copy. */
+function browserFolderOf(repo: string): string {
+  const env = parseEnv(readFileSync(join(repo, ".env.local"), "utf8"));
+  const named = env.LIFE_ARCHIVE_DATA;
   if (!named) throw new Error("the checkout's .env.local names no archive's folder");
-  return named.startsWith("~/") ? join(process.env.HOME!, named.slice(2)) : named;
+  if (env.LIFE_ARCHIVE_VOLUME && env.LIFE_ARCHIVE_BROWSER_FOLDER) return env.LIFE_ARCHIVE_BROWSER_FOLDER;
+  return join(named.startsWith("~/") ? join(process.env.HOME!, named.slice(2)) : named, "export-browser");
 }
 
 /** The end of a log that may be large. */

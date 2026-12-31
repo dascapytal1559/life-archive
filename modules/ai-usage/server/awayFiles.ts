@@ -13,13 +13,15 @@
 // place only once their size and SHA-256 are the record's. A file already here is left as it is.
 
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { Effect, type Scope } from "effect";
 import type { Restic } from "life-archive/sdk/server.ts";
+import { versionFile } from "./databaseVersions.ts";
 import { transcriptsFolder, transcriptsStaging } from "./folders.ts";
-import { type AwayVersion, type AwayVersions, awayFile, bytes, MIN_FREE_BYTES, TranscriptsError, versionFile } from "./transcripts.ts";
+import { type AwayVersion, openForReading, type TranscriptIndex } from "./transcriptIndex.ts";
+import { bytes, MIN_FREE_BYTES, TranscriptsError } from "./transcripts.ts";
 import { GROK_FILES } from "./warehouse/grok.ts";
 
 /** What one part of a pass over files on the NAS has on this Mac at the most (one file larger than it goes alone), and how many files one restic is asked for. */
@@ -50,10 +52,11 @@ export class AwayNeeded extends Error {
   }
 }
 
-/** Which stored files are on the NAS alone, by the away records in the archive's folder, each source's read once and only when one of its files is not here. */
+/** Which stored files are on the NAS alone, by the records of what left, read only when a file is not here. */
 export class AwayCopies {
   readonly #dataDir: string;
-  readonly #records = new Map<string, ReadonlyMap<string, AwayVersion>>();
+  /** Kept only where opening them takes seconds. */
+  #inMemory: TranscriptIndex | null = null;
   constructor(dataDir: string) {
     this.#dataDir = dataDir;
   }
@@ -62,15 +65,16 @@ export class AwayCopies {
     const folder = transcriptsFolder(this.#dataDir);
     const rel = relative(folder, file).split(sep);
     if (rel[0] === ".." || rel.length < 2) return undefined;
-    const source = rel[0]!;
-    let records = this.#records.get(source);
-    if (!records) {
-      const at = awayFile(this.#dataDir, source);
-      const away = existsSync(at) ? (JSON.parse(readFileSync(at, "utf8")) as AwayVersions) : {};
-      records = new Map(Object.entries(away).flatMap(([path, versions]) => Object.entries(versions).map(([version, left]) => [versionFile(join(folder, source, path), Number(version)), left] as const)));
-      this.#records.set(source, records);
+    // versionFile the other way round: a file whose own name ends as a later version's does is asked for first.
+    const [, name = ""] = /^(.*)\.zst$/.exec(rel.slice(1).join("/")) ?? [];
+    const [, changed, before] = /^(.*)\.changed-(\d+)$/.exec(name) ?? [];
+    const index = this.#inMemory ?? openForReading(this.#dataDir);
+    try {
+      return index.away(rel[0]!, name, 1) ?? (changed ? index.away(rel[0]!, changed, Number(before) + 1) : undefined);
+    } finally {
+      if (index.inMemory) this.#inMemory = index;
+      else index.close();
     }
-    return records.get(file);
   }
 
   /** What must come back before `stored` can be read: nothing when it is here, or when no record says it left. */

@@ -16,9 +16,8 @@
 // round folder's (which holds none), and no session kept. A plain native helper (docs/effect.md, "Which side of the rule").
 
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Effect } from "effect";
@@ -28,7 +27,7 @@ import {
 import type { ExportPlan } from "../cuaExports/plan.ts";
 import { ROUND_RULES, roundLogins } from "../cuaExports/roundRules.ts";
 import { JOB } from "../siteHostExports/host.ts";
-import { HANDED } from "./bridge.ts";
+import { HANDED, writeEvent } from "./bridge.ts";
 import { readRuns, ROUND_LIMIT_MS, type RunRecord, SCRIPT, writeRun } from "./host.ts";
 
 /**
@@ -70,17 +69,6 @@ export function claudeArgs({ playbook, model, folder, dataDir, node = process.ex
     "--disable-slash-commands",
     "--no-session-persistence",
   ];
-}
-
-/** An event the supervisor writes itself, as the bridge's report does (the round's model cannot: the browser was not to be had). */
-async function writeEvent(folder: string, event: Record<string, unknown>): Promise<void> {
-  let round: unknown;
-  try {
-    round = (JSON.parse(await readFile(join(folder, "plan.json"), "utf8")) as Partial<ExportPlan>).round;
-  } catch {
-    round = undefined;
-  }
-  await appendFile(join(folder, "events.jsonl"), `${JSON.stringify({ id: randomUUID(), at: new Date().toISOString(), ...event, ...(typeof round === "string" ? { round } : {}) })}\n`);
 }
 
 /** The vault's notes and alerts, as the round sends them. */

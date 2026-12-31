@@ -1,11 +1,13 @@
 // The NAS backup with a module that cannot be loaded beside one that can (nasKept.ts's top says what it does): for each
 // of the three ways a module fails to load (its manifest broken, this life archive's SDK outside the range it says, its
 // code throwing as it is imported), what the snapshot is given, that the run goes on to its end and then fails in the
-// words a person reads, and that verify reports rather than stops. The loadable one is the made-up module
+// words a person reads, and that verify reports rather than stops. And the night that must not be one of those: main
+// merged into the checkout while it runs, bringing a module that asks for a later SDK than the process runs on (a night
+// of December 2026 took two modules as plain files and forgot nothing for it). The loadable one is the made-up module
 // (server/fixtures/garden/), the other a made-up module, herb-bed; the repository is a folder of the test's, its
 // password in a file, as in nasBackup.test.ts.
 
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,10 +17,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runPromise } from "../effectRuntime.ts";
 import { copyTestRepository } from "../fixtures/resticRepository.ts";
 import { GARDEN_STORE, installGardenIn } from "../fixtures/garden.ts";
-import { loadModules } from "../modules/loader.ts";
+import { loadModules, nightlyModules } from "../modules/loader.ts";
 import { integrityCheck } from "./backups.ts";
 import { findRestic, FolderRepository, nasLine, type PasswordStore, readNasStatus, recordNasFailure, Restic, runNasBackup, SNAPSHOT_TAG, TRANSCRIPTS_TAG, verifiedWhole, verifyNasBackup } from "./nasBackup.ts";
 import { unloadableFailure } from "./nasKept.ts";
+import { runNight } from "./nasNight.ts";
 
 const DAY = 86_400_000;
 // 03:00 in Melbourne (UTC+11 in October).
@@ -130,6 +133,14 @@ async function snapshotFiles(snapshot: string): Promise<string[]> {
   return lines.filter((l) => l.struct_type === "node" && l.type === "file").map((l) => l.path!).sort();
 }
 
+/** As many nights before `NIGHT` as the retention keeps, one a day, so that the next forgets the first: their ids, oldest first. */
+async function nightsBefore(): Promise<string[]> {
+  for (let day = 9; day <= 15; day++) {
+    await runPromise(restic.run(["backup", "-q", "--tag", SNAPSHOT_TAG, "--time", `2026-10-${String(day).padStart(2, "0")} 03:00:00`, "platform-exports"], { cwd: dataDir }));
+  }
+  return (await runPromise(restic.snapshots())).map((s) => s.short_id);
+}
+
 /** The words a night's failure says, with herb-bed's problem and the night's snapshot. */
 const failure = (problem: string, snapshot: string) =>
   `could not load the module herb-bed, so snapshot ${snapshot} holds it only as plain files, not as a verified backup; everything else in it is backed up as every night. ` +
@@ -142,8 +153,7 @@ describe.skipIf(!resticBin).each(WAYS)("a module that does not load because $way
     await install(join(checkout, "modules", "herb-bed"));
     const problem = (await loadModules({ root: checkout, all: true })).broken.find((m) => m.id === "herb-bed")!.problem;
     expect(problem).toMatch(says);
-    // A night more than a week back, which the retention would forget.
-    await runPromise(restic.run(["backup", "-q", "--tag", SNAPSHOT_TAG, "--time", "2026-09-01 12:00:00", "platform-exports"], { cwd: dataDir }));
+    const before = await nightsBefore();
 
     // A dry run says the same, and does not stop at it.
     const dry: string[] = [];
@@ -151,14 +161,14 @@ describe.skipIf(!resticBin).each(WAYS)("a module that does not load because $way
     expect(dryError.message).toBe(unloadableFailure([{ id: "herb-bed", problem, there: true, databases: ["modules/herb-bed/herb-bed.sqlite"], strays: ["modules/herb-bed/notes.sqlite3"] }], { dryRun: true }));
     expect(dryError.message).toMatch(/^could not load the module herb-bed, so tonight's snapshot would hold it only as plain files, .* No snapshot would be forgotten tonight\. To see what is wrong: npm run modules -- check herb-bed$/);
     expect(dry).toContain("would forget no snapshot, as a module could not be loaded");
-    expect(await runPromise(restic.snapshots())).toHaveLength(1);
+    expect((await runPromise(restic.snapshots())).map((s) => s.short_id)).toEqual(before);
 
     const lines: string[] = [];
     const error = await runPromise(Effect.flip(runNasBackup({ dataDir, restic, otherFolders: [], now: NIGHT, modulesRoot: checkout, log: (line) => lines.push(line) })));
     const snapshots = await runPromise(restic.snapshots());
-    // The night's snapshot was made, and the old one kept.
-    expect(snapshots).toHaveLength(2);
-    const night = snapshots[1].short_id;
+    // The night's snapshot was made, and every older one kept.
+    const night = snapshots.at(-1)!.short_id;
+    expect(snapshots.map((s) => s.short_id)).toEqual([...before, night]);
     expect(error.message).toBe(failure(problem, night));
     expect(lines).toContain(`could not load the module herb-bed (${problem}): taking modules/herb-bed/ whole as plain files, in the night's snapshot and the never-forgotten one; the run fails at its end`);
     expect(lines).toContain("forgot no snapshot, as a module could not be loaded");
@@ -199,6 +209,41 @@ describe.skipIf(!resticBin).each(WAYS)("a module that does not load because $way
     expect(said).toContain(
       `the module herb-bed could not be loaded (${problem}), so what of modules/herb-bed/ to check cannot be told, and it is NOT verified: snapshot ${night} holds it as plain files; only modules/herb-bed/herb-bed.sqlite, which the core opens for every module, is checked, above. To see what is wrong: npm run modules -- check herb-bed`,
     );
+  });
+});
+
+describe.skipIf(!resticBin)("a merge into the checkout while the backup runs", () => {
+  it("takes every module as a verified backup, as it was loaded when the run started, and forgets what is due; verify the same", { timeout: 120_000 }, async () => {
+    const module = join(checkout, "modules", "herb-bed");
+    const manifest = (sdk?: string) => JSON.stringify({ name: "made-up", private: true, lifeArchive: sdk ? { sdk } : true });
+    await put("package.json", manifest(), module);
+    await put("module.ts", `import { defineModule } from ${JSON.stringify(new URL("../../sdk/server.ts", import.meta.url).href)};\nexport default defineModule({ id: "herb-bed", backup: { databases: ["data/beds.sqlite3"], exclude: ["cache"] } });\n`, module);
+    const merge = () => writeFileSync(join(module, "package.json"), manifest("^9.0.0"));
+    const before = await nightsBefore();
+
+    // The NAS is reached once the nightly work is done, so what happens here happens between it and the snapshot.
+    const merged = Effect.sync(() => {
+      merge();
+      return restic;
+    });
+    const lines: string[] = [];
+    const night = await runPromise(runNight({ dataDir, restic: merged, otherFolders: [], now: NIGHT, dryRun: false, modulesRoot: checkout, modules: Effect.promise(() => nightlyModules({ root: checkout })), log: (line) => lines.push(line) }));
+    // The merge is one the checkout's modules no longer load after.
+    expect((await loadModules({ root: checkout, all: true })).broken.map((m) => m.id)).toEqual(["herb-bed"]);
+
+    expect(night.failed).toBe(false);
+    expect(lines.filter((line) => /could not|ERROR/.test(line))).toEqual([]);
+    // Its own store a checked copy (no -wal), what it says to leave out left out.
+    expect((await snapshotFiles(night.backup.snapshot!)).filter((file) => file.startsWith("/modules/herb-bed/"))).toEqual(["/modules/herb-bed/data/beds.sqlite3", "/modules/herb-bed/herb-bed.sqlite"]);
+    expect(night.backup.forgotten).toEqual([before[0]]);
+    expect((await runPromise(restic.snapshots())).map((s) => s.short_id)).toEqual([...before.slice(1), night.backup.snapshot]);
+
+    // verify, the merge coming while it reads the repository back.
+    await put("package.json", manifest(), module);
+    const verified = await runPromise(verifyNasBackup({ dataDir, restic, otherFolders: [], modulesRoot: checkout, log: (line) => { if (line.startsWith("restic check:")) merge(); } }));
+    expect((await loadModules({ root: checkout, all: true })).broken.map((m) => m.id)).toEqual(["herb-bed"]);
+    expect(verified.integrity).toMatchObject({ "modules/herb-bed/data/beds.sqlite3": "ok", "modules/garden/data/seeds.sqlite3": "ok" });
+    expect(verified.unloadable).toBeUndefined();
   });
 });
 

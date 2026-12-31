@@ -28,7 +28,7 @@ RUN groupadd -g 1480 visits && useradd -u 1480 -g 1480 -d /work -M -s /usr/sbin/
 # site's sign-in outlives a restart of the signed-in set's browser; no saved passwords or card details, no sync, no
 # Google sign-in. The password a job needs is the bridge's to type (login.ts), and nothing else of its owner's is here.
 COPY chromium-policy.json /etc/chromium/policies/managed/life-archive.json
-COPY asks.ts bridgeCore.ts browser.ts browserd.ts cardFill.ts cdp.ts frame.ts handover.ts lock.ts login.ts makeKey.ts outline.ts roundBridge.ts seal.ts session.ts signIn.ts /app/
+COPY asks.ts bridgeCore.ts browser.ts browserd.ts cardFill.ts cdp.ts frame.ts handover.ts lock.ts login.ts makeKey.ts outline.ts ownerAsks.ts roundBridge.ts seal.ts session.ts signIn.ts /app/
 
 USER 1480:1480
 WORKDIR /work

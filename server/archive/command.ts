@@ -474,7 +474,11 @@ async function commandOf(argv: readonly string[]): Promise<number> {
     // The core's own commands first: a module is handed only a name the core does not have.
     if (!isCoreCommand(command)) {
       const handed = moduleCommand(archive.modules, command);
-      if (!handed) throw new Error(`unknown command ${command}\n\n${HELP}`);
+      if (!handed) {
+        // Its module was loaded (commandOwner), so it broke as its database or the archive opened.
+        const broke = [...stores.broken, ...archive.broken].find((module) => module.id === commandOwner?.id);
+        throw new Error(`${command} is a command of the module ${commandOwner?.id}, which is broken and left out${broke ? `: ${broke.problem}` : ""}`);
+      }
       code = (await handed.definition.commands!.run(command, args, values, { ...handed.context, backup: backupBefore })) ?? 0;
       return;
     }

@@ -41,7 +41,7 @@ export interface PassResult {
 
 /** What each outcome that needs a person says to firstmate. Fixed words: nothing a page said, no number. */
 const TELL: Partial<Record<Outcome["outcome"], string>> = {
-  "needs-you": "needs you: the site asked for a puzzle only a person can solve. Press Check now on the card when you are at the Mac.",
+  "needs-you": "needs you: the site asked for a puzzle only a person can solve. Press Check now on the card, and solve it from the note on your phone or in the window on the Mac.",
   rejected: "was refused: the number or PIN did not suit the site. It is not tried again until you edit them on the card.",
   "site-changed": "was not checked: the site's page is not the one the checker knows. Its recipe needs a look.",
 };

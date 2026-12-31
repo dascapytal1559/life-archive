@@ -27,16 +27,40 @@ export async function freePort(): Promise<number> {
  */
 export const scratchBrowser = async (dataDir: string): Promise<ExportBrowser> => exportBrowser(dataDir, { app: join(dataDir, "made-up-app"), port: await freePort(), doorPort: await freePort() });
 
+/** The file the made-up browsers of a scratch folder write what they were told in, a message a line. */
+export const toldOf = (scratch: string) => join(scratch, "told.jsonl");
+
 /**
- * The made-up browser's program, put at `browser.app` for a job to start: answering as DevTools does unless `quiet`, and
- * ending when it is asked to close.
+ * The made-up browser's program, put at `browser.app` for a job to start: answering as DevTools does unless `quiet`,
+ * ending when it is asked to close, and doing what else it is told unless it `refuses`, an event before each answer.
+ * What it was told is in toldOf's file.
  */
-export async function madeUpProgram(browser: ExportBrowser, scratch: string, quiet = false): Promise<string> {
+export async function madeUpProgram(browser: ExportBrowser, scratch: string, quiet = false, refuses = false): Promise<string> {
   const file = join(scratch, "made-up-browser.mjs");
   await writeFile(file, `
+    import { createHash } from "node:crypto";
+    import { appendFileSync } from "node:fs";
     import { createServer } from "node:http";
     const server = createServer((req, res) => ${quiet ? "res.writeHead(404).end()" : 'res.end(JSON.stringify({ webSocketDebuggerUrl: "ws://127.0.0.1:" + server.address().port + "/devtools" }))'});
-    server.on("upgrade", () => process.exit(0));
+    server.on("upgrade", ({ headers }, socket) => {
+      const accept = createHash("sha1").update(headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
+      socket.write("HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: " + accept + "\\r\\n\\r\\n");
+      socket.on("error", () => {});
+      // One message, in one frame under 64 KB, masked as a client's always is.
+      socket.once("data", (frame) => {
+        const at = (frame[1] & 127) === 126 ? 4 : 2;
+        const told = JSON.parse(Buffer.from(frame.subarray(at + 4).map((byte, i) => byte ^ frame[at + (i % 4)])).toString());
+        if (told.method === "Browser.close") process.exit(0);
+        appendFileSync(${JSON.stringify(toldOf(scratch))}, JSON.stringify(told) + "\\n");
+        const say = (message) => {
+          const text = JSON.stringify(message);
+          socket.write(Buffer.concat([Buffer.from([129, text.length]), Buffer.from(text)]));
+        };
+        // As Chrome may: an event comes before the answer.
+        say({ method: "Target.targetCreated", params: {} });
+        say({ id: told.id, ${refuses ? 'error: { code: -32000, message: "Not allowed" }' : "result: {}"} });
+      });
+    });
     server.listen(Number(process.argv.find((arg) => arg.startsWith("--remote-debugging-port=")).split("=")[1]), "127.0.0.1", () => console.log("up"));
   `);
   await mkdir(dirname(browser.app), { recursive: true });

@@ -10,6 +10,9 @@
 //                            .pi/agent; for claude-infinitary the home folder, for infinitary its data folder), or a
 //                            copy of it, which is only read
 //   retag                    every rule over the whole history again (tags.ts), after a rule changed
+//   save-records [--briefs <folder>]   what the rules read of T3's database and FirstMate's home saved into the archive, or
+//                            added to (saveRecords.ts), before either is deleted; --briefs is a copy of FirstMate's data/
+//                            kept elsewhere, for the briefs its home no longer has
 //   tags [--json]            how many sessions and prompts have each chosen tag, and how many of them are guesses
 //   summary [--by <family>] [--grain day|week|month] [--json]
 //                            prompts over time, split by a family's chosen tag (who unless said)
@@ -37,6 +40,9 @@
 //                            as each night does after its other work; --dry-run says how many and how big, without
 //                            reaching the NAS
 //   transcripts status       the transcripts' last pass
+//   transcripts to-json      the way back to the code from before 31 December 2026: what is recorded of the transcripts
+//                            written out of transcripts/index.sqlite to the JSON files that code reads, and the database
+//                            removed (server/transcriptIndex.ts); that code is then put back before the next pass
 //   words [--again]          the word index of what was said (server/words/) brought up to date with every session and
 //                            every call kept, as each night's pass does (--again: every turn read again); words
 //                            status: how many turns it holds
@@ -51,7 +57,7 @@ import { dirname, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { Effect } from "effect";
-import { archiveFolder, dayKey, isDay, LOCALE, localTime, openNasRestic, runMain } from "life-archive/sdk/server.ts";
+import { archiveFolder, dayKey, isDay, LOCALE, localTime, openNasRestic, pathSetting, runMain } from "life-archive/sdk/server.ts";
 import { aiUsageFile, openForDryRun, openForPass } from "./server/db.ts";
 import { openWords, WORDS_DB } from "./server/words/db.ts";
 import { syncAllWords, type WordsCounts } from "./server/words/sync.ts";
@@ -59,11 +65,13 @@ import { keptSources, takeComputers, takeTranscripts } from "./server/nightly.ts
 import { restoreVersion } from "./server/databaseVersions.ts";
 import { leaveVersions } from "./server/transcriptVersions.ts";
 import { holdsSessions, isComputerName, isOtherTool, OTHER_TOOLS, otherComputer, type OtherComputer } from "./server/otherComputers.ts";
-import { captureTranscripts, checkTranscripts, readCaptureStatus } from "./server/transcripts.ts";
+import { captureTranscripts, checkTranscripts, readCaptureStatus, recordsToJson, recountTranscripts } from "./server/transcripts.ts";
 import { partition } from "./server/warehouse/attribution.ts";
 import { readContext } from "./server/warehouse/context.ts";
 import { warehousePass } from "./server/warehouse/pass.ts";
 import { RULES } from "./server/warehouse/rules.ts";
+import { checkedRecords } from "./server/warehouse/savedRecords.ts";
+import { saveRecords } from "./server/warehouse/saveRecords.ts";
 import { t3Pass, t3PassLines } from "./server/warehouse/t3Pass.ts";
 import { infinitaryPass, ledgerLine } from "./server/warehouse/infinitaryUsage.ts";
 import { callsLine, callsPass } from "./server/words/calls.ts";
@@ -77,11 +85,11 @@ const { values, positionals } = parseArgs({
     ...DATA_OPTION, core: { type: "string" }, again: { type: "boolean" }, json: { type: "boolean" },
     by: { type: "string" }, grain: { type: "string" }, why: { type: "string" }, help: { type: "boolean", short: "h" },
     "dry-run": { type: "boolean" }, since: { type: "string" },
-    from: { type: "string" }, tool: { type: "string" }, computer: { type: "string" },
+    from: { type: "string" }, tool: { type: "string" }, computer: { type: "string" }, briefs: { type: "string" },
   },
 });
 const [command, ...args] = positionals;
-const HELP = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("//")).slice(0, 42).map((line) => line.slice(3)).join("\n");
+const HELP = readFileSync(new URL(import.meta.url), "utf8").split("\n// Options:")[0]!.split("\n").map((line) => line.slice(3)).join("\n");
 if (!command || values.help) {
   console.log(HELP);
   process.exit(command || values.help ? 0 : 1);
@@ -188,6 +196,23 @@ if (command === "t3") {
   process.exit();
 }
 
+if (command === "save-records") {
+  try {
+    if (values.core !== undefined || values["dry-run"]) throw new Error("save-records writes the archive's own records/, so it takes neither --core nor --dry-run: try it on a throwaway archive's folder (--data)");
+    const saved = saveRecords({
+      dataDir, t3File: pathSetting("T3_CODE_STATE") ?? null, firstmateHome: pathSetting("FIRSTMATE_HOME") ?? null, briefs: values.briefs === undefined ? null : resolve(values.briefs),
+    });
+    for (const [table, rows] of Object.entries(saved.t3)) console.log(`  ${table}: ${n(rows)} rows held`);
+    if (saved.work) console.log("  T3's work list saved whole");
+    if (saved.homeGone) console.log("  FirstMate's home is gone: what was saved of it stands");
+    console.log(`  FirstMate's records: ${n(saved.files.written)} files written, ${n(saved.files.held)} held`);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+  }
+  process.exit();
+}
+
 if (command === "infinitary") {
   const dryRun = values["dry-run"] ?? false;
   await runMain(
@@ -225,11 +250,15 @@ if (command === "transcripts") {
     } else if (what === "leave") {
       const { problems } = yield* leaveVersions({ dataDir, sources: keptSources(dataDir), restic: openNasRestic, log, dryRun: values["dry-run"] ?? false });
       if (problems.length > 0) return yield* Effect.fail(new Error(`${problems.length} stored ${problems.length === 1 ? "version" : "versions"} of transcripts could not be checked: see the PROBLEM lines`));
+    } else if (what === "to-json") {
+      for (const { source, files, left } of yield* recordsToJson(dataDir)) log(`${source}: ${files} files and ${left} versions that left written out as JSON, and read back the same`);
+      log("the transcripts' records are JSON files again: put the code from before 31 December 2026 back before the next pass, as this code's moves them to the database again");
     } else if (what === undefined) {
       const dryRun = values["dry-run"] ?? false;
       yield* takeTranscripts(dataDir, { log, dryRun });
       if ((yield* takeComputers(dataDir, { log, dryRun })) > 0) process.exitCode = 1;
-    } else return yield* Effect.fail(new Error(`transcripts takes nothing, check, restore, leave or status, not ${JSON.stringify(what)}`));
+      if (!dryRun) yield* recountTranscripts(dataDir);
+    } else return yield* Effect.fail(new Error(`transcripts takes nothing, check, restore, leave, status or to-json, not ${JSON.stringify(what)}`));
   }).pipe(
     Effect.catch((error: Error) =>
       Effect.sync(() => {
@@ -254,8 +283,8 @@ try {
   switch (command) {
     case "retag": {
       const started = Date.now();
-      const context = readContext();
-      if (context.t3.problem) console.error(`The rules run without T3's records: ${context.t3.problem}`);
+      const context = readContext({ saved: checkedRecords(db, dataDir) });
+      if (context.t3.problem) console.error(`The rules run without T3's live records: ${context.t3.problem}`);
       const result = retag(db, context);
       console.log(retagLine({ ...result, ms: Date.now() - started }));
       break;

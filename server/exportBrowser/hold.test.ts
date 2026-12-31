@@ -5,13 +5,14 @@
 // browser left running, quits it and starts another from the same made-up program.
 
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Deferred, Effect, Exit, Fiber } from "effect";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { lockTool } from "../fileLock.ts";
-import { byHand, madeUpBrowser, scratchBrowser } from "../fixtures/madeUpBrowser.ts";
+import { byHand, madeUpBrowser, madeUpProgram, scratchBrowser } from "../fixtures/madeUpBrowser.ts";
+import { sessionLog } from "./agents.ts";
 import { type ExportBrowser, jobProcesses, quitBrowser } from "./browser.ts";
 import { HOLDER_FILE, takeExportBrowser } from "./hold.ts";
 
@@ -127,4 +128,26 @@ it.skipIf(lockTool() === null)("never drives or quits a browser opened by hand, 
   } finally {
     his.kill("SIGKILL");
   }
+});
+
+// The hold, its note and its log are written before the browser starts: what a link leads to is another's, and stays as
+// it was, a note of a job long gone too, which a job's end would take away as its own.
+it.each<[string, (elsewhere: string) => Promise<unknown>]>([
+  ["its folder is a link to another", async (elsewhere) => (await rm(browser.folder, { recursive: true }), symlink(elsewhere, browser.folder))],
+  ["its note is a link to another's", (elsewhere) => symlink(join(elsewhere, HOLDER_FILE), join(browser.folder, HOLDER_FILE))],
+])("is not taken when %s, and nothing is written there", async (_what, link) => {
+  const elsewhere = join(scratch, "elsewhere");
+  await mkdir(elsewhere);
+  await mkdir(browser.folder, { recursive: true });
+  await writeFile(join(elsewhere, HOLDER_FILE), '{"job":"a made-up job long gone","pid":1,"since":"2026-10-01T00:00:00.000Z"}\n');
+  await link(elsewhere);
+  await madeUpProgram(browser, scratch);
+  const all = async () => Promise.all((await readdir(elsewhere)).sort().map(async (name) => [name, await readFile(join(elsewhere, name), "utf8")]));
+  const before = await all();
+  const refused = await Effect.runPromiseExit(Effect.scoped(takeExportBrowser(browser, { job: "a made-up job", waitSeconds: 0, log: () => {}, startMs: 5000, quitMs: 5000 })));
+  const error = Exit.isFailure(refused) ? (refused.cause.reasons[0] as { error?: { message: string } }).error : undefined;
+  expect(error).toMatchObject({ _tag: "ExportBrowserUnavailable", reason: "failed", message: expect.stringContaining(browser.folder) });
+  await sessionLog(browser)(error!.message);
+  expect(await jobProcesses(browser)).toEqual([]);
+  expect(await all()).toEqual(before);
 });

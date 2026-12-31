@@ -35,12 +35,12 @@
 //
 // The same night makes a second snapshot, tagged TRANSCRIPTS_TAG, of the folders kept for ever alone (nasKept.ts's foreverFolders):
 // the folders each installed module keeps for ever (sdk/server.ts's `backup.forever`: the AI usage module's LLM
-// transcripts, taken just before by its nightly work, and its copies of the agents' conversations, and friend map's
-// media warehouse), each at its path from the archive's folder. It is never forgotten: the forget
-// above is restricted to SNAPSHOT_TAG, so every night's state of them stays on the NAS for good, whatever later happens
-// to the Mac's copy. Its files are the archive snapshot's too (nothing leaves them out of it), so restic stores their
-// chunks once, the second snapshot costs only its own small trees, and a restore of a night's snapshot is still the
-// whole folder. A third snapshot, of platform-exports/ alone and never forgotten either, is nasExports.ts's.
+// transcripts, taken just before by its nightly work, its copies of the agents' conversations and the saved records its
+// tags are worked out from, and friend map's media warehouse), each at its path from the archive's folder. It is
+// never forgotten: the forget above is restricted to SNAPSHOT_TAG, so every night's state of them stays on the NAS for
+// good, whatever later happens to the Mac's copy. Its files are the archive snapshot's too (nothing leaves them out of
+// it), so restic stores their chunks once, the second snapshot costs only its own small trees, and a restore of a
+// night's snapshot is still the whole folder. A third snapshot, of platform-exports/ alone and never forgotten either, is nasExports.ts's.
 //
 // A database is never sent as the live file: checkedCopy (backups.ts) makes a consistent copy with VACUUM INTO in
 // data/backups/nas/ and checks it, and restic runs from that folder with the archive's entries named relative to it
@@ -60,18 +60,19 @@ import { existsSync } from "node:fs";
 import { copyFile, link, lstat, mkdir, open, readdir, readFile, readlink, realpath, rename, rm, statfs, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, matchesGlob, relative } from "node:path";
 import { Data, Effect, type Scope } from "effect";
-import { run, RunFailed } from "../childProcess.ts";
+import { run, RunFailed, runLines } from "../childProcess.ts";
 import { checkedCopy, integrityCheck } from "./backups.ts";
 import { EXPORTS_FOLDER } from "./mediaPaths.ts";
 import { EXPORTS_TAG, readLeftExports, snapshotExports } from "./nasExports.ts";
 import { mirrorFolder } from "./nasMirror.ts";
-import { archiveExcludes, type DatabaseCopy, LIVE_FILES, modulesKept, sayAll, stagedLock, takenDatabases, unloadableFailure, unloadableLine, type UnloadableModule } from "./nasKept.ts";
+import { archiveExcludes, type DatabaseCopy, everyModule, LIVE_FILES, modulesKept, type ModulesSource, sayAll, stagedLock, takenDatabases, unloadableFailure, unloadableLine, type UnloadableModule } from "./nasKept.ts";
 import { followedLinks, leftOutFailure, notTaken, ONLINE_ONLY, onlineOnly, type PlacedLink, reachable } from "./nasLinks.ts";
 import { launchdPlist, NAS_BACKUP_LAUNCHD_LABEL, takeLock } from "../jobs.ts";
 import { BACKUP_TIME } from "./missedBackup.ts";
 import { KEYCHAIN_ACCOUNT, KEYCHAIN_SERVICE, newPassword, passwordStore, type PasswordStore } from "./nasPassword.ts";
 import { CALENDAR_FILE } from "../calendar/db.ts";
 import { CORE_FILE, PRE_MODULE_MOVE } from "./coreDb.ts";
+import type { Modules } from "../modules/loader.ts";
 import { MODULES_FOLDER } from "../modules/store.ts";
 import { jobPath } from "../dataHome.ts";
 import { expandHome } from "../connectors/lines.ts";
@@ -246,6 +247,12 @@ export class Restic {
     return run(this.bin, invocation.args, { cwd: options.cwd, env: invocation.env }).pipe(Effect.map(({ stdout }) => stdout));
   }
 
+  /** restic's output handed to `onLine` a line at a time, none of it kept (runLines): for a listing, which grows with what a snapshot holds. From SDK 5.59.0. */
+  runLines(args: string[], onLine: (line: string) => void): Effect.Effect<void, RunFailed> {
+    const invocation = resticInvocation(this, args);
+    return runLines(this.bin, invocation.args, onLine, { env: invocation.env });
+  }
+
   version(): Effect.Effect<string, RunFailed> {
     return run(this.bin, ["version"]).pipe(Effect.map(({ stdout }) => stdout.trim().split(" ")[1] ?? "?"));
   }
@@ -365,13 +372,13 @@ export function nasLine(status: NasStatus | null, now: number): string {
  * databases to send as checked copies: the core's first, then the calendar's, then each module's at its own path in
  * the mirror (modules/<id>/<name>.sqlite, and what a module keeps itself, nasKept.ts's takenDatabases), then each other
  * folder's at the snapshot's root by its name; the caller makes the copies and names those outside the mirror as
- * targets. The modules are this checkout's, or those under `modulesRoot`; each that did not load is in `unloadable`, its
+ * targets. The modules are those of `source` (nasKept.ts's everyModule); each that did not load is in `unloadable`, its
  * folder in the mirror whole (its `strays` for the caller to put in by hand, as the core's patterns leave them out).
  */
 export async function backupTargets(
   archiveDir: string,
   folders: Folder[],
-  modulesRoot?: string,
+  source?: ModulesSource,
 ): Promise<{ targets: string[]; excludes: string[]; databases: DatabaseCopy[]; folders: { folder: string; path: string }[]; links: PlacedLink[]; mirror: { from: string; excludes: string[] } | null; unloadable: UnloadableModule[] }> {
   // restic makes a target absolute from the folder it runs in, symbolic links resolved (/var is /private/var), and
   // matches the exclusions against that: so every path here is resolved too, or an exclusion would leave out nothing.
@@ -380,7 +387,7 @@ export async function backupTargets(
     folders.map(async (f) => ({ ...f, folder: await realpath(f.folder).catch(() => Promise.reject(new Error(`${f.folder}, which the NAS backup takes, is not there`))) })),
   );
   const staging = join(dataDir, STAGING);
-  const excluded = await archiveExcludes(settings(), modulesRoot);
+  const excluded = await archiveExcludes(settings(), source);
   const [topLevel, deeper] = [excluded.filter((p) => !p.includes("/")), excluded.filter((p) => p.includes("/"))];
   const inFolder = await readdir(dataDir);
   const entries = inFolder.filter((entry) => !topLevel.some((pattern) => matchesGlob(entry, pattern))).sort();
@@ -388,7 +395,7 @@ export async function backupTargets(
   // modules/ goes as the mirror in the staging folder, so its databases' copies land in it at their own paths.
   const ownTargets = entries.map((entry) => (entry === MODULES_FOLDER ? MODULES_FOLDER : relative(staging, join(dataDir, entry))));
   const otherTargets = otherFolders.map((f) => relative(staging, f.folder));
-  const kept = await modulesKept(dataDir, modulesRoot);
+  const kept = await modulesKept(dataDir, source);
   const databases = [
     ...(inFolder.includes(CORE_FILE) ? [{ file: join(dataDir, CORE_FILE), name: CORE_FILE }] : []),
     ...(inFolder.includes(CALENDAR_FILE) ? [{ file: join(dataDir, CALENDAR_FILE), name: CALENDAR_FILE }] : []),
@@ -463,6 +470,8 @@ export interface NasBackupOptions {
   otherFolders: Folder[];
   /** The checkout whose modules say what of their folders it takes (this one's unless given: a test's made-up modules). */
   modulesRoot?: string;
+  /** Every installed module, when the run loaded them before it (nasNight.ts); else modulesRoot's are loaded as it starts. */
+  installed?: Modules;
 }
 
 export interface NasBackupResult {
@@ -505,11 +514,12 @@ export function archiveUnready(dataDir: string): string | null {
 }
 
 /** One night's snapshot, the snapshot of the folders kept for ever, then the retention (see the top of this file). */
-export const runNasBackup = ({ dataDir, restic, log = () => {}, now = Date.now(), dryRun = false, otherFolders, modulesRoot }: NasBackupOptions): Effect.Effect<NasBackupResult, NasBackupError | RunFailed> =>
+export const runNasBackup = ({ dataDir, restic, log = () => {}, now = Date.now(), dryRun = false, otherFolders, modulesRoot, installed }: NasBackupOptions): Effect.Effect<NasBackupResult, NasBackupError | RunFailed> =>
   Effect.scoped(
     Effect.gen(function* () {
       const unready = archiveUnready(dataDir);
       if (unready) return yield* new NasBackupError({ message: unready });
+      const modules = yield* files(() => everyModule(installed ?? modulesRoot));
       const staging = join(dataDir, STAGING);
       yield* holdLock(staging);
       const version = yield* restic.version();
@@ -522,8 +532,8 @@ export const runNasBackup = ({ dataDir, restic, log = () => {}, now = Date.now()
         Effect.catchIf((error) => error.code === 10, () => Effect.fail(new NasBackupError({ message: `there is no repository at ${restic.repository.url}: npm run nas-backup -- init` }))),
       );
 
-      const { targets, excludes, databases, folders, links, mirror, unloadable } = yield* files(() => backupTargets(dataDir, otherFolders, modulesRoot));
-      const forever = yield* files(async () => (await modulesKept(dataDir, modulesRoot)).forever);
+      const { targets, excludes, databases, folders, links, mirror, unloadable } = yield* files(() => backupTargets(dataDir, otherFolders, modules));
+      const forever = yield* files(async () => (await modulesKept(dataDir, modules)).forever);
       for (const module of unloadable) log(unloadableLine(module, dryRun));
       const take = dryRun ? "would take" : "taking";
       // What a link points at that does not answer, or cannot be placed, is left out tonight, and fails the run at its end (nasLinks.ts).
@@ -583,7 +593,7 @@ export const runNasBackup = ({ dataDir, restic, log = () => {}, now = Date.now()
       // whole folder goes into the never-forgotten one less their live files, as the night's snapshot leaves them out.
       const real = yield* files(() => realpath(dataDir));
       const leaveOut = unloadable.flatMap((module) => module.databases.flatMap((database) => LIVE_FILES.map((suffix) => join(real, `${database}${suffix}`))));
-      const transcripts = yield* snapshotTranscripts({ dataDir, restic, now, dryRun, log, folders: forever, exclude: [...leaveOut, ...(yield* files(async () => (await modulesKept(real, modulesRoot)).excludes))] });
+      const transcripts = yield* snapshotTranscripts({ dataDir, restic, now, dryRun, log, folders: forever, exclude: [...leaveOut, ...(yield* files(async () => (await modulesKept(real, modules)).excludes))] });
       // The files staged under platform-exports/ on their way in are kept for good with the exports until their import
       // succeeds and their module clears them: taken while the backup holds each one's lock, which the module holds to
       // clear it (stagedLock), and left out, said, on a night it is held.
@@ -771,7 +781,8 @@ export function verifiedWhole(result: NasVerifyResult): boolean {
  * data/backups/nas/verify/, checked with
  * integrity_check, and deleted, and each other folder looked for in it; then the newest of the never-forgotten
  * snapshots looked for, and each folder kept for ever (foreverFolders) that the archive's folder has looked for in it.
- * The modules are this checkout's, or those under `modulesRoot`. Each that did not load is said, and goes on: its folder
+ * The modules are this checkout's, or those under `modulesRoot`, loaded before the check, which reads for minutes, as a
+ * night loads them before its work. Each that did not load is said, and goes on: its folder
  * looked for in the snapshot (missing when it is not there) and the databases the core opens for it checked with the
  * rest, but nothing else of it, so the verify is not whole (verifiedWhole).
  */
@@ -780,13 +791,14 @@ export const verifyNasBackup = ({ dataDir, restic, otherFolders, log = () => {},
     Effect.gen(function* () {
       const staging = join(dataDir, STAGING);
       yield* holdLock(staging);
+      const modules = yield* files(() => everyModule(modulesRoot));
       const target = join(staging, "verify");
       // Deleted however the check ends.
       yield* Effect.addFinalizer(() => Effect.promise(() => rm(target, { recursive: true, force: true })));
       yield* restic.unlockStale();
       yield* restic.run(["check", "-q", "--read-data-subset", CHECK_SUBSET]);
       log(`restic check: no errors, ${CHECK_SUBSET} of the data read back and decrypted`);
-      const kept = yield* files(() => modulesKept(dataDir, modulesRoot));
+      const kept = yield* files(() => modulesKept(dataDir, modules));
       const unloadable = kept.unloadable.length > 0 ? { unloadable: kept.unloadable } : {};
       const transcripts = yield* verifyTranscripts({ dataDir, restic, log, folders: kept.forever });
       const exportsLost = yield* verifyLeftExports({ dataDir, restic, log });
@@ -796,7 +808,7 @@ export const verifyNasBackup = ({ dataDir, restic, otherFolders, log = () => {},
         for (const module of kept.unloadable) log(unverifiedLine(module, null));
         return { snapshot: null, integrity: {}, missing: [], transcripts, ...(exportsLost.length > 0 ? { exportsLost } : {}), ...unloadable };
       }
-      const { databases, folders } = yield* files(() => backupTargets(dataDir, otherFolders, modulesRoot));
+      const { databases, folders } = yield* files(() => backupTargets(dataDir, otherFolders, modules));
       yield* files(() => rm(target, { recursive: true, force: true }));
       yield* restic.run(["restore", "-q", newest.id, ...databases.flatMap((d) => ["--include", `/${d.name}`]), "--target", target]);
       const integrity: Record<string, string> = {};

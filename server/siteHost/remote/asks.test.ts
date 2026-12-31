@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { box, seen } from "../../fixtures/madeUpBoxes.ts";
-import { asks, type Box, type Dialog, kindOf, readingKey, shows, usable, type Want } from "./asks.ts";
+import { asks, type Box, codeRow, type Dialog, kindOf, readingKey, shows, usable, type Want } from "./asks.ts";
 
 const PASSWORD: Want = { kind: "password" };
 const FORM = 10;
@@ -42,6 +42,25 @@ describe("what a box is for", () => {
     expect(usable(box())).toBe(true);
     for (const off of [{ shown: false }, { focusable: false }, { disabled: true }, { readonly: true }, { inert: true }, { inFrame: true }]) expect(usable(box(off))).toBe(false);
   });
+});
+
+// A code its owner gives is typed once, where it is asked for: never spread over boxes that ask for other things.
+describe("the boxes a code goes into", () => {
+  const digit = (more: Partial<Box> = {}) => box({ maxlength: 1, form: FORM, ...more });
+
+  it("are the page's one code box, or a row of one-character boxes, one for each character of it", () => {
+    const one = box({ autocomplete: ["one-time-code"], maxlength: 6 });
+    expect(codeRow([one], "482913")).toEqual([one]);
+    const row = Array.from({ length: 6 }, () => digit());
+    expect(codeRow(row, "482913")).toEqual(row);
+  });
+
+  it.each<[string, Box[]]>([
+    ["two code boxes, a texted code's and a backup code's", [box({ autocomplete: ["one-time-code"], form: FORM }), box({ label: "Backup code", form: FORM })]],
+    ["a row of fewer boxes than the code has characters", Array.from({ length: 4 }, () => digit())],
+    ["one-character boxes in two forms", Array.from({ length: 6 }, (_, n) => digit({ form: n < 3 ? FORM : FORM + 1 }))],
+    ["a single box that takes one character", [digit()]],
+  ])("are none when they are %s", (_, boxes) => expect(codeRow(boxes, "482913")).toBeNull());
 });
 
 describe("a password's login", () => {

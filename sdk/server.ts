@@ -50,6 +50,7 @@ import type { DayRefile, NightSlept } from "../src/dayCloses.ts";
 export { Clock, Context, Effect, Layer, Option, Fiber } from "effect";
 export { ForbiddenError, InvalidInputError, NotFoundError, ServiceDownError, UnavailableError, type RouteError } from "../server/errors.ts";
 export { answering, fromOwnPage, readJson, sendJson, serve, type ApiHandler, type Route, readBody } from "../server/jsonApi.ts";
+export { whileArchiveOpen } from "../server/volume/onVolume.ts";
 export { archiveFolder, envSetting, jobNode, jobPath, pathSetting, REPO, ARCHIVE_FOLDER_HEADER, sameFolder, archiveUrl, isTestingFolder, tailnetOrigin } from "../server/dataHome.ts";
 export { admittedHosts } from "../server/allowedHosts.ts";
 export { CORE_FILE } from "../server/archive/coreDb.ts";
@@ -176,14 +177,20 @@ export { signInOnThisMachine } from "../server/siteHost/signInDoor.ts";
 // place of a browser of its own.
 export { Tab as BrowserTab } from "../server/siteHost/remote/browser.ts";
 export { handedLogins, type LoginSource } from "../server/siteHost/remote/login.ts";
-export { hashed as hashedDownloads, ROUND_FILES, type RoundBridge, roundBridge, type RoundRules } from "../server/siteHost/remote/bridgeCore.ts";
+export { hashed as hashedDownloads, ROUND_FILES, type RoundBridge, roundBridge, type BridgeOptions as RoundBridgeOptions, type RoundRules } from "../server/siteHost/remote/bridgeCore.ts";
 // The export browser (docs/data.md's "Exports on this Mac"), taken under its hold for one job at a time, and a form on
 // a site driven in a tab of it.
 export { endpointOf as exportBrowserEndpoint, type ExportBrowser, exportBrowser, openByHand as openExportBrowserByHand } from "../server/exportBrowser/browser.ts";
+export { prepareStorage as prepareExportBrowserStorage } from "../server/exportBrowser/storage.ts";
 export { takeExportBrowser } from "../server/exportBrowser/hold.ts";
 export { SESSION_MINUTES as AGENT_SESSION_MINUTES } from "../server/exportBrowser/agents.ts";
 export { clientsOf as exportBrowserClients } from "../server/exportBrowser/clients.ts";
 export { drivePage as driveExportBrowserPage, type PageDriver, type RobotBox } from "../server/exportBrowser/driver.ts";
+// What only the browser's owner can give (a code, a puzzle), asked of them on their phone while the job that holds the
+// browser waits, and what a page a round stopped at asks. From 5.57.0.
+export { ownerStop as exportBrowserOwnerStop, type OwnerStop as ExportBrowserStop, type OwnerStopEnd as ExportBrowserStopEnd, type StopSite as ExportBrowserStopSite } from "../server/exportBrowser/ownerStop.ts";
+export { stopLook as exportBrowserStopLook } from "../server/exportBrowser/ownersSignIn.ts";
+export type { OwnersAsk } from "../server/siteHost/remote/ownerAsks.ts";
 export { tickBox as tickExportBrowserBox } from "../server/exportBrowser/tick.ts";
 // The owner's iPhone over its cable (docs/iphone.md): whether it is unlocked, and the exit code of a command that is
 // due but found it locked.

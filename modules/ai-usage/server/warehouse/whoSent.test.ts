@@ -4,23 +4,26 @@
 // T3 database of the test's own saying who sent each message; then the causes import pairs each T3 message with its
 // prompt, exactly by T3's id for the turn, and the retag tags each and settles the index's `self` by its `who`.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getMeta, type Db } from "life-archive/sdk/server.ts";
 import { t3Database, type T3Insert } from "../../testing/t3Database.ts";
 import { openAiUsage } from "../db.ts";
+import { recordsFolder } from "../folders.ts";
 import { EventWriter } from "../events.ts";
-import { importCauses } from "./causes.ts";
+import { importCauses, readT3Causes } from "./causes.ts";
 import { readClaudeSession } from "./claude.ts";
-import { EMPTY_CONTEXT, readContext, type RuleContext } from "./context.ts";
-import { firstmateProvenance } from "./firstmate.ts";
+import { EMPTY_CONTEXT, readContext, readT3, type RuleContext } from "./context.ts";
+import { firstmateProvenance, readFirstmate } from "./firstmate.ts";
 import { infinitaryOrchestrator, infinitaryProvenance, isInfinitarySession, readInfinitary } from "./infinitaryProvenance.ts";
-import { composeProvenance } from "./provenance.ts";
+import { composeProvenance, configuredProvenance } from "./provenance.ts";
 import { classifierOf, markerOf, sentByAPerson } from "./markers.ts";
 import { tagsOf, type SessionRecord } from "./rules.ts";
+import { checkedRecords, NO_RECORDS, RECORD_PARTS, savedRecords } from "./savedRecords.ts";
+import { saveRecords } from "./saveRecords.ts";
 import { choose, LABELS_KEY, retag, sessionRecords, settleSelf, tagByHand } from "./tags.ts";
 import { indexSession } from "./warehouse.ts";
 
@@ -225,6 +228,176 @@ describe("whose prompt it is", () => {
     const event = (db.prepare("SELECT id FROM event WHERE native_id = ?").get(`${OWN}-u0`) as { id: number }).id;
     tagByHand(db, event, "who", "human", "mine too", 4_000);
     expect(labelOf(late, 0)).toMatchObject({ who: null, self: 1 });
+  });
+});
+
+// The archive keeps every AI usage label once FirstMate's threads are deleted from T3 and its home from the disk: from then
+// on the saved records are the labels' only source, and a retag that does not find one takes its labels off and says nothing.
+describe("the records saved in the archive", () => {
+  const BRIEFED = Date.UTC(2026, 10, 2, 8, 30);
+  const tags = () => db.prepare("SELECT target, target_id, family, value, rule, guess, chosen FROM llm_tag ORDER BY 1, 2, 3, 4, 5").all();
+  const brief = (data: string, task: string, project: string) => {
+    const file = join(data, task, "launch-brief.md");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `You are in a disposable git worktree of ${project}, at a detached HEAD.\n`);
+    utimesSync(file, BRIEFED / 1000, BRIEFED / 1000);
+  };
+
+  it("keep every label once T3 has deleted its threads and FirstMate's home is gone, saved again after that or not", () => {
+    const elsewhere = join(root, "briefs-elsewhere");
+    brief(join(fmHome, "data"), "garden-frost", "garden-planner");
+    brief(elsewhere, "recipe-scale", "recipe-box");
+    retag(db, readContext({ t3File, saved: NO_RECORDS, provenance: firstmateProvenance(fmHome) }), 5_000);
+    // A first save cut short: some of FirstMate's files copied, and nothing yet says they are all of them. Its home is still what is read.
+    brief(join(recordsFolder(root), RECORD_PARTS.firstmate, "data"), "garden-frost", "garden-planner");
+    expect(savedRecords(root)).toEqual(NO_RECORDS);
+    expect(() => checkedRecords(db, root, join(root, "no-home"))).toThrow(/cut short, and its home is gone/);
+    saveRecords({ dataDir: root, t3File, firstmateHome: fmHome, briefs: elsewhere });
+
+    // What T3's purge of a deleted thread leaves: the thread without its title, and none of its runs or messages.
+    const t3 = new DatabaseSync(t3File);
+    t3.exec(`UPDATE orchestration_v2_projection_threads SET deleted_at = '${at(59)}' WHERE thread_id = 'thread-main';
+      DELETE FROM orchestration_v2_projection_runs WHERE thread_id = 'thread-main'; DELETE FROM orchestration_v2_projection_messages WHERE thread_id = 'thread-main'`);
+    // And a thread it still has, one message of it changed since the save: the live row is the one both readers take.
+    t3.exec(`UPDATE orchestration_v2_projection_messages SET payload_json = json_set(payload_json, '$.origin.deviceType', 'desktop') WHERE message_id = 'm-seeds'`);
+    t3.close();
+    rmSync(fmHome, { recursive: true });
+
+    const again = (now: number) => {
+      const saved = checkedRecords(db, root, fmHome);
+      const provenance = configuredProvenance({ firstmateHome: fmHome, infinitaryHome: null, saved });
+      importCauses(db, { t3File, savedT3: saved.t3, provenance, now: () => now });
+      return retag(db, readContext({ t3File, saved, provenance }), now);
+    };
+    const causeRow = (message: string) => db.prepare("SELECT device_type, last_seen FROM llm_t3_prompt WHERE message = ?").get(message);
+    const before = tags() as Array<{ family: string; value: string }>;
+    expect(labelOf(OWN, 0).device).toBe("phone");
+    // The one label that changes is the changed message's; the deleted thread's prompts are still found, by both readers.
+    expect(again(6_000)).toMatchObject({ added: 1, removed: 1 });
+    expect(labelOf(OWN, 0).device).toBe("desktop");
+    expect(causeRow("m-seeds")).toEqual({ device_type: "desktop", last_seen: 6_000 });
+    expect(causeRow("m-phone")).toEqual({ device_type: "mobile", last_seen: 6_000 });
+    const after = tags() as typeof before;
+    expect(after.filter((tag) => tag.family !== "device")).toEqual(before.filter((tag) => tag.family !== "device"));
+    // Saved again with FIRSTMATE_HOME still naming the home that is gone, as it must to know the sessions run there.
+    expect(saveRecords({ dataDir: root, t3File, firstmateHome: fmHome })).toMatchObject({ homeGone: true, files: { written: 0, held: 3 } });
+    expect(again(7_000)).toMatchObject({ added: 0, removed: 0 });
+    // With T3's database gone too, the record answers alone.
+    rmSync(t3File);
+    expect(again(8_000)).toMatchObject({ added: 0, removed: 0 });
+    expect(causeRow("m-phone")).toEqual({ device_type: "mobile", last_seen: 8_000 });
+    expect(tags()).toEqual(after);
+    // A brief's time is what names its task's session, and a brief is often only in the copy kept elsewhere.
+    expect(readFirstmate(fmHome, savedRecords(root).firstmate!).briefs.sort((a, b) => a.task.localeCompare(b.task))).toEqual([
+      { task: "garden-frost", project: "garden-planner", at: BRIEFED },
+      { task: "recipe-scale", project: "recipe-box", at: BRIEFED },
+    ]);
+  });
+
+  /** An archive of its own whose records a save has finished and a pass has read, and what a pass makes of them now. */
+  const savedArchive = () => {
+    const dir = mkdtempSync(join(root, "saved-"));
+    const [home, live, own] = [join(dir, "firstmate"), join(dir, "t3.sqlite"), openAiUsage(join(dir, "ai-usage.sqlite"))];
+    mkdirSync(join(home, "state"), { recursive: true });
+    writeFileSync(join(home, "state", "t3-main-thread"), "thread-main\n");
+    brief(join(home, "data"), "garden-frost", "garden-planner");
+    t3Database(live, (insert) => {
+      insert("threads", { thread_id: "thread-own", payload_json: { id: "thread-own", createdBy: "user", creationSource: "mobile", createdAt: at(0) } });
+      t3Of(insert, "thread-own", OWN, OWN_PROMPTS);
+    });
+    saveRecords({ dataDir: dir, t3File: live, firstmateHome: home });
+    const pass = (firstmateHome: string | null = home) => checkedRecords(own, dir, firstmateHome);
+    pass();
+    return { dir, home, live, pass, folder: recordsFolder(dir), close: () => own.close() };
+  };
+
+  it("stop a pass, and a save, that finds them not as they were saved", () => {
+    const { dir, home, live, pass, folder, close } = savedArchive();
+    try {
+      expect(() => pass(null)).toThrow(/FIRSTMATE_HOME does not say where its home was/);
+      // From here on the home is gone, so nothing lost can be written again from it.
+      rmSync(home, { recursive: true });
+      const save = () => saveRecords({ dataDir: dir, t3File: live, firstmateHome: home });
+      /** Both refuse once `harm` is done to `path` of the records, and neither once it is put back. */
+      const harmed = (path: string, harm: (file: string) => void, says: RegExp) => {
+        const file = join(folder, path);
+        const aside = join(dir, "aside");
+        cpSync(file, aside, { recursive: true, preserveTimestamps: true });
+        harm(file);
+        expect(pass, path).toThrow(says);
+        expect(save, path).toThrow(says);
+        rmSync(file, { recursive: true, force: true });
+        renameSync(aside, file);
+        expect(pass, path).not.toThrow();
+      };
+      const written = "firstmate/data/garden-frost/launch-brief.md";
+      const sql = (text: string) => (file: string) => {
+        const record = new DatabaseSync(file);
+        record.exec(text);
+        record.close();
+      };
+      harmed("firstmate/state", (file) => rmSync(file, { recursive: true }), /not whole \(firstmate\/state\/t3-main-thread gone/);
+      // As many files as before, and the task's name lost all the same.
+      harmed(written, (file) => renameSync(file, `${file}.bak`), /launch-brief\.md gone/);
+      // What else is in the folder is no record, though a save finds it there: taking it away stops nothing.
+      save();
+      pass();
+      rmSync(join(folder, `${written}.bak`));
+      expect(pass).not.toThrow();
+      expect(save).not.toThrow();
+      harmed(written, (file) => (truncateSync(file), utimesSync(file, BRIEFED / 1000, BRIEFED / 1000)), /launch-brief\.md changed/);
+      harmed(written, (file) => utimesSync(file, BRIEFED / 1000 + 3_600, BRIEFED / 1000 + 3_600), /launch-brief\.md changed/);
+      harmed("t3.sqlite", (file) => rmSync(file), /t3\.sqlite is gone/);
+      harmed("t3.sqlite", sql("DELETE FROM orchestration_v2_projection_messages WHERE message_id = 'm-seeds'"), /orchestration_v2_projection_messages: 1 of 2/);
+      harmed("t3.sqlite", sql("DROP TABLE orchestration_v2_projection_messages"), /has no message_id, .* in orchestration_v2_projection_messages/);
+      harmed("t3.sqlite", (file) => {
+        sql("ALTER TABLE orchestration_v2_projection_messages DROP COLUMN role")(file);
+        // T3's live database is there and well, and its rows alone never pass for all there ever were.
+        expect(() => readT3({ live, saved: file })).toThrow(/has no role in orchestration_v2_projection_messages/);
+        expect(() => readT3Causes({ live, saved: file })).toThrow(/has no role in orchestration_v2_projection_messages/);
+      }, /has no role in orchestration_v2_projection_messages/);
+      // The whole folder lost and saved anew from what T3 still has: its own list is whole, and what passes read before was more.
+      rmSync(folder, { recursive: true });
+      saveRecords({ dataDir: dir, t3File: live, firstmateHome: null });
+      expect(pass).toThrow(/not whole \(firstmate: 0 of 2\)/);
+    } finally {
+      close();
+    }
+  });
+
+  it("are made whole again by a save that a cut-short one left between the two, while the home is there", () => {
+    const { dir, home, live, pass, folder, close } = savedArchive();
+    try {
+      // The home's main thread changed, and a save copied it and got no further.
+      for (const state of [join(home, "state"), join(folder, "firstmate", "state")]) writeFileSync(join(state, "t3-main-thread"), "thread-main-2\n");
+      expect(pass).toThrow(/t3-main-thread changed/);
+      saveRecords({ dataDir: dir, t3File: live, firstmateHome: home });
+      expect(pass).not.toThrow();
+    } finally {
+      close();
+    }
+  });
+
+  // Another program reads the saved work list by itself, once T3's is gone; T3 keeps its newest changes in the log beside it.
+  it("hold T3's work list with what was only in its write-ahead log, in one file", () => {
+    const dir = mkdtempSync(join(root, "work-"));
+    const t3 = join(dir, "userdata");
+    mkdirSync(t3);
+    t3Database(join(t3, "statev2.sqlite"), () => {});
+    const work = new DatabaseSync(join(t3, "work.sqlite"));
+    try {
+      work.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT NOT NULL); PRAGMA wal_checkpoint(TRUNCATE)");
+      work.exec("INSERT INTO work_items VALUES ('w-1', 'Repot the basil')");
+      expect(statSync(join(t3, "work.sqlite-wal")).size).toBeGreaterThan(0);
+      saveRecords({ dataDir: dir, t3File: join(t3, "statev2.sqlite"), firstmateHome: null });
+    } finally {
+      work.close();
+    }
+    rmSync(t3, { recursive: true });
+    expect(readdirSync(recordsFolder(dir)).sort()).toEqual(["saved.json", "t3.sqlite", "work.sqlite"]);
+    const saved = new DatabaseSync(join(recordsFolder(dir), "work.sqlite"), { readOnly: true });
+    expect(saved.prepare("SELECT id, title FROM work_items").all()).toEqual([{ id: "w-1", title: "Repot the basil" }]);
+    saved.close();
   });
 });
 

@@ -4,6 +4,7 @@
 // folders it keeps elsewhere in the archive's folder; with what the core leaves out itself (ARCHIVE_EXCLUDES).
 // Every installed module is loaded for all four, switched off or not, as its data is in the archive's folder either
 // way: off means the server and `npm run archive` do not run it, not that what it declares of its data stops being so.
+// A run loads them once, as it starts, and asks everything here of those (loader.ts's nightlyModules says why).
 //
 // A module that cannot be loaded (its manifest broken, this life archive's SDK outside the range it says, its code
 // throwing as it is imported) declares nothing, so what it keeps cannot be told. The backup does not stop for it, which
@@ -21,7 +22,7 @@ import { dirname, isAbsolute, join, matchesGlob, normalize, relative } from "nod
 import { CALENDAR_FILE } from "../calendar/db.ts";
 import { BROWSER_FOLDER } from "../exportBrowser/browser.ts";
 import { CORE_FILE } from "./coreDb.ts";
-import { loadModules, moduleBackups } from "../modules/loader.ts";
+import { loadModules, moduleBackups, type Modules } from "../modules/loader.ts";
 import { MODULES_FOLDER } from "../modules/store.ts";
 import { MANAGER_LOCK_FILE } from "../manager/archiveFiles.ts";
 import { settings, type Settings } from "../settings.ts";
@@ -53,8 +54,8 @@ export const ARCHIVE_EXCLUDES = ["archive.sqlite*", `${CALENDAR_FILE}*`, `${CORE
  * stage files in on their way in (`backup.staged`: friend map's rolling copies of the Mac's calls, Messages and Contacts), with the
  * lock beside each (stagedLock), and each file there only for a moment (`backup.passing`: the Mac's job's lock and its
  * copies' hidden names), in the modules' order. The exports' snapshot (nasExports.ts) leaves out each lock, and
- * takes each staged folder under platform-exports/ while it holds its lock (nasBackup.ts). The modules are this checkout's, or those under `modulesRoot`, every one switched on or off, as modulesKept
- * loads them: a module switched off still keeps its folder elsewhere, read from its own section of `from` all the
+ * takes each staged folder under platform-exports/ while it holds its lock (nasBackup.ts). The modules are those of `source`, every one switched on or off, as modulesKept
+ * takes them: a module switched off still keeps its folder elsewhere, read from its own section of `from` all the
  * same. A folder of a module that did not load is taken, as nothing tells what it keeps (modulesKept says what the run
  * does about it). A folder declared outside the archive's folder, or in modules/, which a module's own
  * `backup.exclude` leaves out, stops it.
@@ -65,8 +66,8 @@ export const ARCHIVE_EXCLUDES = ["archive.sqlite*", `${CALENDAR_FILE}*`, `${CORE
  */
 export const stagedLock = (folder: string): string => `${folder}.lock`;
 
-export async function archiveExcludes(from: Settings = settings(), modulesRoot?: string): Promise<string[]> {
-  const modules = await loadModules({ root: modulesRoot, all: true, warn: () => {} });
+export async function archiveExcludes(from: Settings = settings(), source?: ModulesSource): Promise<string[]> {
+  const modules = await everyModule(source);
   const elsewhere = modules.on.flatMap((module) => {
     const checked = (says: (folder: string) => string) => (folder: string) => {
       const path = normalize(folder);
@@ -83,6 +84,13 @@ export async function archiveExcludes(from: Settings = settings(), modulesRoot?:
   });
   return [...ARCHIVE_EXCLUDES, ...elsewhere];
 }
+
+/** Where the installed modules are read from: a checkout's root (this one's when left out), loaded now, or every one as a run loaded it. */
+export type ModulesSource = string | Modules;
+
+/** Every installed module of `source`, switched off or not. */
+export const everyModule = async (source?: ModulesSource): Promise<Modules> =>
+  typeof source === "object" ? source : loadModules({ root: source, all: true });
 
 /** A database sent as its checked copy: the live file, and the name of the copy, in the staging folder and at the snapshot's top. */
 export interface DatabaseCopy {
@@ -123,7 +131,7 @@ export interface ModulesKept {
 }
 
 /**
- * What the installed modules (this checkout's, or those under `modulesRoot`, switched off or not) keep in the archive's
+ * What the installed modules (those of `source`, switched off or not) keep in the archive's
  * folder `dataDir`, as sdk/server.ts's `backup` declares it (rituals' store, modules/rituals/data/ritual.sqlite3, and its
  * own backups left out): each database there sent as a checked copy by its path in the mirror, its live file and
  * journal left out; the folders each says to leave out; and the folders kept for ever, as foreverFolders says. A
@@ -131,8 +139,8 @@ export interface ModulesKept {
  * leaves out only the databases the core opens: so for a module that did not load, its folder is taken whole instead
  * (the top of this file).
  */
-export async function modulesKept(dataDir: string, modulesRoot?: string): Promise<ModulesKept> {
-  const modules = await loadModules({ root: modulesRoot, all: true });
+export async function modulesKept(dataDir: string, source?: ModulesSource): Promise<ModulesKept> {
+  const modules = await everyModule(source);
   const databases: DatabaseCopy[] = [];
   const excludes: string[] = [];
   const forever = new Set<string>();
@@ -206,8 +214,8 @@ export async function takenDatabases(dataDir: string, kept: ModulesKept): Promis
  * module that did not load and has one, since which of its folders it keeps for ever cannot be told. One outside the
  * module's folder is refused.
  */
-export async function foreverFolders(dataDir: string, modulesRoot?: string): Promise<string[]> {
-  return (await modulesKept(dataDir, modulesRoot)).forever;
+export async function foreverFolders(dataDir: string, source?: ModulesSource): Promise<string[]> {
+  return (await modulesKept(dataDir, source)).forever;
 }
 
 /** Names in a sentence: "a", "a and b", "a, b and c". */

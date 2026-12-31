@@ -15,13 +15,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
-import { type Box, type Dialog, NOT_BOXES, type Seen, type Want } from "./asks.ts";
+import { type Box, codeRow, type Dialog, kindOf, NOT_BOXES, type Seen, usable, type Want } from "./asks.ts";
 import { type CardFilled, type CardRule, fillCard, type OneTimeCard } from "./cardFill.ts";
 import { Cdp, type CdpDeadlines, forwarderToken, Refused, TOKEN_HEADER } from "./cdp.ts";
 import { centre, Frame } from "./frame.ts";
 import type { SavedLogin } from "./login.ts";
 import { actionable, type AxNode, dialogLabel, matching, type Outline, outline } from "./outline.ts";
-import { look, type Look, type SealedFor, signIn, type SignInAnswer, type SignInOptions, type SignInPage } from "./signIn.ts";
+import { ownersAsk, type OwnersAsk, type PageWords } from "./ownerAsks.ts";
+import { look, type Look, type SealedFor, SIGN_IN_TIMES, signIn, type SignInAnswer, type SignInOptions, type SignInPage, type Where } from "./signIn.ts";
 
 /** How long a navigation waits for the page's load before it answers anyway. */
 const NAVIGATE_WAIT_MS = 20_000;
@@ -33,8 +34,12 @@ const FRAME_WAIT_MS = 3000;
 const STOP_WAIT_MS = 1000;
 /** How long a tab is given to reach about:blank. */
 const BLANK_WAIT_MS = 5000;
+/** How long a page is given to say where it is: one that holds everything up with a question of its own (confirm) says nothing. */
+const WHERE_WAIT_MS = 5000;
 /** The words of a dialog's button that sends a password box no form holds, as a person reads them. */
 const SEND_WORDS = ["continue", "submit", "confirm", "done", "next", "log in"];
+/** The keys pressKey presses, as DevTools takes them. */
+const KEYS = { Enter: { windowsVirtualKeyCode: 13, text: "\r" }, Backspace: { windowsVirtualKeyCode: 8, text: "" }, Tab: { windowsVirtualKeyCode: 9, text: "" } } as const;
 const CHROMIUM = process.env.SITE_CHROMIUM ?? "/usr/bin/chromium";
 const DISPLAY = ":99";
 
@@ -101,13 +106,32 @@ export async function drawsFrames(send: (method: string, params: Record<string, 
   return result?.value === true;
 }
 
+/**
+ * Where the page `send` reaches is. The name it is registered under is the browser's own reading, by the public suffix
+ * list it ships: a neighbour on a name many share (github.io, com.au) is another site, and such a name, or an IP
+ * address, is under none.
+ */
+export async function whereOf(send: (method: "Page.getFrameTree") => Promise<unknown>): Promise<Where> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Refused("the page does not say where it is")), WHERE_WAIT_MS)));
+  try {
+    const { frameTree: { frame } } = (await Promise.race([send("Page.getFrameTree"), late])) as { frameTree: { frame: { url: string; domainAndRegistry?: string } } };
+    return { address: frame.url, domain: frame.domainAndRegistry ?? "" };
+  } finally {
+    clearTimeout(timer!);
+  }
+}
+
 export class Tab {
   private last: Outline | null = null;
   /** The DOM nodes (by backend id) of every box a login was typed into: an outline writes nothing under them. */
   private readonly typed = new Set<number>();
   private readonly cdp: Cdp;
   private readonly sessionId: string;
-  private readonly targetId: string;
+  /** By host, the name it is registered under, of those `where` found the tab at. */
+  private readonly registeredAs = new Map<string, string>();
+  /** Its DevTools target's id, the same for every program connected to its browser. */
+  readonly targetId: string;
   /** What to stop as the session ends: a launched browser's processes; nothing of an attached one's. */
   readonly processes: readonly ChildProcess[];
 
@@ -204,8 +228,9 @@ export class Tab {
 
   /**
    * A tab of a browser already running, reached at its DevTools address `socket` (ws://127.0.0.1:<port>/devtools/
-   * browser/<id>): the one page of those open that `choose` picks, within `deadlines` (cdp.ts's CdpDeadlines). Only the
-   * card fill takes it (fillCard), and lets it go as it found it.
+   * browser/<id>): the one page of those open that `choose` picks, within `deadlines` (cdp.ts's CdpDeadlines). The card
+   * fill takes it (fillCard), and the live view and the typing watch of a tab its owner finishes (exportBrowser/liveView.ts, handBack.ts); each lets it go
+   * as it found it.
    */
   static async chosenTab(socket: string, choose: (pages: ReadonlyArray<{ targetId: string; url: string }>) => string, deadlines: CdpDeadlines = {}): Promise<Tab> {
     const cdp = await Cdp.overSocket(socket, {}, deadlines);
@@ -220,6 +245,11 @@ export class Tab {
   /** A one-time card typed into the tab's checkout, only where `rule` allows (cardFill.ts); nothing sent. */
   async fillCard(card: OneTimeCard, rule: CardRule): Promise<CardFilled> {
     return fillCard({ cdp: this.cdp, page: this.page, address: async () => (await this.address()).url ?? "" }, card, rule);
+  }
+
+  /** The tab's DevTools session, for the live view and the typing watch of it (exportBrowser/liveView.ts, handBack.ts), each on a connection of its own. */
+  devtools(): { readonly cdp: Cdp; readonly sessionId: string } {
+    return { cdp: this.cdp, sessionId: this.sessionId };
   }
 
   /** Lets an attached browser go (the tab left as it is); a launched one stops with its processes. */
@@ -239,6 +269,18 @@ export class Tab {
   /** The tab's address now; "" when it has none. */
   async url(): Promise<string> {
     return (await this.address()).url ?? "";
+  }
+
+  /** Where the tab is, for whoever must know whose site that is. */
+  async where(): Promise<Where> {
+    const where = await whereOf((method) => this.cdp.send(method, {}, this.sessionId));
+    if (where.domain !== "") this.registeredAs.set(new URL(where.address).hostname, where.domain);
+    return where;
+  }
+
+  /** The names the hosts of `origins` are registered under, of those `where` has found the tab at: the browser says it of no other. */
+  registered(origins: readonly string[]): string[] {
+    return origins.flatMap((origin) => this.registeredAs.get(new URL(origin).hostname) ?? []);
   }
 
   /**
@@ -511,16 +553,123 @@ export class Tab {
     return typeof value === "string" && value ? value : null;
   }
 
+  /** The page's words and the frames it shows, as ownerAsks.ts reads them: a frame off the page or hidden is none. */
+  private async words(): Promise<PageWords> {
+    const expression = `(() => {
+      const shown = (frame) => {
+        const at = frame.getBoundingClientRect();
+        const style = getComputedStyle(frame);
+        return at.width >= 40 && at.height >= 40 && at.right > 0 && at.bottom + scrollY > 0 && style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05;
+      };
+      return { text: (document.body?.innerText ?? "").slice(0, 5000), frames: [...document.querySelectorAll("iframe")].filter(shown).map((frame) => frame.src) };
+    })()`;
+    const { result } = (await this.cdp.send("Runtime.evaluate", { expression, returnByValue: true }, this.sessionId)) as { result?: { value?: PageWords } };
+    // A page that could not be read is not one that asks nothing.
+    if (!result?.value) throw new Refused("the page's words could not be read");
+    return result.value;
+  }
+
+  /**
+   * What the page asks that only its owner can give: a code, when it shows a code box they could type into, else what
+   * its words and frames say (ownerAsks.ts); null when nothing.
+   */
+  async ownersAsk(): Promise<OwnersAsk | null> {
+    try {
+      if ((await this.seen()).boxes.some((box) => usable(box) && kindOf(box) === "code")) return "code";
+    } finally {
+      await this.page.unstyled();
+    }
+    return ownersAsk(await this.words());
+  }
+
+  /** Whether the page asks for a password: it shows a password box a person could type into. */
+  async asksPassword(): Promise<boolean> {
+    try {
+      return (await this.seen()).boxes.some((box) => usable(box) && kindOf(box) === "password");
+    } finally {
+      await this.page.unstyled();
+    }
+  }
+
+  /**
+   * A code its owner gave, typed where the page asks for it (asks.ts's codeRow: its one code box, or a character into each
+   * of one row's), and sent as a sign-in's PIN is (the box given time to send itself, then Enter, then its dialog's
+   * button). A page with no code box of its own, as one that asks in a frame, has it typed into the frame `chosen`, which
+   * the owner picked, while that has the focus, and Enter pressed there. `guard` is asked before each value goes in and
+   * before each send. Whether the page had one place for it: nothing is typed when it had none, or more than one.
+   */
+  async giveCode(code: string, guard: () => Promise<unknown>, chosen: number | null): Promise<boolean> {
+    let boxes: Box[];
+    try {
+      boxes = (await this.seen()).boxes.filter((box) => usable(box) && kindOf(box) === "code");
+    } finally {
+      await this.page.unstyled();
+    }
+    if (boxes.length === 0) {
+      // Asked after the guard each time: the focus may have moved while that was.
+      const isThere = async () => (await guard(), chosen !== null && (await this.focusedFrame()) === chosen);
+      if (!(await isThere())) return false;
+      await this.cdp.send("Input.insertText", { text: code }, this.sessionId);
+      if (await isThere()) await this.pressKey("Enter");
+      return true;
+    }
+    const row = codeRow(boxes, code);
+    if (!row) return false;
+    for (const [n, box] of row.entries()) {
+      await guard();
+      await this.page.typeInto({ backendNodeId: box.backend }, row.length === 1 ? code : code[n]!);
+    }
+    const last = row.at(-1)!.backend;
+    const still = () => this.page.holds({ backendNodeId: last }).catch(() => false);
+    await sleep(SIGN_IN_TIMES.selfSendMs);
+    if (!(await still())) return true;
+    await guard();
+    if (await this.page.pressEnterIn({ backendNodeId: last })) {
+      await sleep(SIGN_IN_TIMES.buttonMs);
+      if (await still()) {
+        await guard();
+        if (await still()) await this.pressSendButtonOf(last);
+      }
+    }
+    return true;
+  }
+
+  /** The frame with the page's focus, by its element's backend id; null when none has it. */
+  async focusedFrame(): Promise<number | null> {
+    const expression = `(() => {
+      let at = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      return at?.matches("iframe, frame") ? at : null;
+    })()`;
+    const { result } = (await this.cdp.send("Runtime.evaluate", { expression }, this.sessionId)) as { result?: { objectId?: string } };
+    if (!result?.objectId) return null;
+    const { node } = (await this.cdp.send("DOM.describeNode", { objectId: result.objectId }, this.sessionId)) as { node: { backendNodeId: number } };
+    await this.cdp.send("Runtime.releaseObject", { objectId: result.objectId }, this.sessionId).catch(() => {});
+    return node.backendNodeId;
+  }
+
+  /** A key pressed and let go wherever the page's focus is. */
+  async pressKey(key: "Enter" | "Backspace" | "Tab"): Promise<void> {
+    const { windowsVirtualKeyCode, text } = KEYS[key];
+    const down = { key, code: key, windowsVirtualKeyCode };
+    await this.cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...down }, this.sessionId);
+    if (text) await this.cdp.send("Input.dispatchKeyEvent", { type: "char", key, text }, this.sessionId);
+    await this.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...down }, this.sessionId);
+  }
+
   /** The tab as the sign-in loop drives it (signIn.ts's SignInPage): a box is cleared only with the focus on it, so no key meant for it lands anywhere else. */
   private signInPage(): SignInPage {
     return {
       address: async () => (await this.address()).url ?? "",
+      where: () => this.where(),
+      registered: (origins) => this.registered(origins),
       seen: () => this.seen(),
       alerts: (within) => this.alerts(within),
       type: async (box, value) => void (await this.page.typeInto({ backendNodeId: box }, value)),
       enter: (box) => this.page.pressEnterIn({ backendNodeId: box }),
       pressSend: (box) => this.pressSendButtonOf(box),
       clear: (box) => this.page.clear({ backendNodeId: box }),
+      owners: async () => ownersAsk(await this.words()),
     };
   }
 

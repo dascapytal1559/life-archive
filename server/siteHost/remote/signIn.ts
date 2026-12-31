@@ -7,6 +7,9 @@
 //   a username and password       type both, send
 //   a password                    type it, send, wait for the page to change
 //   a code                        a PIN's login: type it into its dialog; a password's: a stop, the owner's to give
+//   no box, but a tap in the      a stop, the owner's to give (ownerAsks.ts), read only on a page its owner named as a
+//   site's app, a puzzle, or      sign-in's (alerts: "page"), whether or not anything was typed yet
+//   "was this you?"
 //   after the password or PIN,    accepted: the page took it
 //   nothing more is asked
 //
@@ -44,15 +47,25 @@
 import { type Asks, asks, type Box, boxesOf, type Clean, type Reading, readingKey, type Seen, shows, type Want } from "./asks.ts";
 import { Refused } from "./cdp.ts";
 import { refusedAt, type SavedLogin } from "./login.ts";
+import type { OwnersAsk } from "./ownerAsks.ts";
 import { type LoginPolicy, policyProblem } from "./seal.ts";
 
 /** What a sign-in typed, in order: names, never values. */
 export type Typed = "username" | "password" | "pin";
 
+/** Where a tab is: its address, and the name its host is registered under ("example.com" for verify.example.com), "" when it is under none (browser.ts's whereOf). */
+export interface Where {
+  readonly address: string;
+  readonly domain: string;
+}
+
 /** A page, as the loop drives it: boxes named by their backend ids (asks.ts's Box). */
 export interface SignInPage {
   /** The tab's address now; "" when it has none. */
   readonly address: () => Promise<string>;
+  readonly where: () => Promise<Where>;
+  /** The names the hosts of `origins` are registered under, of those the tab was seen at. */
+  readonly registered: (origins: readonly string[]) => string[];
   /** The page's boxes and dialogs, as facts. */
   readonly seen: () => Promise<Seen>;
   /** The words of the alerts the page shows, inside the dialog or form `within`, or anywhere in the page when null; null when it shows none. */
@@ -65,6 +78,8 @@ export interface SignInPage {
   readonly pressSend: (box: number) => Promise<void>;
   /** What a box holds taken away, when the focus will go on it; whether it was. */
   readonly clear: (box: number) => Promise<boolean>;
+  /** What a page with no box to answer asks that only its owner can give (ownerAsks.ts); null when nothing. */
+  readonly owners: () => Promise<Exclude<OwnersAsk, "sign-in"> | null>;
 }
 
 /** The loop's waits. */
@@ -128,8 +143,8 @@ export interface SignInAnswer {
   readonly why: string;
   /** A stop's: what the page showed (asks.ts's shows, and its alert's words). */
   readonly shows?: string;
-  /** A stop that is the owner's to finish: the page asks for something no saved login holds (a code). */
-  readonly owners?: true;
+  /** A stop that is the owner's to finish: what the page asks that no saved login holds. */
+  readonly owners?: OwnersAsk;
 }
 
 /** What a page asks, with no login in hand. */
@@ -143,9 +158,14 @@ export interface Look {
   readonly shows: string;
   /** The words of the alert it showed, when it showed one, kept apart: no login is in hand to take a username out of them. */
   readonly says?: string;
-  readonly owners?: true;
+  /** What it asks that only its owner can give. */
+  readonly owners?: OwnersAsk;
   /** The tab is at an address the login is not for. */
   readonly elsewhere?: true;
+  /** The tab is at another site than the login's, and that one asks for something only a person can give. */
+  readonly anothers?: true;
+  /** The page could not be read, so what else this says of it is not known. */
+  readonly unread?: true;
 }
 
 /** Where a login may be typed: a sealed login's, or its rule's before it is handed over. */
@@ -171,6 +191,26 @@ function atSealedOrigin(sealed: SealedFor, address: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** A site: where it is, and the names it is registered under, as far as they are known. */
+export interface Site {
+  readonly origins: readonly string[];
+  /** Never worked out from an origin's own letters: s3.amazonaws.com is a name others register under, amazonaws.com is not theirs. */
+  readonly domains: readonly string[];
+}
+
+/**
+ * Whether a tab is on `site`: at one of its hosts, or at another registered under a name of the site's, where it may ask
+ * its owner for a code though a login goes only where it is sealed. A site whose names are not known has its own hosts alone.
+ */
+export function onItsSite({ origins, domains }: Site, { address, domain }: Where): boolean {
+  if (!URL.canParse(address)) return false;
+  const { protocol, hostname } = new URL(address);
+  return origins.some((origin) => {
+    const own = new URL(origin);
+    return own.protocol === protocol && (own.hostname === hostname || (domain !== "" && domains.includes(domain)));
+  });
 }
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -209,9 +249,11 @@ interface Ended {
   /** What the page showed of its boxes alone, and the words of its alert, apart. */
   readonly boxes: string;
   readonly says: string | null;
-  readonly owners: boolean;
+  readonly owners: OwnersAsk | null;
   /** The tab was last read at an address the login is not for. */
   readonly elsewhere: boolean;
+  readonly unread: boolean;
+  readonly anothers: boolean;
 }
 
 /** What was sent, and what the page asked when it was: while it still asks the same, the page has not changed. */
@@ -228,6 +270,15 @@ interface Sent {
   /** Whether the page has said something new in its alerts since (saidAnew), once seen: words gone again since still count. */
   answered: boolean;
 }
+
+/** Why a page that asks its owner alone is a stop. */
+const OWNERS_WORDS: Record<Exclude<OwnersAsk, "sign-in">, string> = {
+  code: "the page asks for a code: the owner's to give",
+  app: "the page waits for a tap in the site's own app: the owner's to give",
+  puzzle: "the page shows a puzzle: the owner's to solve",
+  check: "the page asks whether it is them: the owner's to answer",
+  other: "the page asks for something only the owner can give",
+};
 
 /** The loop (see the top): with `login` null, it ends "ready" where a sign-in would first type. */
 async function converse(page: SignInPage, sealed: SealedFor, want: Want, login: SavedLogin | null, options: SignInOptions): Promise<Ended> {
@@ -284,8 +335,12 @@ async function converse(page: SignInPage, sealed: SealedFor, want: Want, login: 
   let since = Date.now();
   let quiet: number | null = null;
   let last: { address: string; seen: Seen; reading: Reading; off: string | null } | null = null;
+  /** The page could not be read as it ended: what it asks is not known, whatever was read before. */
+  let unread = false;
+  /** Another site asks for what only a person can give. */
+  let anothers = false;
 
-  const end = async (how: Ended["end"], told: string, owners = false): Promise<Ended> => {
+  const end = async (how: Ended["end"], told: string, owners: OwnersAsk | null = null): Promise<Ended> => {
     let why = told;
     // Nothing of the secret is left in a box the page kept.
     if (how === "stopped" && secretBoxes && (await uncleared(secretBoxes)).some((box) => !said.has(box))) why = `${why}; the ${secret} could not be cleared from its box (the browser could not be asked, the focus would not go on it, or it did not read back empty), so it may still be there`;
@@ -296,26 +351,36 @@ async function converse(page: SignInPage, sealed: SealedFor, want: Want, login: 
     const alert = how === "stopped" && (options.alerts === "page" || part !== null) ? await page.alerts(options.alerts === "page" ? null : part).catch(() => null) : null;
     const boxes = last ? shows(last.seen, clean) : "the page was not read";
     const says = alert ? JSON.stringify(clean(alert.replace(/\s+/g, " ").trim()).slice(0, 200)) : null;
-    return { end: how, why: scrubbed(why, login), asks: last?.reading.asks ?? "nothing", page: typedAt ?? now, after: typedAt !== null && now !== typedAt ? now : null, typed, typedOn: [...typedOn].filter((one): one is string => one !== null), shows: says ? `${boxes}; it says ${says}` : boxes, boxes, says, owners, elsewhere: (last?.off ?? null) !== null };
+    return { end: how, why: scrubbed(why, login), asks: last?.reading.asks ?? "nothing", page: typedAt ?? now, after: typedAt !== null && now !== typedAt ? now : null, typed, typedOn: [...typedOn].filter((one): one is string => one !== null), shows: says ? `${boxes}; it says ${says}` : boxes, boxes, says, owners, elsewhere: (last?.off ?? null) !== null, unread, anothers };
   };
 
   for (;;) {
     const limit = typed.length > 0 ? times.stepMs : times.firstMs;
     let address: string;
     let seen: Seen;
+    let off: string | null;
+    // Where the login may not be typed, a code is still asked: a site may verify at an address of its own. Its owner is
+    // told of the login's site by name, so what another site asks is never passed on as that one's.
+    let another: boolean;
     try {
       address = await page.address();
       seen = await page.seen();
+      off = refusedAt(sealed, address);
+      // Asked at the login's own pages too: that is what tells the name they are registered under.
+      const where = await page.where();
+      another = off !== null && !onItsSite({ origins: sealed.origins, domains: page.registered(sealed.origins) }, where);
     } catch (error) {
       // A page between two documents cannot be read: looked at again, up to the deadline.
-      if (Date.now() - (sent?.at ?? since) > limit) return end("stopped", `the page could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      if (Date.now() - (sent?.at ?? since) > limit) {
+        unread = true;
+        return end("stopped", `the page could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      }
       await sleep(times.everyMs);
       continue;
     }
     // Once the password or PIN is sent, the page is read only by what is new in it and what it asked with: a page
     // behind a dialog keeps boxes of its own, which ask nothing of a sign-in.
     const reading = asks(known ? { ...seen, boxes: seen.boxes.filter((box) => !known!.has(box.backend)) } : seen, want, clean);
-    const off = refusedAt(sealed, address);
     last = { address, seen, reading, off };
     const key = off ? "off" : readingKey(reading);
 
@@ -353,6 +418,39 @@ async function converse(page: SignInPage, sealed: SealedFor, want: Want, login: 
     const elsewhere = secretBoxes !== null && reading.asks === "username" && !usernameBoxes.has(reading.username!.backend) && !typedOn.has(placeOf(address));
 
     if (off !== null || reading.asks === "nothing" || elsewhere) {
+      if (off !== null && reading.asks === "code" && want.kind === "password") {
+        if (settled && another) {
+          anothers = true;
+          return end("stopped", `${off}, and that page asks for a code: another site's, so nobody is asked for it`);
+        }
+        if (settled) return end("stopped", `${secretBoxes ? "the page took the password and now" : "the page"} asks for a code, which this login does not hold (${reading.why}): the owner's to give`, "code");
+        await sleep(times.everyMs);
+        continue;
+      }
+      if (options.alerts === "page" && reading.asks === "nothing") {
+        let owners: Awaited<ReturnType<SignInPage["owners"]>>;
+        try {
+          owners = await page.owners();
+        } catch (error) {
+          // Not read is not asked nothing: no quiet is counted on it.
+          quiet = null;
+          if (waited > limit) {
+            unread = true;
+            return end("stopped", `the page could not be read: ${error instanceof Error ? error.message : String(error)}`);
+          }
+          await sleep(times.everyMs);
+          continue;
+        }
+        if (owners !== null && settled && another) {
+          anothers = true;
+          return end("stopped", `${off}, and that page asks for something only a person can give: another site's, so nobody is asked for it`);
+        }
+        if (owners !== null && settled) return end("stopped", OWNERS_WORDS[owners], owners);
+        if (owners !== null) {
+          await sleep(times.everyMs);
+          continue;
+        }
+      }
       if (secretBoxes) {
         quiet ??= Date.now();
         const left = off !== null || placeOf(address) !== typedAt;
@@ -381,10 +479,10 @@ async function converse(page: SignInPage, sealed: SealedFor, want: Want, login: 
 
     // The page asks, and has for two looks running.
     if (secretBoxes) {
-      if (reading.asks === "code" && want.kind === "password") return end("stopped", `the page took the password and now asks for a code, which this login does not hold (${reading.why}): the owner's to give`, true);
+      if (reading.asks === "code" && want.kind === "password") return end("stopped", `the page took the password and now asks for a code, which this login does not hold (${reading.why}): the owner's to give`, "code");
       return end("stopped", askedAgain(reading));
     }
-    if (reading.asks === "code" && want.kind === "password") return end("stopped", `the page asks for a code, which this login does not hold (${reading.why}): the owner's to give`, true);
+    if (reading.asks === "code" && want.kind === "password") return end("stopped", `the page asks for a code, which this login does not hold (${reading.why}): the owner's to give`, "code");
     if (login === null) return end("ready", reading.why);
     if (options.withSecret && !reading.password && !reading.code) return end("stopped", `the page asks only for a ${reading.asks}, not the ${secret}: this sign-in types only where the ${secret} is asked`);
 
@@ -485,12 +583,12 @@ export async function signIn(page: SignInPage, login: SavedLogin, options: SignI
     typedOn: ended.typedOn,
     why: ended.why,
     ...(ended.end === "accepted" ? {} : { shows: ended.shows }),
-    ...(ended.owners ? { owners: true as const } : {}),
+    ...(ended.owners ? { owners: ended.owners } : {}),
   };
 }
 
 /** What `page` asks of a login that is `want`, sealed for `sealed`, with none in hand: nothing is typed. */
 export async function look(page: SignInPage, sealed: SealedFor, want: Want, options: SignInOptions = {}): Promise<Look> {
   const ended = await converse(page, sealed, want, null, options);
-  return { ready: ended.end === "ready", asks: ended.asks, why: ended.why, page: ended.page, shows: ended.boxes, ...(ended.says ? { says: ended.says } : {}), ...(ended.owners ? { owners: true as const } : {}), ...(ended.elsewhere ? { elsewhere: true as const } : {}) };
+  return { ready: ended.end === "ready", asks: ended.asks, why: ended.why, page: ended.page, shows: ended.boxes, ...(ended.says ? { says: ended.says } : {}), ...(ended.owners ? { owners: ended.owners } : {}), ...(ended.elsewhere ? { elsewhere: true as const } : {}), ...(ended.unread ? { unread: true as const } : {}), ...(ended.anothers ? { anothers: true as const } : {}) };
 }

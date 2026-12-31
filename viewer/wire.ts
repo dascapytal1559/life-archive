@@ -38,7 +38,7 @@ export const MODULE_PAGES = `${VIEWER_BASE}/pages`;
  * server/archive/server.test.ts fails when viewer/ has a folder this does not name. No page of the console's may be
  * keyed as one of them (server/modules/installed.ts).
  */
-export const VITE_TREES: readonly string[] = ["@vite", "@id", "@fs", "@react-refresh", "node_modules", "console", "demo", "maps", "modulesPage", "skin", "sources", "ui"];
+export const VITE_TREES: readonly string[] = ["@vite", "@id", "@fs", "@react-refresh", "node_modules", "console", "demo", "maps", "modulesPage", "skin", "sources", "stopPage", "ui"];
 
 /** Where the page asks what it is told as it opens. */
 export const SETTINGS_API = `${API_BASE}/settings`;

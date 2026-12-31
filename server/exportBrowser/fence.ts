@@ -16,8 +16,9 @@
 //      A tab left blank is given an address of its own first (findableAddress), to be told from other blank tabs.
 //
 // Only then does the sign-in answer. A check that finds another connection, or any step that fails, types nothing more
-// and says why; the door opens again however it ended (a scope's finalizers, which run on a failure and an
-// interruption too), and it is never typed into with the door open.
+// and says why; the door opens again when it failed or was interrupted too (a scope's finalizers), and it is never typed
+// into with the door open. Only a defect leaves it shut for good: a tab that could not be cleared of what its owner typed
+// (handBack.ts's TabNotCleared), or anything else nobody foresaw. The session then ends (agents.ts).
 //
 // What the fence does not do: keep out an agent with a shell that sets out to break the rules. Such a one can open
 // DevTools' own port between two checks, or read the vault's files as its owner can.
@@ -25,7 +26,7 @@
 import { Effect, Exit } from "effect";
 import type { RequestWatch } from "../siteHost/remote/browser.ts";
 import { VaultRefused } from "../siteHost/vault.ts";
-import { type Client, clientsOf } from "./clients.ts";
+import { type Client, onlyUs } from "./clients.ts";
 import type { Door } from "./door.ts";
 
 /** How long a sign-in's requests are given to end, once it has, before they are cancelled and its tab sent to about:blank. */
@@ -63,10 +64,6 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 const refused = (error: unknown) => (error instanceof VaultRefused ? error : new VaultRefused({ message: error instanceof Error ? error.message : String(error) }));
 
-/** Processes, by name and number, in words. */
-const named = (clients: readonly Client[]): string =>
-  [...new Map(clients.map((client) => [client.pid ?? client.command, client])).values()].map((client) => (client.pid === null ? client.command : `${client.command || "a process"} (process ${client.pid})`)).join(", ");
-
 /**
  * `sign` run inside the fence (see the top), handed the holder's tab and the check to ask before each value and send:
  * what it answered, or why it stopped. Fails with VaultRefused when the check finds another connection before anything
@@ -75,7 +72,6 @@ const named = (clients: readonly Client[]): string =>
 export const fenced = <T extends FenceTab, A, R>(fence: Fence<T>, sign: (tab: T, guard: () => Promise<void>) => Effect.Effect<A, VaultRefused, R>): Effect.Effect<A, VaultRefused, R> =>
   Effect.gen(function* () {
     const { door, devtoolsPort, say } = fence;
-    const clients = fence.clients ?? clientsOf;
     const settleMs = fence.settleMs ?? SETTLE_MS;
     /** What the door said: how many connections it cut, and held meanwhile. */
     let cut = 0;
@@ -85,20 +81,18 @@ export const fenced = <T extends FenceTab, A, R>(fence: Fence<T>, sign: (tab: T,
 
     const check = async () => {
       if (!door.isShut() || door.relaying() > 0) throw new Error("the agents' door is not shut");
-      const seen = await clients(devtoolsPort);
-      if (!seen.some((client) => client.pid === process.pid)) throw new Error("the check of who is connected to the browser's DevTools did not see even this holder's own connection, so it cannot be trusted to see another's");
-      const others = seen.filter((client) => client.pid !== process.pid);
-      if (others.length > 0) throw new Error(`another program is connected to the browser's DevTools, past the agents' door: ${named(others)}. Stop it (a script, or a tool pointed at the browser's own port) and sign in again`);
+      await onlyUs(devtoolsPort, fence.clients);
     };
 
     const exit = yield* Effect.exit(Effect.scoped(Effect.gen(function* () {
-      // 1. The door shut, and opened again however this ends (6).
+      // 1. The door shut, and opened again as this ends (6), but on a defect.
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           ({ cut } = door.shut());
           say(`the agents' door is shut: ${cut === 0 ? "no connection of the agent's was open" : `${plural(cut, "connection")} of the agent's cut`}, and a new one waits until it opens`);
         }),
-        () => Effect.sync(() => {
+        (_, ended) => Effect.sync(() => {
+          if (Exit.hasDies(ended)) return say("the agents' door stays shut: the tab may still hold what its owner typed");
           ({ held } = door.open());
           say(`the agents' door is open again${held > 0 ? `: ${plural(held, "connection")} held meanwhile let through` : ""}`);
         }),
@@ -142,7 +136,7 @@ export const fenced = <T extends FenceTab, A, R>(fence: Fence<T>, sign: (tab: T,
 
     // 7. The agent's tool given its tab back, when the door cut or held a connection of its.
     const at = address;
-    if (!Exit.hasInterrupts(exit) && cut + held > 0 && at) {
+    if (!Exit.hasInterrupts(exit) && !door.isShut() && cut + held > 0 && at) {
       say(yield* Effect.promise(() => fence.handBack(at).catch((error: unknown) => `the agent's tool could not be handed its tab back: ${error instanceof Error ? error.message : String(error)}`)));
     }
     return yield* exit;

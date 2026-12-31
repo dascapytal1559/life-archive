@@ -4,7 +4,7 @@
 // the words of the calls held there. Two made-up homes in one folder; the stand-in for ssh runs what it is sent on the other.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -16,7 +16,8 @@ import { INFINITARY_FILED_KEY, openAiUsage } from "./db.ts";
 import { stagingFolder, transcriptsFolder } from "./folders.ts";
 import { INFINITARY_TAKE } from "./infinitary.ts";
 import { takeFromComputer } from "./nightlyComputers.ts";
-import { captureTranscripts, type SourceIndex, storedBytes } from "./transcripts.ts";
+import { recordsOf } from "../testing/transcriptRecords.ts";
+import { captureTranscripts, storedBytes } from "./transcripts.ts";
 import { usageAnswer } from "./usage.ts";
 import { otherComputersSources, warehouseSources } from "./warehouse/sources.ts";
 import { importWarehouse } from "./warehouse/warehouse.ts";
@@ -65,9 +66,8 @@ const put = (home: string, rel: string, text: string) => {
   writeFileSync(join(home, rel), text);
 };
 const night = (more: object = {}) => runPromise(takeFromComputer({ dataDir, computer: COMPUTER, ssh, minFreeBytes: 0, log: (line) => said.push(line), ...more }));
-/** Where a source's index is kept. Its name written out whole reads as an email address, which the night's privacy check stops. */
-const indexFile = (source: string) => join(transcriptsFolder(dataDir), `${source}@${COMPUTER.name}.json`);
-const index = (): SourceIndex["files"] => (JSON.parse(readFileSync(indexFile("claude-infinitary"), "utf8")) as SourceIndex).files;
+/** What is kept of a source of the other computer's. Its name written out whole reads as an email address, which the night's privacy check stops. */
+const index = (source = "claude-infinitary") => recordsOf(dataDir, `${source}@${COMPUTER.name}`).index.files;
 const kept = (rel: string) => storedBytes(join(transcriptsFolder(dataDir), "claude-infinitary@garden-server", `${rel}.zst`)).toString();
 const warehouse = () => Effect.runPromise(importWarehouse({
   db, dataDir, connector: { roots: [], projects: [] }, lockDir: join(root, "lock"), now: () => NOW,
@@ -135,7 +135,7 @@ afterEach(() => {
 
 it("brings only what the archive has less of, each session then counted once and its tokens the ledger's", async () => {
   expect(await night({ dryRun: true })).toBe(0);
-  expect(existsSync(indexFile("claude-infinitary"))).toBe(false);
+  expect(index()).toEqual({});
   expect(await night()).toBe(0);
   const brought = Object.keys(THERE).filter((rel) => rel !== `${PROJECT}/${WHOLE}.jsonl` && !rel.includes("credentials")).sort();
   expect(Object.keys(index()).sort()).toEqual(brought);
@@ -174,7 +174,7 @@ it("brings nothing twice, follows a file that grew, and keeps one deleted there"
 it("files nothing of a bundle cut short, keeps those before it, and takes the rest the next time", async () => {
   writeFileSync(join(root, "cut"), "");
   await expect(night()).rejects.toThrow("the copy was cut off");
-  expect(existsSync(indexFile("claude-infinitary"))).toBe(false);
+  expect(index()).toEqual({});
   rmSync(join(root, "cut"));
   // A bundle a file.
   expect(await night({ bundleBytes: 1 })).toBe(0);
@@ -212,7 +212,7 @@ it.skipIf(spawnSync("sqlite3", ["-version"]).error)("keeps the calls held there 
   callsThere({ "7be2-shed": "Is the shed roof sealed?" });
   put(data, "calls/7be2-shed.wav", "RIFF");
   await night();
-  expect(readFileSync(indexFile("infinitary"), "utf8")).toContain('"calls/7be2-shed.wav"');
+  expect(Object.keys(index("infinitary"))).toContain("calls/7be2-shed.wav");
   // This computer's own Infinitary, which has one call more.
   put(here, "firstmate.db", "");
   const own = new DatabaseSync(join(here, "firstmate.db"));
@@ -235,7 +235,7 @@ it("takes a conversation compressed there as the plain file it was: none the arc
   const conversation = (id: string) => `crewmates/3a4b5c6d/sessions/${id}.jsonl`;
   const putThere = (id: string, text: string) => put(data, conversation(id), text);
   const file = "infinitary@garden-server";
-  const files = () => (JSON.parse(readFileSync(join(transcriptsFolder(dataDir), `${file}.json`), "utf8")) as SourceIndex).files;
+  const files = () => index("infinitary");
   putThere(WHOLE, session(WHOLE, 0));
   putThere(UNKEPT, session(UNKEPT, 8));
   putThere(LATER, session(LATER, 12));

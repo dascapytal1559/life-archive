@@ -26,7 +26,12 @@
 //   report             one event, appended to events.jsonl with an id, the time and the plan's round; a `files` list
 //                      of the reported platform's downloads, each given its size and SHA-256, and kept as the
 //                      downloads keep them, all or none, before the event naming them is written
-//   wait               a pause of up to a minute
+//   wait               a pause of up to a minute, cut short when a stop its owner was finishing is over
+//
+// Where the bridge can ask the owner itself (BridgeOptions.ownerStop, this Mac's), a needs-user report does: until they
+// have finished, no tool of the round's reaches the page, and `wait` says how that ended. A stop that fails leaves it
+// so for good: the tab may still hold what they typed, and the round is told to end. The report's event says `asked` when
+// it did, and only then.
 //
 // One call at a time, in the order they came, whatever the transport: no two calls ever drive the tab at once. A
 // JSON-RPC batch is not taken (MCP has none). Each call is said, by its name and how it went (refused, a fill's
@@ -91,9 +96,27 @@ export interface BridgeOptions {
   readonly tab: () => Promise<Tab>;
   /** The logins handed to this round. */
   readonly logins: LoginSource;
+  /**
+   * What asks the owner for what a round stopped at (its report's `stop` and `platform`), on the tab as it stands, and
+   * answers whether they finished it: once the tab holds nothing they typed, and failing when it may hold any still.
+   * Null when that stop is not for them to finish on the page. With no `tab`, which could not be had, a stop that is
+   * ends not finished, and they are asked for nothing: nobody knows what its page asks.
+   */
+  readonly ownerStop?: (stop: { readonly stop: string; readonly platform: string; readonly tab: Tab | null }) => (() => Promise<{ readonly finished: boolean }>) | null;
   /** Where each call is said. */
   readonly say: (line: string) => void;
 }
+
+/** The tools that reach the page: refused while its owner is finishing a stop on it. */
+const ON_THE_PAGE: ReadonlySet<string> = new Set(["open_page", "read_page", "click", "type_text", "reenter_password", "enter_pin"]);
+
+/** A stop its owner is asked for: over once it says how it ended. */
+interface AskedStop {
+  readonly over: Promise<unknown>;
+  end: "finished" | "not finished" | "not cleared" | null;
+}
+
+const NOT_CLEARED = "the page could not be cleared of what the captain typed, so nothing reaches it again this round: report `round`, and end";
 
 export interface RoundBridge {
   readonly tools: ReadonlyArray<{ name: string; description: string; inputSchema: object }>;
@@ -133,6 +156,28 @@ export function roundBridge(options: BridgeOptions): RoundBridge {
   let tab: Tab | null = null;
   const theTab = async () => (tab ??= await options.tab());
 
+  /** The stop its owner is finishing, or finished since the round last waited. */
+  let stopped: AskedStop | null = null;
+  /** Whether the owner is asked for `stop` by the stop itself, which then says how it ended. Refused while the round has not heard how the one before ended: reported again, it would be asked for twice, or after they had given it. */
+  const askOwner = async (stop: string, platform: string): Promise<boolean> => {
+    if (!options.ownerStop) return false;
+    const on = await theTab().catch(() => null);
+    const asking = options.ownerStop({ stop, platform, tab: on });
+    if (!asking) return false;
+    if (stopped?.end === "not cleared") throw new Refused(NOT_CLEARED);
+    if (stopped) throw new Refused("the captain was already asked for what the page shows: `wait` until it answers how that ended");
+    const now: AskedStop = {
+      end: null,
+      over: asking().then(({ finished }) => {
+        now.end = finished ? "finished" : "not finished";
+      }, () => {
+        now.end = "not cleared";
+      }),
+    };
+    stopped = now;
+    return true;
+  };
+
   let queue: Promise<unknown> = Promise.resolve();
   /** `work` run once every call before it has ended. */
   const inTurn = <A>(work: () => Promise<A>): Promise<A> => {
@@ -167,6 +212,8 @@ export function roundBridge(options: BridgeOptions): RoundBridge {
       if (!/^[a-z]{2,12}$/.test(key) || (typeof value !== "string" && typeof value !== "number")) throw new Refused(`${key} is not a field an event takes`);
       event[key] = typeof value === "string" ? value.slice(0, 200) : value;
     }
+    // Its owner is told of the stop by its platform's own name, so a name of the round's making is refused, not passed on.
+    if (kind === "needs-user" && options.ownerStop && (typeof rest.platform !== "string" || !Object.hasOwn(rules.files, rest.platform))) throw new Refused(`a stop is reported with its platform, one of ${Object.keys(rules.files).join(", ")}`);
     let written = async () => {};
     if (files !== undefined) {
       if (!Array.isArray(files) || files.length === 0) throw new Refused("files is a list of the downloads' names");
@@ -189,6 +236,8 @@ export function roundBridge(options: BridgeOptions): RoundBridge {
     }
     const round = (readJson(ROUND_FILES.plan) as { round?: unknown } | null)?.round;
     if (typeof round === "string") event.round = round;
+    // Asked first, so the event says whether it was: whoever collects the events tells the owner of the stops that were not. A field of the round's own is never true.
+    if (kind === "needs-user" && typeof rest.stop === "string" && typeof rest.platform === "string" && (await askOwner(rest.stop, rest.platform))) event.asked = true;
     await appendFile(join(folder, ROUND_FILES.events), `${JSON.stringify(event)}\n`);
     await written();
     return { written: event.id as string };
@@ -234,6 +283,8 @@ export function roundBridge(options: BridgeOptions): RoundBridge {
   }
 
   async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
+    if (stopped?.end === null && ON_THE_PAGE.has(name)) throw new Refused("the captain is finishing what the page asked: `wait` until it answers that they have, or that they did not");
+    if (stopped?.end === "not cleared" && (ON_THE_PAGE.has(name) || name === "wait")) throw new Refused(NOT_CLEARED);
     switch (name) {
       case "plan":
         return { plan: readJson(ROUND_FILES.plan), settings: readJson(ROUND_FILES.settings) };
@@ -265,8 +316,14 @@ export function roundBridge(options: BridgeOptions): RoundBridge {
         return report(args);
       case "wait": {
         const seconds = Math.min(60, Math.max(1, Number(args.seconds) || 1));
-        await new Promise((done) => setTimeout(done, seconds * 1000));
-        return { waited: seconds };
+        const asked = stopped;
+        let timer: ReturnType<typeof setTimeout>;
+        await Promise.race([new Promise((done) => (timer = setTimeout(done, seconds * 1000))), ...(asked ? [asked.over] : [])]);
+        clearTimeout(timer!);
+        if (!asked) return { waited: seconds };
+        if (asked.end === "not cleared") return run(name, args);
+        if (asked.end !== null) stopped = null;
+        return { waited: seconds, captain: asked.end ?? "still at it" };
       }
       default:
         throw new Refused(`there is no tool ${name}`);
@@ -302,7 +359,7 @@ export function roundBridge(options: BridgeOptions): RoundBridge {
       description: `Write one event, as the playbook says: kind, platform and its fields (from, to, stop, until, detail); for a download, files: the names of every part${downloads.told.report}.`,
       inputSchema: object({ kind: { type: "string" }, platform: { type: "string" }, files: { type: "array", items: { type: "string" } } }, ["kind"]),
     },
-    { name: "wait", description: "Wait up to 60 seconds.", inputSchema: object({ seconds: { type: "number" } }, ["seconds"]) },
+    { name: "wait", description: "Wait up to 60 seconds. After a needs-user report it says how the captain is getting on, as `captain`: `still at it` (the page is theirs: wait again), `finished`, or `not finished` in time.", inputSchema: object({ seconds: { type: "number" } }, ["seconds"]) },
   ];
 
   async function answer(message: unknown): Promise<object | null> {

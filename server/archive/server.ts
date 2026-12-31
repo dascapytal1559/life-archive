@@ -11,8 +11,8 @@
 // (/life-archive/api/sources, server/sources/http.ts), the Modules page's (/life-archive/api/modules,
 // server/viewer/pageSettings.ts's moduleListRoute, answered whether or not the archive opened), the archive's copy of the rail's order
 // (/life-archive/api/rail-order, server/viewer/railOrder.ts), the tables' edits (/life-archive/api/edits,
-// server/edits/http.ts), the agents' MCP door (/life-archive/mcp, server/mcp/http.ts) and the console's page at its own
-// addresses (/life-archive/ and a step below it, each of its pages: consoleAnswers), and nothing else, to Host names it
+// server/edits/http.ts), a waiting stop's page (/life-archive/stop/<its link's token>, stop.ts), the agents' MCP door
+// (/life-archive/mcp, server/mcp/http.ts) and the console's page at its own addresses (/life-archive/ and a step below it, each of its pages: consoleAnswers), and nothing else, to Host names it
 // admits.
 //
 // In this order: the core's own routes first (CORE_ROUTES, a table the dispatch walks), then the modules' mounts, the
@@ -33,6 +33,7 @@ import { MCP_PATH } from "../mcp/http.ts";
 import { CONSOLE_PATH, isSlug } from "../../viewer/console/address.ts";
 import { CORE_PAGES } from "../../viewer/console/corePages.ts";
 import { EDITS_API } from "../../viewer/editWire.ts";
+import { STOP_PATH } from "../../viewer/stopWire.ts";
 import { MODULE_LIST_API } from "../../viewer/modulesWire.ts";
 import { SOURCES_API } from "../../viewer/sourcesWire.ts";
 import { RAIL_ORDER_API } from "../../viewer/railWire.ts";
@@ -73,6 +74,8 @@ export interface ViewerHandlers {
   mounts?: readonly Mount[];
   /** The modules' pages (sdk/server.ts's `page`). */
   pages?: readonly ModulePage[];
+  /** A stop of the export browser's that waits for its owner (server/archive/stop.ts), below STOP_PATH. */
+  stop?: ApiHandler;
   /** The agents' MCP door (server/mcp/http.ts), at MCP_PATH. */
   mcp?: ApiHandler;
   /**
@@ -86,7 +89,7 @@ export interface ViewerHandlers {
 const under = (path: string, at: string) => path === at || path.startsWith(`${at}/`);
 
 /** The core's own handlers, each answering one of its routes (CORE_ROUTES). */
-type CoreHandler = "settings" | "mcp" | "modules" | "moduleList" | "sources" | "railOrder" | "edits";
+type CoreHandler = "settings" | "mcp" | "modules" | "moduleList" | "sources" | "railOrder" | "edits" | "stop";
 
 /**
  * One of the core's own routes: its address, what of it it answers (the address `itself` alone, its `tree`, the address
@@ -110,6 +113,7 @@ export const CORE_ROUTES: readonly CoreRoute[] = [
   { path: SOURCES_API, answers: "itself", handler: "sources" },
   { path: RAIL_ORDER_API, answers: "itself", handler: "railOrder" },
   { path: EDITS_API, answers: "tree", handler: "edits" },
+  { path: STOP_PATH, answers: "below", handler: "stop" },
 ];
 
 /**

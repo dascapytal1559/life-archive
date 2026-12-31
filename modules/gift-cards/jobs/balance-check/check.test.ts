@@ -29,7 +29,9 @@ function standIn(script: Script) {
   let pressed = false;
   let closed = false;
   const page: PageDriver = {
+    targetId: "made-up",
     place: () => script.place ?? ADDRESS,
+    where: async () => ({ address: script.place ?? ADDRESS, domain: "" }),
     open: async (url) => void calls.push(`open ${url}`),
     shown: async () => ({ boxes: script.boxes ?? [COLES.numberLabel, COLES.pinLabel], buttons: script.buttons ?? [COLES.button] }),
     type: async (label, text) => void calls.push(`type ${label}=${text}`),
@@ -67,7 +69,7 @@ function tools(page: PageDriver, over: Partial<CheckTools> = {}): CheckTools & {
     },
     sleep: async (ms: number) => void (clock += ms),
     now: () => clock,
-    personIsHere: false,
+    askPuzzle: null,
     show: (words: string) => void made.shown.push(words),
     log: (line: string) => void made.logs.push(line),
     ticks: 0,
@@ -154,14 +156,17 @@ it("leaves a puzzle to the person who asked in the last 15 minutes, and else say
   expect(nobody.calls).not.toContain("front");
 
   const solved = standIn({ robot: ["unticked", "puzzle", "puzzle", "ticked"], answer: "Balance: $10.00" });
-  expect(await checkCard(COLES, TYPED, tools(solved.page, { tick: puzzle, personIsHere: true }))).toMatchObject({ outcome: "ok", balanceCents: 1000 });
+  expect(await checkCard(COLES, TYPED, tools(solved.page, {
+    tick: puzzle,
+    askPuzzle: async (isSolved) => {
+      while (!(await isSolved()));
+      return true;
+    },
+  }))).toMatchObject({ outcome: "ok", balanceCents: 1000 });
   expect(solved.calls.filter((call) => call === "front" || call.startsWith("press"))).toEqual(["front", "press Check card balance"]);
 
   const unsolved = standIn({ robot: ["unticked", "puzzle"] });
-  const t = tools(unsolved.page, { tick: puzzle, personIsHere: true });
-  const start = t.now();
-  expect(await checkCard(COLES, TYPED, t)).toMatchObject({ outcome: "needs-you" });
-  expect(t.now() - start).toBeGreaterThanOrEqual(10 * 60_000);
+  expect(await checkCard(COLES, TYPED, tools(unsolved.page, { tick: puzzle, askPuzzle: async (isSolved) => isSolved() }))).toMatchObject({ outcome: "needs-you" });
   expect(unsolved.calls.filter((call) => call.startsWith("press"))).toEqual([]);
 });
 

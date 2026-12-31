@@ -72,9 +72,19 @@ export class Frame {
 
   /** Whether the page's focus is on the box `box` now (nothing moved to it); null when the box is no longer in the page. */
   async focused(box: BoxRef): Promise<boolean | null> {
+    return this.saidOf(box, "return this.getRootNode().activeElement === this;");
+  }
+
+  /** Whether the box `box` is still the page's, can be typed into and holds something: false once the page took it. */
+  async holds(box: BoxRef): Promise<boolean> {
+    return (await this.saidOf(box, "return this.isConnected && !this.disabled && Boolean(this.value ?? this.textContent);")) === true;
+  }
+
+  /** What `asked`, a function's body run on the box `box`, answers: whether it is true, or null when the box is gone. */
+  private async saidOf(box: BoxRef, asked: string): Promise<boolean | null> {
     const { object } = (await this.cdp.send("DOM.resolveNode", box, this.sessionId).catch(() => ({ object: null }))) as { object: { objectId?: string } | null };
     if (!object?.objectId) return null;
-    const { result } = (await this.cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: "function () { return this.getRootNode().activeElement === this; }", returnByValue: true }, this.sessionId).catch(() => ({ result: { value: false } }))) as { result: { value?: unknown } };
+    const { result } = (await this.cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: `function () { ${asked} }`, returnByValue: true }, this.sessionId).catch(() => ({ result: { value: false } }))) as { result: { value?: unknown } };
     await this.cdp.send("Runtime.releaseObject", { objectId: object.objectId }, this.sessionId).catch(() => {});
     return result.value === true;
   }

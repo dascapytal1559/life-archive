@@ -10,16 +10,23 @@
 //                      where it lies, and taken by the collector from there
 //   its logins         handed over sealed as the round starts (runner.ts, HANDED in the round's folder), opened with
 //                      this Mac's bridge key at the moment one is typed
+//   its stops          what only the owner can give is asked of them on their phone (the SDK's exportBrowserOwnerStop),
+//                      the round's tools kept off the page until they have given it
 //
 // The round's tab is the export browser's (BrowserTab.local), its window behind the owner's, taken at the first
 // browser call; the round's supervisor (runner.ts) holds the browser for the round and quits it once the round ends. Each call is written to
 // bridge.log in the round's folder, by its name and how it went, never its arguments or what it read.
 
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { appendFile, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { hashedDownloads, type LoginSource, type RoundBridge, roundBridge, type BrowserTab } from "life-archive/sdk/server.ts";
+import { Exit } from "effect";
+import {
+  Effect, type ExportBrowser, exportBrowserOwnerStop, exportBrowserStopLook, hashedDownloads, type LoginSource, type RoundBridge, roundBridge, type RoundBridgeOptions, type BrowserTab, type OwnersAsk,
+} from "life-archive/sdk/server.ts";
+import { EXPORT_PLATFORMS, type ExportPlan, isPageStop, type PAGE_STOPS } from "../cuaExports/plan.ts";
 import { roundRules } from "../cuaExports/roundRules.ts";
 import { type DownloadPlace, findDownload } from "./downloads.ts";
 
@@ -37,8 +44,54 @@ export interface BridgeContext {
   readonly since: number;
   /** The logins handed to this round (handedLogins over HANDED). */
   readonly logins: LoginSource;
+  /** A stop asked of the owner (askOwner), run for as long as the bridge is. */
+  readonly ownerStop?: RoundBridgeOptions["ownerStop"];
   /** Where each call is said: bridge.log. */
   readonly say: (line: string) => void;
+}
+
+/** How long a round waits for the captain at a stop: the playbook's. */
+const OWNER_WAIT_MS = 45 * 60_000;
+
+type PageStop = (typeof PAGE_STOPS)[number];
+
+/** What each stop the captain finishes on the page asks, when the page itself cannot be read. */
+const ASKS: Record<PageStop, OwnersAsk> = { "sign-in": "sign-in", code: "code", approval: "app", "identity-check": "check", other: "other" };
+
+/**
+ * The stop `stop` of `platform`'s, on `tab` of `browser`, asked of the captain; null when it is not theirs to finish
+ * there, or no platform of a round's is called that: the round's own words are never passed on. With no `tab`, nobody is
+ * asked: which site asks, and what, is not known then. One that ends with it not
+ * finished, whyever, is an event of the round in `folder` then, which the collector tells of, again until its note is
+ * taken (plan.ts's noteFor).
+ */
+export const askOwner = (browser: ExportBrowser, folder: string, { stop, platform, tab }: { readonly stop: string; readonly platform: string; readonly tab: BrowserTab | null }, say: (line: string) => void) => {
+  const known = EXPORT_PLATFORMS.find((one) => one.id === platform);
+  if (known === undefined || !isPageStop(stop)) return null;
+  const told = ASKS[stop];
+  return Effect.gen(function* () {
+    if (tab === null) {
+      say("the round's tab could not be had, so nobody is asked for anything");
+      return { finished: false };
+    }
+    const look = yield* Effect.promise(() => exportBrowserStopLook(tab, told));
+    return yield* exportBrowserOwnerStop({ browser, targetId: tab.targetId, sites: known.sites, where: () => tab.where(), look, until: Date.now() + OWNER_WAIT_MS, say });
+  }).pipe(Effect.onExit((exit) => Exit.isSuccess(exit) && exit.value.finished
+    ? Effect.void
+    : Effect.tryPromise(() => writeEvent(folder, { kind: "needs-user", platform: known.id, stop, asked: true, unfinished: true })).pipe(
+      Effect.catch((error) => Effect.sync(() => say(`that the stop ended unfinished could not be written: ${String(error.cause)}`))),
+    )));
+};
+
+/** An event of the round in `folder` that its model does not report itself, written as the bridge's report writes one. */
+export async function writeEvent(folder: string, event: Record<string, unknown>): Promise<void> {
+  let round: unknown;
+  try {
+    round = (JSON.parse(await readFile(join(folder, "plan.json"), "utf8")) as Partial<ExportPlan>).round;
+  } catch {
+    round = undefined;
+  }
+  await appendFile(join(folder, "events.jsonl"), `${JSON.stringify({ id: randomUUID(), at: new Date().toISOString(), ...event, ...(typeof round === "string" ? { round } : {}) })}\n`);
 }
 
 /**
@@ -77,6 +130,7 @@ export const macBridge = (context: BridgeContext): RoundBridge =>
     },
     tab: context.tab,
     logins: context.logins,
+    ...(context.ownerStop ? { ownerStop: context.ownerStop } : {}),
     say: context.say,
     fillsMode: 0o600,
   });

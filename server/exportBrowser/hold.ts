@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { Data, Effect, type Scope } from "effect";
 import { isAlive } from "../alive.ts";
 import { type HeldLock, LockNotTaken, takeFileLock } from "../fileLock.ts";
-import { BrowserUnavailable, type ExportBrowser, quitBrowser, startBrowser } from "./browser.ts";
+import { BrowserUnavailable, type ExportBrowser, ownFolder, quitBrowser, startBrowser } from "./browser.ts";
 
 /** The hold's file, and the note of who holds it, in the browser's folder. */
 export const HOLD_FILE = "hold";
@@ -69,6 +69,7 @@ const hold = (browser: ExportBrowser, { job, waitSeconds, log }: TakeBrowserOpti
   Effect.acquireRelease(
     Effect.tryPromise({
       try: async (signal) => {
+        await ownFolder(browser);
         await mkdir(browser.folder, { recursive: true, mode: 0o700 });
         const before = await readHolder(browser);
         const words = { name: "export browser's hold", other: holderWords(before), holder: holderWords(before) };
@@ -80,7 +81,7 @@ const hold = (browser: ExportBrowser, { job, waitSeconds, log }: TakeBrowserOpti
       catch: (error) => error,
     }).pipe(
       Effect.catch((error) =>
-        Effect.promise(() => readHolder(browser)).pipe(Effect.flatMap((holder) =>
+        error instanceof BrowserUnavailable ? Effect.fail(error) : Effect.promise(() => readHolder(browser)).pipe(Effect.flatMap((holder) =>
           Effect.fail(error instanceof LockNotTaken && error.timedOut
             ? new BrowserBusy({ message: `${job} steps aside: the export browser is held by ${holderWords(holder)}${waitSeconds > 0 ? `, past the ${span(waitSeconds)} it waits` : ""}` })
             : new BrowserUnavailable({ reason: "no-hold", message: `the export browser's hold could not be taken: ${(error as Error).message}` })),

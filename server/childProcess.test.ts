@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { run, spawnScoped, stopProcess, watch, type Running } from "./childProcess.ts";
+import { run, runLines, spawnScoped, stopProcess, watch, type Running } from "./childProcess.ts";
 
 /** A node process that says when it is ready, then runs until stopped; `stubborn` ignores SIGTERM. */
 const node = (stubborn: boolean) =>
@@ -51,5 +51,14 @@ describe("run", () => {
     Effect.gen(function* () {
       const error = yield* Effect.flip(run(process.execPath, ["-e", "process.exit(3)"], { input: "x".repeat(2_000_000) }));
       expect(error.code).toBe(3);
+    }));
+});
+
+describe("runLines", () => {
+  // Uncaught, it would end the process that asked: the nightly backup's, before its snapshot is made.
+  it.live("stops a program whose line could not be read, and fails, which is no uncaught error", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(runLines(process.execPath, ["-e", "console.log('{}\\n{'); setInterval(() => {}, 1000);"], (line) => JSON.parse(line)));
+      expect(error.message).toMatch(/could not be read: .*JSON/);
     }));
 });

@@ -12,7 +12,7 @@
 // A plain native helper (docs/effect.md, "Which side of the rule"): a handle its holder closes in the scope that opened
 // it.
 
-import { connect, createServer, type Server, type Socket } from "node:net";
+import { type AddressInfo, connect, createServer, type Server, type Socket } from "node:net";
 
 /** What a shut said: how many of the door's connections it cut. */
 export interface Shut {
@@ -86,7 +86,7 @@ export async function openDoor(port: number, devtoolsPort: number): Promise<Door
   });
 
   return {
-    port,
+    port: (server.address() as AddressInfo).port,
     shut: () => {
       if (shut) return { cut: 0 };
       shut = true;

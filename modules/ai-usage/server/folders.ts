@@ -5,6 +5,7 @@
 //                   folder of its own (llm/claude-code/, llm/grok-bot/), which the connectors write and the content
 //                   path reads
 //   transcripts/    every LLM transcript on this Mac, kept as its tool wrote it (transcripts.ts)
+//   records/        what the tag rules read of T3 Code and FirstMate, saved before either deletes it (warehouse/savedRecords.ts)
 //   staging/        what the passes hold while they run and the NAS backup leaves out (module.ts's `backup`): the
 //                   warehouse's lock (llm-warehouse/), the transcripts' lock and database copies (transcripts/), and what is
 //                   being brought from another computer (computers/)
@@ -26,6 +27,9 @@ export const LLM_FOLDER = "llm";
 /** The transcripts, by their folder's name. */
 export const TRANSCRIPTS_FOLDER = "transcripts";
 
+/** The saved records of T3 Code and FirstMate, by their folder's name. */
+export const RECORDS_FOLDER = "records";
+
 /** The module's two folders a session's file may be in, by their names. */
 const SESSION_FOLDERS: readonly string[] = [TRANSCRIPTS_FOLDER, LLM_FOLDER];
 
@@ -40,6 +44,9 @@ export const copiesFolder = (folder: string): string => join(moduleFolder(folder
 
 /** Where the transcripts are in the archive's folder `folder` (see the top). */
 export const transcriptsFolder = (folder: string): string => join(moduleFolder(folder, AI_USAGE), TRANSCRIPTS_FOLDER);
+
+/** Where the saved records are in the archive's folder `folder` (see the top). */
+export const recordsFolder = (folder: string): string => join(moduleFolder(folder, AI_USAGE), RECORDS_FOLDER);
 
 /** A pass's own folder of what it holds while it runs (its lock, its copies), in the module's staging/. */
 export const stagingFolder = (folder: string, pass: string): string => join(moduleFolder(folder, AI_USAGE), STAGING, pass);
