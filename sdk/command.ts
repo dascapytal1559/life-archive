@@ -12,3 +12,5 @@ import "../server/onDayCloses.ts";
 
 /** The --data option, for a command's own strict parseArgs: onDataFlag.ts has read it already, so it is taken and left alone. */
 export const DATA_OPTION = { data: { type: "string" } } as const;
+
+export { onlyFor } from "../server/trialFlags.ts";

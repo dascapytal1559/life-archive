@@ -41,7 +41,7 @@
 // through the SDK); nothing here opens archive.sqlite. cli.ts imports sdk/command.ts first (the pinned Node, the
 // settings), and this file imports the SDK for the rest.
 
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -79,6 +79,7 @@ const { values, positionals } = parseArgs({
 });
 const command = positionals[0] ?? "run";
 const dryRun = values["dry-run"] ?? false;
+onlyFor(["run", "install"], "--dry-run", values["dry-run"], command);
 
 function log(line: string): void {
   console.log(`${localTime(new Date())} ${line}`);

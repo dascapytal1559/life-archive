@@ -1,10 +1,10 @@
 // The module's database (db.ts): T3's call ids, the module's own column, added to a database that holds records; T3's
 // prompts' table made again for its new pairing, every row kept; and a dry run outside the server, which writes nothing, reads a new copy where there is no database yet, and refuses one
-// behind or ahead of this code's schema. Made-up data alone.
+// behind or ahead of this code's schema; and the command (cli.ts) refuses a trial flag a word of it takes no notice of. Made-up data alone.
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -149,4 +149,22 @@ describe("a dry run outside the server", () => {
     newer.close();
     expect(() => openForDryRun(dataDir)).toThrow(new RegExp(`at schema version ${latest + 1}, newer than this code knows \\(${latest}\\)`));
   }, 60_000);
+});
+
+// Found on 31 December 2026: `import --dry-run` and `retag --dry-run` wrote the module's database, and `transcripts --core <file>` the archive's own transcripts/.
+describe("a trial flag the command's word takes no notice of", () => {
+  it.each([
+    [["import", "--dry-run"], "import takes no --dry-run, so nothing was done"],
+    [["retag", "--dry-run"], "retag takes no --dry-run, so nothing was done"],
+    [["transcripts", "to-json", "--dry-run"], "transcripts to-json takes no --dry-run, so nothing was done"],
+    [["transcripts", "--core", "trial.sqlite"], "transcripts takes no --core, so nothing was done"],
+  ])("is refused before anything is written: %j", async (args, said) => {
+    openCore(join(dataDir, CORE_FILE)).close();
+    // A home of its own and no PATH, so that a pass that ran would find none of this machine's sessions and reach no other.
+    const env = { ...process.env, HOME: dir, PATH: "", LIFE_ARCHIVE_NO_ENV_FILE: "1" };
+    const ran = promisify(execFile)(process.execPath, ["--no-warnings", fileURLToPath(new URL("../cli.ts", import.meta.url)), ...args, "--data", dataDir], { cwd: dir, env });
+    await expect(ran).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining(said) });
+    // Beside the -shm and -wal a read of the core's database leaves.
+    expect((await readdir(dataDir)).filter((name) => !name.startsWith(`${CORE_FILE}-`))).toEqual([CORE_FILE]);
+  });
 });

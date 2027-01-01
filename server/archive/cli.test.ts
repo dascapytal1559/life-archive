@@ -1,8 +1,8 @@
 // `npm run archive` (cli.ts) and the core's own commands: its list of commands names each of them (CORE_COMMANDS) and no
 // other, a name the core has is always the core's command, and a module that claims one is said once and left out
 // whole, as the server leaves it out (server/modules/claims.ts), the command going on without it. The archive's folder
-// that is not there is never made, a command no one has is refused before the archive is opened, and one whose module
-// broke as it opened says why. On a made-up folder with the made-up modules alone, the garden, a pond that names the
+// that is not there is never made, a command no one has, or one given a --dry-run it does not take, is refused before
+// the archive is opened, and one whose module broke as it opened says why. On a made-up folder with the made-up modules alone, the garden, a pond that names the
 // core's `import` and one whose rows cannot be read.
 
 import { spawnSync } from "node:child_process";
@@ -104,6 +104,18 @@ describe("the archive's folder", () => {
     const known = run(["content-log"], modules, empty);
     expect(known.status).toBe(0);
     expect(readdirSync(empty)).toEqual(expect.arrayContaining(["core.sqlite", "calendar.sqlite"]));
+  });
+
+  // Found on 1 January 2027: `person new <name> --dry-run` made the person, and `disable <connector> --dry-run` switched it off.
+  it("is not opened for a command given a --dry-run it does not take, the core's or a module's, so none writes for real under it", () => {
+    const untouched = join(folder, "untouched");
+    mkdirSync(untouched);
+    for (const args of [["disable", "rain-gauge"], ["garden", "zone"]]) {
+      const ran = run([...args, "--dry-run"], modules, untouched);
+      expect(ran.stderr).toContain(`${args[0]} takes no --dry-run, so nothing was done`);
+      expect(ran.status).toBe(1);
+      expect(readdirSync(untouched)).toEqual([]);
+    }
   });
 });
 

@@ -56,7 +56,7 @@ import { MEDIA_MOVE, runMediaMove } from "./server/mediaMove.ts";
 import { INCOMING_FOLDER, MEDIA_FOLDER, mediaFolder } from "./mediaStore.ts";
 import { mediaNightly } from "./server/mediaNightly.ts";
 import { MAC_COPIES } from "./server/fileRanks.ts";
-import { applyChats } from "./server/write.ts";
+import { applyChats, chatsHeld } from "./server/write.ts";
 import { writeMadeUpChats } from "./fixtures/madeUpChats.ts";
 import { FRIEND_MAP_EXPORTS, FRIEND_MAP_JOBS } from "./jobs/sources.ts";
 import { FriendMapSettings } from "./jobs/cuaExports/hosting.ts";
@@ -76,6 +76,7 @@ const FRIEND_MAP_CONNECTORS: ModuleConnectors<FriendMapEvent, ChatCounts> = {
   mediaFolder,
   // The files first, holding no lock on the database, so a row never names a file that is not there.
   keepFiles: async (events, db, source) => void (await keepAttachedFiles(events, db, source)),
+  alreadyHeld: chatsHeld,
   apply: (events, db, source) => applyChats(events, db, source, (touched, counts, live) => friendMapOver(db).afterApply(touched, counts, live)),
   countsSaid: chatCountsSaid,
   importOptions: FRIEND_MAP_IMPORT_OPTIONS,

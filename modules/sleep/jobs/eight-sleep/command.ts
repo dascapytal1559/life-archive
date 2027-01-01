@@ -11,7 +11,7 @@
 // Each line is logged with its time; a run that stops logs an ERROR line, raises a macOS notification and tells
 // firstmate which step (the notifier, through the SDK). A run that crashes tells firstmate too, once a day.
 
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -30,6 +30,7 @@ const TITLE = "Life archive: Eight Sleep's export";
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { ...DATA_OPTION, "dry-run": { type: "boolean" } } });
 const command = positionals[1] ?? "run";
 const dryRun = values["dry-run"] ?? false;
+onlyFor(["run", "install"], "--dry-run", values["dry-run"], command);
 
 function log(line: string): void {
   console.log(`${localTime(new Date())} ${line}`);

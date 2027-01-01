@@ -55,7 +55,7 @@ export function mediaAgents({ db, calendar, folder }: ModuleStore & ModuleLive, 
   const diary = new Diary(db);
   return {
     about:
-      "The owner's films and books: each film he watched and book he read or listened to (an audiobook as its own edition, by ASIN), looked up with its poster or cover, his rating and note, and the copies Letterboxd's diary and Audible's export keep of them; the Films and Books tables on the Events page.",
+      "The owner's films and books: each film he watched and book he read or listened to (an audiobook as its own edition, by ASIN), looked up with its poster or cover, his rating and note, and the copies Letterboxd's diary, Jellyfin, Audible's export and Audiobookshelf keep of them, with each sitting of an audiobook Audiobookshelf recorded; the Films, Books and Listening tables on the Events page.",
     tools: [
       defineTool({
         name: "media_log",
@@ -95,7 +95,7 @@ export function mediaAgents({ db, calendar, folder }: ModuleStore & ModuleLive, 
       defineTool({
         name: "media_remove",
         title: "Take a film or book entry out",
-        description: "Takes one of the owner's own film or book entries out for good, by the number media_log answered: for one logged by mistake. A film entry that came from Jellyfin (media_list's `keptIn` is jellyfin alone) can be taken out too, and Jellyfin's next sync does not bring it back; nothing changes in Jellyfin. A copy Letterboxd or Audible keeps is theirs, and stays. Answers what was taken out.",
+        description: "Takes one of the owner's own film or book entries out for good, by the number media_log answered: for one logged by mistake. A film entry that came from Jellyfin (media_list's `keptIn` is jellyfin alone) can be taken out too, and Jellyfin's next sync does not bring it back; nothing changes in Jellyfin. A copy Letterboxd, Audible or Audiobookshelf keeps is theirs, and stays. Answers what was taken out.",
         access: "write",
         input: { kind: Schema.Literals(["film", "book"]), entry: Schema.Number.annotate({ description: "The entry's number." }) },
         scope: ({ kind, entry }) => ({ op: "media_remove", kind, entry }),
@@ -125,7 +125,7 @@ export function mediaAgents({ db, calendar, folder }: ModuleStore & ModuleLive, 
         name: "media_list",
         title: "Films and books over a range of days",
         description:
-          "The owner's viewings and readings whose day falls in [from, to] (YYYY-MM-DD, the archive's days, 06:00 to 06:00, as media_log takes one: a film ended at 00:40 is the evening before's, and answered so; the last 30 days to today when left out), newest first: each of his own entries and each copy only a source keeps, with the sources that have a copy, and for a film whether Letterboxd has it yet and its time: the best its copies have (one he stated, else when Jellyfin played it, `timeFrom` jellyfin, else when he told it), and his `note` on it (null for none): his own writing, to answer him with and keep out of anything public.",
+          "The owner's viewings and readings whose day falls in [from, to] (YYYY-MM-DD, the archive's days, 06:00 to 06:00, as media_log takes one: a film ended at 00:40 is the evening before's, and answered so; the last 30 days to today when left out), newest first: each of his own entries and each copy only a source keeps, with the sources that have a copy, and for a film whether Letterboxd has it yet and its time: the best its copies have (one he stated, else when Jellyfin played it, `timeFrom` jellyfin, else when he told it; a book finished at the time Audiobookshelf recorded likewise, `timeFrom` audiobookshelf), and his `note` on it (null for none): his own writing, to answer him with and keep out of anything public.",
         access: "facts",
         input: { from: Schema.optionalKey(Day), to: Schema.optionalKey(Day) },
         run: ({ from, to }) =>
@@ -145,8 +145,13 @@ export function mediaAgents({ db, calendar, folder }: ModuleStore & ModuleLive, 
               if (!within(watchDay(w, timed))) return [];
               return [{ ...watchFacts(w, timed), note: w.note === "" ? null : w.note, keptIn: [...new Set(copies.map((c) => c.origin))], onLetterboxd: copies.some((c) => c.origin === "letterboxd") }];
             });
-            const books = firstCopies(diary.reads().filter((r) => within(readDay(r))), sameReading)
-              .map((r) => ({ ...readFacts(r), note: r.note === "" ? null : r.note, keptIn: [...new Set([r, ...diary.readCopiesOf(r)].map((c) => c.origin))] }));
+            const readings = diary.reads().filter((r) => within(readDay(r)) || within((r.finished ?? r.started)!));
+            const books = firstCopies(readings, sameReading).flatMap((r) => {
+              const copies = [r, ...diary.readCopiesOf(r)];
+              const timed = timedCopy(copies) ?? r;
+              if (!within(readDay(r, timed))) return [];
+              return [{ ...readFacts(r, timed), note: r.note === "" ? null : r.note, keptIn: [...new Set(copies.map((c) => c.origin))] }];
+            });
             const entries = [...films, ...books].sort((a, b) => ("day" in b ? b.day : (b.finished ?? b.started)!).localeCompare("day" in a ? a.day : (a.finished ?? a.started)!));
             return { from: first, to: last, count: entries.length, ...(entries.length > MOST ? { shown: MOST } : {}), entries: entries.slice(0, MOST) };
           }),

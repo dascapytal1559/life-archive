@@ -19,6 +19,9 @@
 //   letterboxd <username>                        sets his profile for the letterboxd-rss connector and switches it on
 //   jellyfin <server> <user>                     names his Jellyfin server and user for the jellyfin connector and
 //                                                switches it on (its API key is JELLYFIN_API_KEY, in .env.local)
+//   audiobookshelf <server> <user>               names his Audiobookshelf server and user (settings.json's media) for the
+//                                                audiobookshelf connector and the Listen links, and switches it on (its
+//                                                API key is AUDIOBOOKSHELF_API_KEY, in .env.local)
 //   status                                       what the module holds, and what is set up
 //
 // The lookups, the writes and pending --with-notes are the archive's running server's (server/writeRoutes.ts, at
@@ -26,7 +29,7 @@
 // calendar, as an agent's media_log is, and a read of his notes is kept in the trail by the one process that keeps it;
 // each request names this command's archive's folder, and a server keeping another answers 503. list, pending (without
 // his notes) and status read the module's database here, read-only; letterboxd and jellyfin write their connector's
-// settings file.
+// settings file, audiobookshelf its switch there and the module's own settings (settings.ts).
 // A module's command: the SDK's command.ts first (the pinned Node, the settings), then the SDK for the rest.
 
 import { DATA_OPTION } from "life-archive/sdk/command.ts";
@@ -35,7 +38,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { ARCHIVE_FOLDER_HEADER, archiveFolder, archiveUrl, atomicWrite, envSetting, isMissingFile, readerFromEnvironment } from "life-archive/sdk/server.ts";
+import { ARCHIVE_FOLDER_HEADER, archiveFolder, archiveUrl, atomicWrite, changeSettings, envSetting, isMissingFile, readerFromEnvironment } from "life-archive/sdk/server.ts";
+import { KEY_SETTING as AUDIOBOOKSHELF_KEY } from "./connectors/audiobookshelf/read.ts";
 import { KEY_SETTING } from "./connectors/jellyfin/read.ts";
 import { USERNAME } from "./connectors/letterboxd-rss/read.ts";
 import { readingCatalogue } from "./server/calendar.ts";
@@ -43,6 +47,7 @@ import { MEDIA, MEDIA_DATABASE } from "./server/db.ts";
 import { Diary } from "./server/diary.ts";
 import { importCsv } from "./server/letterboxd.ts";
 import { stars } from "./server/tabs.ts";
+import { audiobookshelfAddress, mediaSettings } from "./settings.ts";
 import { MEDIA_API } from "./wire.ts";
 
 const USAGE = `Usage: npm run module -- media <what>
@@ -50,7 +55,7 @@ const USAGE = `Usage: npm run module -- media <what>
   watch "<title>" [--year Y] [--date D] [--time HH:MM | --untimed] [--rating R] [--rewatch] [--liked] [--note "..."]
   read "<title>" [--author A] [--format print|ebook|audio] [--asin X] [--started D] [--date D] [--time HH:MM | --untimed] [--rating R] [--note "..."]
   finish <n> [--date D] [--time HH:MM | --untimed] | remove film|book <n> | list [--limit N]
-  pending [--out FILE] [--with-notes] | letterboxd <username> | jellyfin <server> <user> | status`;
+  pending [--out FILE] [--with-notes] | letterboxd <username> | jellyfin <server> <user> | audiobookshelf <server> <user> | status`;
 
 /**
  * An entry's time of day as a line says it: " at 21:30", " at 21:30 (time told)" for one he gave no time, " at 21:30
@@ -116,6 +121,7 @@ function database(): DatabaseSync {
 
 const feedSettings = join(folder, "connectors", "letterboxd-rss.json");
 const jellyfinSettings = join(folder, "connectors", "jellyfin.json");
+const audiobookshelfSwitch = join(folder, "connectors", "audiobookshelf.json");
 
 /** A connector's settings file, {} when there is none. */
 async function readSettings(file: string): Promise<Record<string, unknown>> {
@@ -223,12 +229,24 @@ async function run(): Promise<void> {
       if (!envSetting(KEY_SETTING)) console.log(`It needs the archive's own API key: make one in Jellyfin's Dashboard > API Keys and put it in .env.local as ${KEY_SETTING}; until then it waits, saying so.`);
       return console.log("The archive's server reads it at its next start, then every 15 minutes; npm run archive -- import jellyfin reads it now (--dry-run to see what it would do first).");
     }
+    case "audiobookshelf": {
+      const [given = "", ...name] = rest;
+      const user = name.join(" ").trim();
+      const address = audiobookshelfAddress(given);
+      if (address === null || user === "") throw new Stop("give your Audiobookshelf server and user: npm run module -- media audiobookshelf https://<server>:13378 <user>");
+      changeSettings(folder, (written) => ({ ...written, [MEDIA]: { ...(written[MEDIA] as Record<string, unknown> | undefined), audiobookshelf: { server: address, user } } }));
+      // The host starts no connector without a source; the connector reads its server from the module's settings.
+      await updateSettings(audiobookshelfSwitch, { source: address, enabled: true });
+      console.log(`The audiobookshelf connector reads what ${user} listens to on ${address}, and is switched on; the Books table's Listen links open there.`);
+      if (!envSetting(AUDIOBOOKSHELF_KEY)) console.log(`It needs the archive's own API key: make one in Audiobookshelf's Settings > API Keys, for ${user}, and put it in .env.local as ${AUDIOBOOKSHELF_KEY}; until then it waits, saying so.`);
+      return console.log("The archive's server connects to it at its next start, and reads each listen as it happens; npm run archive -- import audiobookshelf reads it now (--dry-run to see what it would do first).");
+    }
     case "status": {
       const db = database();
       try {
         const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
         console.log(`Viewings: ${count("SELECT count(*) AS n FROM film_watch WHERE origin = 'media'")} of yours, ${count("SELECT count(*) AS n FROM film_watch WHERE origin = 'letterboxd'")} copies from Letterboxd, ${count("SELECT count(*) AS n FROM film_watch WHERE origin = 'jellyfin'")} from Jellyfin; ${new Diary(db).pending().length} pending for Letterboxd.`);
-        console.log(`Readings: ${count("SELECT count(*) AS n FROM book_read WHERE origin = 'media'")} of yours, ${count("SELECT count(*) AS n FROM book_read WHERE origin <> 'media'")} copies from Audible.`);
+        console.log(`Readings: ${count("SELECT count(*) AS n FROM book_read WHERE origin = 'media'")} of yours, ${count("SELECT count(*) AS n FROM book_read WHERE origin = 'audible'")} copies from Audible, ${count("SELECT count(*) AS n FROM book_read WHERE origin = 'audiobookshelf'")} from Audiobookshelf in ${count("SELECT count(*) AS n FROM book_sitting")} sittings; ${count("SELECT count(*) AS n FROM shelf_book")} audiobooks on its shelf.`);
         console.log(`Catalogue: ${count("SELECT count(*) AS n FROM film")} films, ${count("SELECT count(*) AS n FROM book")} books, ${count("SELECT count(*) AS n FROM audiobook")} audiobook editions.`);
       } finally {
         db.close();
@@ -237,6 +255,8 @@ async function run(): Promise<void> {
       console.log(feed ? `Letterboxd feed: ${String(feed)}.` : "Letterboxd feed: no username yet (npm run module -- media letterboxd <username>).");
       const played = await readSettings(jellyfinSettings);
       const key = envSetting(KEY_SETTING) ? "its API key set" : `no API key yet (${KEY_SETTING} in .env.local)`;
+      const shelf = mediaSettings().audiobookshelf;
+      console.log(shelf ? `Audiobookshelf: ${shelf.user} on ${shelf.server}, ${envSetting(AUDIOBOOKSHELF_KEY) ? "its API key set" : `no API key yet (${AUDIOBOOKSHELF_KEY} in .env.local)`}.` : "Audiobookshelf: no server yet (npm run module -- media audiobookshelf <server> <user>).");
       return console.log(played.source && played.user ? `Jellyfin: ${String(played.user)} on ${String(played.source)}, ${key}.` : "Jellyfin: no server yet (npm run module -- media jellyfin <server> <user>).");
     }
     default:

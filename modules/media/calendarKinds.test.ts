@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { cardDay } from "life-archive/sdk/calendar.ts";
 import { EVENTS_DAY_BEGINS } from "life-archive/sdk/testing.ts";
 import { dayStart } from "life-archive/sdk/wire.ts";
-import { BOOKS, FILMS, mediaEvents } from "./calendarKinds.ts";
+import { BOOKS, FILMS, LISTENING, mediaEvents } from "./calendarKinds.ts";
 import media from "./module.ts";
 import viewer from "./viewer.tsx";
 
@@ -50,6 +50,13 @@ describe("the Films and Books kinds", () => {
     expect(BOOKS.cards!.of([{ id: "92", at: dayStart(MONDAY), cells: { book: "A made-up book" } }], {})[0]).toMatchObject({ kind: "books" });
   });
 
+  it("make each sitting of an audiobook a card from when it began for as long as was listened", () => {
+    const at = dayStart(MONDAY) + 7 * 3_600_000;
+    expect(LISTENING.cards!.of([{ id: "96", at, cells: { book: "A made-up book", listened: 41 * 60 } }], {})).toMatchObject([
+      { key: "listening:96", title: "A made-up book", detail: "Listened · 41 min", at, until: at + 41 * 60_000, allDay: false },
+    ]);
+  });
+
   it("title a film with its release year in brackets, the title alone where none is known, and a book never with one", () => {
     const [known, unknown, empty, noTitle, book] = [
       mediaEvents("films", [{ id: "1", at: dayStart(MONDAY), cells: { film: "The lantern keeper", year: "2019" } }])[0]!,
@@ -62,7 +69,7 @@ describe("the Films and Books kinds", () => {
   });
 
   it("are declared by both of the module's halves alike, the page half bringing nothing else, its tables taking the kinds' icons", () => {
-    expect(media.calendar).toEqual([FILMS, BOOKS]);
-    expect(viewer).toEqual({ aspects: [], views: [], calendar: [FILMS, BOOKS] });
+    expect(media.calendar).toEqual([FILMS, BOOKS, LISTENING]);
+    expect(viewer).toEqual({ aspects: [], views: [], calendar: [FILMS, BOOKS, LISTENING] });
   });
 });

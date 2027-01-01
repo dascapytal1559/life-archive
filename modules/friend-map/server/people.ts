@@ -77,7 +77,7 @@ import {
   normalizeNote,
   normalizeShouldReachOut,
 } from "./personFields.ts";
-import { refreshStats } from "./stats.ts";
+import { refreshStats, tallyMessages } from "./stats.ts";
 import { storableTag, Tags } from "./tags.ts";
 
 /**
@@ -176,9 +176,8 @@ export class People {
   }
 
   /**
-   * The rules (see the top of this file): after an import, when the rules
-   * change, or when asked. Reads every message once, to count what each import person did (stats.ts), and holds the
-   * archive's write lock throughout: about 1.5 s on an archive of 1.4 million messages.
+   * The rules (see the top of this file): after an import, when they change, or when asked. Every message is read once
+   * (stats.ts) before they take the archive's write lock, held for about 0.3 s on an archive of 1.4 million messages.
    *
    * With `onlyMessages` (a live batch that added or changed no account),
    * people count as changed only if the rules changed someone (a new person,
@@ -187,6 +186,7 @@ export class People {
    * open pages update their counts without reloading everyone.
    */
   runRules({ onlyMessages = false }: { onlyMessages?: boolean } = {}): void {
+    const tallied = tallyMessages(this.db);
     transaction(this.db, () => {
       // Every row the rules write but the counts: a rule writes only what it changes, the counts are written afresh.
       const writes = () => (this.db.prepare("SELECT total_changes() AS n").get() as { n: number }).n;
@@ -196,7 +196,7 @@ export class People {
       this.seedIdenticons();
       this.followImportNames();
       const beforeCounts = writes();
-      refreshStats(this.db);
+      refreshStats(this.db, tallied);
       const afterCounts = writes();
       this.refreshArchive();
       const joins = this.findJoins();

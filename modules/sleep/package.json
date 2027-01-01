@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The life archive's sleep module: every night a sleep tracker recorded, from Eight Sleep's connector each morning and its data export, and a Sleep page of the recent nights and the trends over weeks and months.",
   "lifeArchive": {
-    "sdk": ">=5.54.0",
+    "sdk": ">=5.60.0",
     "mark": "unfinished",
     "name": "Sleep",
     "tracks": "Every night a sleep tracker recorded: when they went to bed, fell asleep, woke and got up, the stages, heart rate, HRV and breathing, night by night and over weeks and months.",

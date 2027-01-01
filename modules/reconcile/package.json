@@ -9,7 +9,7 @@
   },
   "description": "The life archive's day reconcile: once the owner's journal for a day is filed, and at 06:00 as a backstop, the day's photos, journal, logged entries, workouts, plans, location and sleep are worked into one account of the day, each event with its sources, and what disagrees asked of the owner.",
   "lifeArchive": {
-    "sdk": ">=5.52.0",
+    "sdk": ">=5.60.0",
     "mark": "unfinished",
     "name": "Reconcile",
     "tracks": "Each day's events worked out from their photos, journal, logged entries, workouts, plans, location and sleep, with the evidence behind each, and what disagrees asked of them.",

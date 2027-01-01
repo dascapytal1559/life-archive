@@ -31,12 +31,12 @@ export const connectorsIn = (dir: string): string[] =>
     `connectors in ${dir} (each a folder with a main.ts)`,
   );
 
-/** Runs the entry point `file` (from the repository's root) in `folder` on the settings file `settings`, asking for no command it has. */
-export const runOnSettings = (file: string, folder: string, settings: string): SpawnSyncReturns<string> =>
-  spawnSync(process.execPath, ["--no-warnings", join(REPO, file), "no-such-command"], {
+/** Runs the entry point `file` (from the repository's root) in `folder` on the settings file `settings`, asking for no command it has unless `args` say one, with `env` beside its own environment. */
+export const runOnSettings = (file: string, folder: string, settings: string, args = ["no-such-command"], env: NodeJS.ProcessEnv = {}): SpawnSyncReturns<string> =>
+  spawnSync(process.execPath, ["--no-warnings", join(REPO, file), ...args], {
     cwd: folder,
     encoding: "utf8",
     input: "",
     timeout: 25_000,
-    env: { LIFE_ARCHIVE_DATA: folder, LIFE_ARCHIVE_SETTINGS: settings, LIFE_ARCHIVE_URL: "http://127.0.0.1:1", PATH: "", HOME: folder },
+    env: { LIFE_ARCHIVE_DATA: folder, LIFE_ARCHIVE_SETTINGS: settings, LIFE_ARCHIVE_URL: "http://127.0.0.1:1", PATH: "", HOME: folder, ...env },
   });

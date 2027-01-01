@@ -106,13 +106,16 @@ function timeAxis(span: { from: string; to: string }, W: number) {
   return { x, today, years };
 }
 
-/** The bands of a screen's chart, top to bottom: green alone, or red above green when a result is positive. */
-export function screenBands(test: Pick<HealthTest, "screen" | "points">): ("in" | "out")[] {
-  return test.points.some((p) => screenWord(test, p.status) === "Positive") ? ["out", "in"] : ["in"];
+/** The bands of a screen's chart, top to bottom: green alone, or red above green when a result is not the expected one. */
+export function screenBands(test: Pick<HealthTest, "points">): ("in" | "out")[] {
+  return test.points.some((p) => shownStatus(p.status) === "out") ? ["out", "in"] : ["in"];
 }
 
+/** The width a screen's word is drawn in, in pixels: a long one's own ("None found"), else what a number's label takes. */
+const wordRoom = (word: string): number => (word.length > 8 ? word.length * 7.2 : VALUE_ROOM);
+
 /** A screen over time on the same days as every chart: a green band, a red one above it only when a result is
- * positive, each result a dot in the middle of its band labelled with its word. No values, so no value axis. */
+ * not the expected one, each result a dot in the middle of its band labelled with its word. No values, so no value axis. */
 export function ScreenChart({ test, span }: { test: HealthTest; span: { from: string; to: string } }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   return (
@@ -127,7 +130,8 @@ function ScreenSvg({ test, span, W }: { test: HealthTest; span: { from: string; 
   const bands = screenBands(test);
   const tall = (H - TOP - BOTTOM) / bands.length;
   const middle = (band: "in" | "out") => TOP + tall * (bands.indexOf(band) + 0.5);
-  const labelled = labelledPoints(test.points.map((p) => x(p.date)), VALUE_ROOM);
+  const words = test.points.map((p) => screenWord(test, p.status) ?? p.text ?? "");
+  const labelled = labelledPoints(test.points.map((p) => x(p.date)), Math.max(...words.map(wordRoom)));
   return (
     <svg className="trend" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${test.name} over time`}>
       {bands.map((band, i) => (
@@ -140,8 +144,7 @@ function ScreenSvg({ test, span, W }: { test: HealthTest; span: { from: string; 
       ))}
       <line className="trend__today" x1={today} x2={today} y1={TOP} y2={H - BOTTOM + 4} />
       {test.points.map((p, i) => {
-        const word = screenWord(test, p.status) ?? p.text ?? "";
-        const cy = middle(word === "Positive" ? "out" : "in");
+        const cy = middle(shownStatus(p.status) === "out" ? "out" : "in");
         const r = dotRadius(i === test.points.length - 1);
         return (
           <g key={p.date + p.sources[0]}>
@@ -149,8 +152,8 @@ function ScreenSvg({ test, span, W }: { test: HealthTest; span: { from: string; 
               <title>{`${dayText(p.date)}, age ${p.age}: ${p.text}`}</title>
             </circle>
             {labelled.has(i) && (
-              <text className="trend__value" x={x(p.date)} y={cy - r - 5} textAnchor={i === test.points.length - 1 && x(p.date) > W - RIGHT - 30 ? "end" : "middle"}>
-                {word}
+              <text className="trend__value" x={x(p.date)} y={cy - r - 5} textAnchor={i === test.points.length - 1 && x(p.date) > W - RIGHT - Math.max(30, wordRoom(words[i]) / 2) ? "end" : "middle"}>
+                {words[i]}
               </text>
             )}
           </g>

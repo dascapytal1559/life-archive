@@ -25,6 +25,8 @@
 //     marked gone in the index.
 //   - A conversation of a closed task that Infinitary compressed (compressedConversations.ts) is the file it was, under
 //     its plain name: read out of zstd only when its size or date is not what is recorded.
+//   - The files Infinitary stages for each session, the same ones again and again, are none of these: a staged folder
+//     is taken whole, each different content kept once, with a reference for the session (stagedFiles.ts).
 // A file whose size and modification time are those recorded is not read again.
 //
 // The index, transcripts/index.sqlite (transcriptIndex.ts), records each file's size, modification time, sha-256, its
@@ -41,22 +43,26 @@
 // that runs to its end, and the index is saved however the pass ends, so a signal stops it between two files.
 
 import { createHash, type Hash } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import { type FileHandle, lstat, mkdir, open, readdir, readFile, rename, rm, stat, statfs, truncate } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, matchesGlob, relative } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { constants, createZstdCompress, zstdDecompressSync } from "node:zlib";
+import { constants, createZstdCompress } from "node:zlib";
 import { Data, Effect } from "effect";
 import { atomicWrite, CORE_FILE, holdLock, LOCALE, pathSetting, THIS_MACHINE } from "life-archive/sdk/server.ts";
 import { conversationName, decompressTo, plainSizeOf, sameDate, standingFile } from "./compressedConversations.ts";
 import { chainOf, dropCopy, keepPages, pageCopy, pagesFile, readVersion, versionFile } from "./databaseVersions.ts";
 import { transcriptsFolder, transcriptsStaging } from "./folders.ts";
-import { INFINITARY_CLAUDE_TAKE, INFINITARY_DATABASES, INFINITARY_TAKE, infinitaryData } from "./infinitary.ts";
+import { INFINITARY_CLAUDE_TAKE, INFINITARY_DATABASES, INFINITARY_TAKE, infinitaryData, stagedFolder } from "./infinitary.ts";
+import { checkStaged, copiedFolders, copiedStamp, foldStaged, type StagedCheck, type StagedFound, takeStaged, unfoldStaged } from "./stagedFiles.ts";
+import { type StagedSums, stampOf } from "./stagedIndex.ts";
+import { storedBytes } from "./storedBytes.ts";
 import { asJsonFiles, CAPTURE_STATUS, openForReading, openForWriting, type StoredFile, type TranscriptIndex } from "./transcriptIndex.ts";
 
 export { versionFile } from "./databaseVersions.ts";
+export { storedBytes, storedSession } from "./storedBytes.ts";
 export { TRANSCRIPTS_FOLDER, transcriptsFolder, transcriptsStaging } from "./folders.ts";
 /** How the last pass went: its file in the transcripts' folder of the archive's folder `dataDir`. */
 export const captureStatusFile = (dataDir: string): string => join(transcriptsFolder(dataDir), CAPTURE_STATUS);
@@ -89,6 +95,8 @@ export interface TranscriptSource {
   leaves?: { under?: string[]; afterDays: number };
   /** Laid out as Infinitary's data folder, whose closed tasks' conversations may stand compressed (compressedConversations.ts). */
   compresses?: boolean;
+  /** The folder a file was staged in for a session, or null for any other file: such a folder is taken whole, its contents shared (stagedFiles.ts). */
+  staged?: (rel: string) => string | null;
   /**
    * Another computer's source whose new and changed files were first brought here (nightlyComputers.ts): the folder they
    * lie in, each at its path in `root`, and every file that computer has, by which one is told gone (null when that
@@ -130,7 +138,7 @@ export const TRANSCRIPT_SOURCES: TranscriptSource[] = [
   // the sound of each call with the first mate (its words stay on this Mac, in the database and words/calls.ts's
   // record); and the Claude Code folder of each Claude account it signs in, where the Claude client writes the first mate's and the
   // crewmates' sessions. Never its accounts, sign-ins or keys.
-  { name: "infinitary", about: "Infinitary's own conversations and records", root: infinitaryData(), take: INFINITARY_TAKE, databases: INFINITARY_DATABASES, leaves: SESSIONS_LEAVE, compresses: true },
+  { name: "infinitary", about: "Infinitary's own conversations and records", root: infinitaryData(), take: INFINITARY_TAKE, databases: INFINITARY_DATABASES, leaves: SESSIONS_LEAVE, compresses: true, staged: stagedFolder },
   { name: "claude-infinitary", about: "Claude Code's folders of Infinitary's Claude accounts", root: home, take: INFINITARY_CLAUDE_TAKE, leaves: SESSIONS_LEAVE },
   // OpenSuperWhisper's dictations: each recording's .wav (the app deletes one only when the captain does) and the
   // database that holds their transcripts; never its whisper-models/ (weights that can be downloaded again). A
@@ -182,6 +190,19 @@ export interface SourceResult {
   /** The stored versions that left for the NAS (transcriptVersions.ts), and their stored bytes: not in `storedBytes`. */
   awayVersions?: number;
   awayBytes?: number;
+  /** Of a source with staged folders (stagedFiles.ts), counted in none of the above but `read`: what this pass did with them. */
+  stagedDid?: {
+    /** Folders that had a set they did not have before, and those that had it already. */
+    new: number;
+    same: number;
+    gone: number;
+    /** Contents first met. */
+    contents: number;
+    /** The files of earlier passes' own copies brought into the sets. */
+    folded: number;
+  };
+  /** What is kept of them: how many sessions' and the files they give back, in so many contents. Their stored bytes are not in `storedBytes`. */
+  staged?: StagedSums;
   /** Symbolic links left alone, and names left out by SECRET_NAMES (by their path in the source). */
   links: number;
   secrets: string[];
@@ -276,9 +297,10 @@ const nothingDone = (name: string, root: string): SourceResult => ({
 });
 
 /** What a source keeps now, and what of it left. */
-function keptNow(index: TranscriptIndex, source: string): Pick<SourceResult, "files" | "goneTotal" | "rawBytes" | "storedBytes" | "awayVersions" | "awayBytes"> {
+function keptNow(index: TranscriptIndex, source: string): Pick<SourceResult, "files" | "goneTotal" | "rawBytes" | "storedBytes" | "awayVersions" | "awayBytes" | "staged"> {
+  const staged = index.staged.sums(source);
   const { files: kept, gone, raw, stored, left, leftBytes } = index.sums(source);
-  return { files: kept, goneTotal: gone, rawBytes: raw, storedBytes: stored - leftBytes, awayVersions: left, awayBytes: leftBytes };
+  return { files: kept, goneTotal: gone, rawBytes: raw, storedBytes: stored - leftBytes, awayVersions: left, awayBytes: leftBytes, ...(staged.references > 0 ? { staged } : {}) };
 }
 
 /** What a pass did to the sources it was over, and then every other source the index has, each with what it keeps now. */
@@ -297,14 +319,7 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
     const { rel, size } = file;
     const database = isDatabase(src, rel);
     if (!database && asRecorded(file, entry)) return Effect.void;
-    return files(room.free).pipe(
-      Effect.flatMap((free) => {
-        const needed = room.minFreeBytes + size * (database || file.compressed ? 2 : 1);
-        return free < needed
-          ? Effect.fail(new TranscriptsError({ message: `stopped at ${src.name}/${rel}: this Mac has ${bytes(free)} free, under the ${bytes(needed)} (the ${bytes(room.minFreeBytes)} it leaves and the file's own ${bytes(size)}); what was taken is kept, and the next pass carries on` }))
-          : Effect.void;
-      }),
-    );
+    return files(() => leavesRoom(room, `${src.name}/${rel}`, size, database || file.compressed ? 2 : 1));
   };
   return Effect.gen(function* () {
     const storeDir = join(transcriptsFolder(dataDir), source.name);
@@ -361,18 +376,66 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
         Effect.andThen(() => (unsaved.size >= 100 ? save : Effect.void)),
       );
 
+    /** The staged folders, after what earlier passes kept of them as copies is brought into the sets. */
+    const takeFolders = (folders: ReadonlyMap<string, StagedFound[]>, unread: readonly string[]) =>
+      Effect.gen(function* () {
+        const did = { new: 0, same: 0, gone: 0, contents: 0, folded: 0 };
+        result.stagedDid = did;
+        const roomFor = (size: number) => leavesRoom(room, `${source.name}'s staged files`, size);
+        const copied = yield* files(async () => copiedFolders(index, source.name, source.staged!));
+        const stamps = new Map(dryRun ? copied.map((one) => [one.folder, copiedStamp(one)]) : []);
+        if (dryRun) did.folded = copied.reduce((sum, { copies }) => sum + copies.size, 0);
+        else {
+          yield* files(async () => index.save({ name: source.name, root: source.root }, []));
+          for (const step of foldStaged({ dataDir, index, source: source.name, folders: copied, room: roomFor })) {
+            const folded = yield* Effect.uninterruptible(files(step));
+            did.folded += folded.files;
+            result.problems.push(...folded.problems);
+          }
+        }
+        for (const [folder, found] of folders) {
+          if (dryRun) {
+            did[(index.staged.of(source.name, folder).at(-1)?.stamp ?? stamps.get(folder)) === stampOf(found) ? "same" : "new"]++;
+            continue;
+          }
+          const whole = !unread.some((path) => path.startsWith(`${folder}/`));
+          const taken = yield* Effect.uninterruptible(files(() => takeStaged({ dataDir, index, source: source.name, folder, found, whole, room: roomFor })));
+          did[taken.outcome]++;
+          did.contents += taken.contents;
+          result.read += taken.read;
+          result.problems.push(...taken.problems);
+        }
+        const last = new Map(index.staged.references(source.name).map((reference) => [reference.folder, reference]));
+        for (const [folder, reference] of last) {
+          if (reference.goneAt !== undefined || folders.has(folder) || unread.some((path) => path === folder || path.startsWith(`${folder}/`) || folder.startsWith(`${path}/`))) continue;
+          did.gone++;
+          if (!dryRun) yield* files(async () => index.staged.saveGone(reference, at));
+        }
+      });
+
     yield* Effect.gen(function* () {
       const found = yield* files(() => walk({ ...source, root: from }));
       result.links = found.links;
       result.secrets = found.secrets;
       result.problems.push(...found.problems);
+      const folders = new Map<string, StagedFound[]>();
       for (const file of found.files) {
+        const folder = source.staged?.(file.rel) ?? null;
+        if (folder !== null) {
+          const staged = { path: file.rel.slice(folder.length + 1), at: file.path, size: file.size, mtimeMs: file.mtimeMs };
+          const others = folders.get(folder);
+          if (others) others.push(staged);
+          else folders.set(folder, [staged]);
+          continue;
+        }
         if (!dryRun) yield* ensureRoom(source, file, entryOf(file.rel));
         yield* take(file);
       }
       // Every file not found is gone, but under a folder that could not be read.
       const seen = brought ? brought.has : new Set(found.files.map((f) => f.rel).filter((rel) => !vanished.has(rel)));
       yield* save;
+      // Before what is gone is looked for, as it takes the entries of earlier passes' copies out.
+      if (source.staged) yield* takeFolders(folders, found.unread);
       for (const [rel, entry] of seen ? index.files(source.name, { there: true }) : []) {
         // Infinitary may have changed the form it stands in since the walk: the next pass takes it.
         if (seen!.has(rel) || (source.compresses && !brought && standingFile(join(from, rel)) !== null) || found.unread.some((folder) => rel === folder || rel.startsWith(`${folder}/`))) continue;
@@ -393,6 +456,13 @@ const captureSource = (source: TranscriptSource, { dataDir, staging, now, dryRun
 interface Room {
   free: () => Promise<number>;
   minFreeBytes: number;
+}
+
+/** Throws when a file of `size` bytes, written `times` over, would take the disk under what a pass leaves it. */
+async function leavesRoom({ free, minFreeBytes }: Room, name: string, size: number, times = 1): Promise<void> {
+  const has = await free();
+  const needed = minFreeBytes + size * times;
+  if (has < needed) throw new TranscriptsError({ message: `stopped at ${name}: this Mac has ${bytes(has)} free, under the ${bytes(needed)} (the ${bytes(minFreeBytes)} it leaves and the file's own ${bytes(size)}); what was taken is kept, and the next pass carries on` });
 }
 
 /** A file a source takes: its path in the source, where it is, and its size and time as the walk found them. */
@@ -635,43 +705,6 @@ async function expand(root: string, take: string[], found: { problems: string[];
   return [...new Set(paths)];
 }
 
-/** The bytes a stored file gives back: each zstd frame in it decompressed in turn (node:zlib reads only a file's first). */
-export function storedBytes(file: string): Buffer {
-  const data = readFileSync(file);
-  const parts: Buffer[] = [];
-  for (let at = 0; at < data.length; ) {
-    const end = frameEnd(data, at);
-    if (data.readUInt32LE(at) === ZSTD_MAGIC) parts.push(zstdDecompressSync(data.subarray(at, end)));
-    at = end;
-  }
-  return Buffer.concat(parts);
-}
-
-/** The lines of the session a stored file keeps: its bytes, read out of zstd once more for a rollout Codex had rewritten as .jsonl.zst before it was taken. */
-export function storedSession(file: string): Buffer {
-  const bytes = storedBytes(file);
-  return /\.zst(?:\.changed-\d+)?\.zst$/.test(file) ? zstdDecompressSync(bytes) : bytes;
-}
-
-const ZSTD_MAGIC = 0xfd2fb528;
-
-/** Where the zstd frame at `at` ends (RFC 8878: its header, its blocks, its checksum); a skippable frame by its length. */
-function frameEnd(data: Buffer, at: number): number {
-  const magic = data.readUInt32LE(at);
-  if (magic >>> 4 === 0x184d2a5) return at + 8 + data.readUInt32LE(at + 4);
-  if (magic !== ZSTD_MAGIC) throw new Error(`no zstd frame at byte ${at}`);
-  const descriptor = data[at + 4];
-  const single = (descriptor >> 5) & 1;
-  let p = at + 5 + (single ? 0 : 1) + [0, 1, 2, 4][descriptor & 3] + [single, 2, 4, 8][descriptor >> 6];
-  for (let last = 0; !last; ) {
-    const header = data.readUIntLE(p, 3);
-    last = header & 1;
-    p += 3 + (((header >> 1) & 3) === 1 ? 1 : header >>> 3);
-  }
-  if (p > data.length) throw new Error(`the zstd frame at byte ${at} is cut short`);
-  return p + ((descriptor >> 2) & 1 ? 4 : 0);
-}
-
 export interface CheckResult {
   /** Files whose newest version gives back the size and sha-256 recorded. */
   ok: number;
@@ -679,6 +712,8 @@ export interface CheckResult {
   matchOriginal: number;
   /** Files whose newest version has left for the NAS (transcriptVersions.ts): read there, not here. */
   onNas: number;
+  /** The staged files' contents and references (stagedFiles.ts), all of them, whatever the sources asked for; absent when none is kept. */
+  staged?: Omit<StagedCheck, "bad">;
   /** What did not, by source and path, each with what was wrong. */
   bad: string[];
 }
@@ -723,11 +758,28 @@ export const checkTranscripts = ({ dataDir, sources, log = () => {} }: { dataDir
       const onNas = result.onNas - before.onNas;
       log(`${source.name}: ${result.ok - before.ok} files read back whole, ${result.matchOriginal - before.matchOriginal} of them byte for byte their tool's file still${onNas ? `, ${onNas} more on the NAS alone` : ""}; ${result.bad.length - before.bad} wrong`);
     }
+    const { bad: wrong, ...staged } = yield* files(() => checkStaged(dataDir, index, new Map(sources.map(({ name, root }) => [name, root]))));
+    result.bad.push(...wrong);
+    if (staged.contents + wrong.length > 0) {
+      result.staged = staged;
+      log(`staged files: ${count(staged.contents, "content")} read back whole, ${count(staged.references, "session reference")} followed to them, ${staged.matchOriginal} of them byte for byte their tool's folder still; ${wrong.length} wrong`);
+    }
     for (const bad of result.bad) log(`WRONG ${bad}`);
     return result;
   }));
 
-/** The way back to the code from before the index was a database (transcriptIndex.ts's asJsonFiles), while no pass runs. */
+/** The way back to the code from before the staged files were kept once each (stagedFiles.ts's unfoldStaged), while no pass runs. */
+export const stagedToCopies = (dataDir: string): Effect.Effect<{ folders: number; files: number }, TranscriptsError> =>
+  Effect.scoped(Effect.gen(function* () {
+    yield* holdLock(transcriptsStaging(dataDir), "transcripts' pass").pipe(Effect.mapError((error) => new TranscriptsError({ message: error.message })));
+    const index = yield* Effect.acquireRelease(files(() => openForWriting(dataDir)), (opened) => Effect.sync(() => opened.close()));
+    return yield* files(() => unfoldStaged(dataDir, index));
+  }));
+
+/**
+ * The way back to the code from before the index was a database (transcriptIndex.ts's asJsonFiles), while no pass runs.
+ * Those files have no place for the staged files' sets, which stagedToCopies must have written out first.
+ */
 export const recordsToJson = (dataDir: string): Effect.Effect<Array<{ source: string; files: number; left: number }>, TranscriptsError> =>
   Effect.scoped(
     holdLock(transcriptsStaging(dataDir), "transcripts' pass").pipe(
@@ -756,8 +808,17 @@ export function sourceLine(r: SourceResult, dryRun = false): string {
     ? `would take ${r.new} new, ${r.grown} grown, ${r.replaced} changed; ${r.gone} gone`
     : `${r.new} new, ${r.grown} grown, ${r.replaced} changed (a version beside), ${r.same} as they were, ${r.gone} gone since the last pass; read ${bytes(r.read)}`;
   const left = [r.links ? count(r.links, "link") : "", r.secrets.length ? `${count(r.secrets.length, "secrets file")} (${r.secrets.slice(0, 3).join(", ")}${r.secrets.length > 3 ? ", ..." : ""})` : ""].filter(Boolean);
-  return `${r.name}: ${did}; ${keeps}${left.length ? `; left out ${left.join(" and ")}` : ""}${r.problems.length ? `; ${count(r.problems.length, "problem")}` : ""}`;
+  return `${r.name}: ${did}; ${keeps}${stagedWords(r, dryRun)}${left.length ? `; left out ${left.join(" and ")}` : ""}${r.problems.length ? `; ${count(r.problems.length, "problem")}` : ""}`;
 }
+
+/** What a source's line says of the files staged for sessions: nothing when it has none. */
+function stagedWords({ stagedDid: did, staged: keeps }: SourceResult, dryRun: boolean): string {
+  if (!did || (!keeps && did.new + did.folded === 0)) return "";
+  const folded = did.folded ? `, ${count(did.folded, "earlier copy", "earlier copies")} ${dryRun ? "to fold" : "folded"}` : "";
+  return `; staged files: ${count(did.new, "new session's set", "new sessions' sets")}${dryRun ? "" : `, ${count(did.contents, "new content")}`}, ${did.same} as they were, ${did.gone} gone${folded}${keeps ? `; keeps ${stagedKept(keeps)}` : ""}`;
+}
+
+const stagedKept = ({ files, sessions, contents, stored }: StagedSums): string => `${count(files, "file")} of ${count(sessions, "session")} as ${count(contents, "content")} in ${bytes(stored)}`;
 
 /** The storage report's line on the transcripts: when the last pass was, what they hold, and what it could not read; two days without one is said. */
 export function transcriptsLine(status: CaptureStatus | null, now: number): string {
@@ -769,6 +830,7 @@ export function transcriptsLine(status: CaptureStatus | null, now: number): stri
   return (
     `LLM transcripts: last taken ${status.finishedAt} (${age}), ${count(sum("files"), "file")} from ${status.sources.filter((s) => s.files > 0).length} tools ` +
     `(${sum("goneTotal")} since deleted by them), ${bytes(sum("rawBytes"))} as written in ${bytes(sum("storedBytes"))}${onNas(sum("awayVersions"), sum("awayBytes"))}` +
+    status.sources.flatMap(({ name, staged }) => (staged ? [`; staged by ${name}: ${stagedKept(staged)}`] : [])).join("") +
     (problems.length ? `; ${count(problems.length, "file")} it could not read: ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? "; ..." : ""}` : "")
   );
 }
@@ -778,8 +840,8 @@ function onNas(versions = 0, stored = 0): string {
   return versions > 0 ? ` on this Mac, and ${count(versions, "stored version")} (${bytes(stored)}) on the NAS` : "";
 }
 
-function count(n: number, noun: string): string {
-  return `${n.toLocaleString(LOCALE)} ${n === 1 ? noun : `${noun}s`}`;
+function count(n: number, noun: string, nouns = `${noun}s`): string {
+  return `${n.toLocaleString(LOCALE)} ${n === 1 ? noun : nouns}`;
 }
 
 export function bytes(n: number): string {

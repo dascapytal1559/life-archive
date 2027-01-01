@@ -36,7 +36,10 @@
 // alone: the host hands no module another's events.
 //
 // The caller wraps a whole import in one transaction (see connectors/host.ts),
-// so a failed import leaves the archive as it was.
+// so a failed import leaves the archive as it was. That transaction holds the
+// lock the live bridges wait 10 s at most for, and the Mac's Messages are read
+// whole every 15 minutes, so before it the host asks of each event whether the
+// archive already holds it (chatsHeld), and applies only the rest.
 
 import { type AppliedSource, calendarDayOf, type Db, EventOrderError, type ImportCounts, mediaTypeOf } from "life-archive/sdk/server.ts";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -49,6 +52,20 @@ import { APPLE_CALLS, giveMissingLength, hasCopy, keepUnder, keptUnder, twinOf }
 import { rankOfSource } from "./fileRanks.ts";
 import { keepVoiceSession, matchVoiceSessions, sessionsKept } from "./voiceSessions.ts";
 import { isNumberName, isPlaceholderName, nameKey } from "./names.ts";
+
+const ACCOUNT_ID = "SELECT id FROM import_person WHERE platform = ? AND key = ?";
+const CONVERSATION_ID = "SELECT id FROM conversation WHERE platform = ? AND platform_conversation_id = ?";
+const MESSAGE_ID = "SELECT id FROM message WHERE platform = ? AND platform_message_id = ?";
+
+/** A message as the archive has it: what a record of it that comes again is compared with. */
+interface StoredMessage {
+  id: number;
+  type: string;
+  text: string | null;
+  unsent: number;
+  edited_at: number | null;
+  call_seconds: number | null;
+}
 
 /**
  * What an import touched that the calendar (server/calendar/) is pushed afresh after its transaction commits: the
@@ -82,6 +99,8 @@ export class ImportSession {
   private readonly seenMessages = new Set<string>();
   /** This source's ids for messages that belong to another connector's record (see the top of this file). */
   private readonly aliased = new Set<string>();
+  /** The messages some event is about that `holds` said no to: what that event makes of them is not here yet to compare a later one with. */
+  private readonly unheld = new Set<string>();
   /** The calendar days whose messages this import added or changed, and whether a call came or changed (see Touched). */
   private readonly touchedDays = new Set<string>();
   private touchedCalls = false;
@@ -120,6 +139,23 @@ export class ImportSession {
         this.counts.tallies[event.name] = (this.counts.tallies[event.name] ?? 0) + event.count;
         return;
     }
+  }
+
+  /**
+   * Whether the archive already holds this event whole, so that applying it would change nothing; asked of an import's
+   * events in order, before its transaction, by a session that applies none. What it holds it counts as `apply` would.
+   * Only messages, reactions and attachments are looked up: they are nearly all of a source that is read again, and
+   * the others write at each import (when an account was last seen, what the import covers).
+   */
+  holds(event: ImportedEvent): boolean {
+    const held = event.kind === "message" ? this.holdsMessage(event)
+      : event.kind === "reaction" ? !this.unheld.has(event.message) && this.holdsReaction(event)
+      : event.kind === "attachment" ? !this.unheld.has(event.message) && this.holdsAttachment(event)
+      : false;
+    if (held) return true;
+    if (event.kind === "message" || event.kind === "call" || event.kind === "chat-call") this.unheld.add(event.id);
+    else if (event.kind === "reaction" || event.kind === "attachment" || event.kind === "edit") this.unheld.add(event.message);
+    return false;
   }
 
   /**
@@ -231,9 +267,7 @@ export class ImportSession {
     const text = unsent ? null : (event.text ?? null);
     const raw = JSON.stringify(unsent ? withoutText(event.raw) : event.raw);
     const callSeconds = event.callSeconds ?? null;
-    const existing = this.db
-      .prepare("SELECT id, type, text, unsent, edited_at, call_seconds FROM message WHERE platform = ? AND platform_message_id = ?")
-      .get(this.platform, event.id) as { id: number; type: string; text: string | null; unsent: number; edited_at: number | null; call_seconds: number | null } | undefined;
+    const existing = this.storedMessage(event.id);
 
     if (!existing && event.type === "call" && this.keptAsCallInNoChat(event)) return;
     if (!existing) {
@@ -273,20 +307,14 @@ export class ImportSession {
     }
 
     this.messages.set(event.id, existing.id);
-    // A lesser record (see MessageEvent.fallback) only gives a call record the length it lacked.
-    if (event.fallback) {
-      if (existing.type === "call" && existing.call_seconds === null && callSeconds !== null) {
-        this.db.prepare("UPDATE message SET call_seconds = ?, last_source_id = ? WHERE id = ?").run(callSeconds, this.sourceId, existing.id);
-        this.touchedCalls = true;
-        this.counts.messages.updated++;
-      } else {
-        this.counts.messages.unchanged++;
-      }
+    if (leavesAsItIs(existing, event)) {
+      this.counts.messages.unchanged++;
       return;
     }
-    if (existing.unsent) {
-      // Once retracted, always retracted: an older source cannot bring the text back.
-      this.counts.messages.unchanged++;
+    if (event.fallback) {
+      this.db.prepare("UPDATE message SET call_seconds = ?, last_source_id = ? WHERE id = ?").run(callSeconds, this.sourceId, existing.id);
+      this.touchedCalls = true;
+      this.counts.messages.updated++;
       return;
     }
     if (unsent) {
@@ -298,19 +326,8 @@ export class ImportSession {
       this.counts.messages.updated++;
       return;
     }
-    // A record of the message from before its latest edit (a live source's walk sees the original) changes nothing.
-    if (existing.edited_at !== null && (event.editedAt ?? -Infinity) < existing.edited_at) {
-      this.counts.messages.unchanged++;
-      return;
-    }
     const editedAt = event.editedAt ?? existing.edited_at;
-    // A message an older import could not tell the kind of (as WhatsApp's call records once were) takes the kind a
-    // newer one gives it, and its reading of who sent it; a kind once known is never lost to a source that cannot tell.
-    const type = existing.type === "other" ? event.type : existing.type;
-    if (existing.text === text && existing.edited_at === editedAt && existing.call_seconds === callSeconds && existing.type === type) {
-      this.counts.messages.unchanged++;
-      return;
-    }
+    const type = typeAfter(existing, event);
     if (existing.text !== text) {
       this.db
         .prepare("INSERT INTO message_version (message_id, text, replaced_at, source_id) VALUES (?, ?, ?, ?)")
@@ -327,6 +344,29 @@ export class ImportSession {
     this.counts.messages.updated++;
     // A message now known to be a call: the phone's copy of it, kept before, gives way to it.
     if (type === "call" && existing.type !== "call") this.adoptCopyOf({ message: existing.id }, { at: event.sentAt, direction: this.isOutgoing(event.isFromSelf, senderId) });
+  }
+
+  private storedMessage(id: string): StoredMessage | undefined {
+    return this.db
+      .prepare("SELECT id, type, text, unsent, edited_at, call_seconds FROM message WHERE platform = ? AND platform_message_id = ?")
+      .get(this.platform, id) as StoredMessage | undefined;
+  }
+
+  /** `holds` of a message: one kept under another connector's id for it is not, as `apply` gives what follows about it to that record. */
+  private holdsMessage(event: MessageEvent): boolean {
+    if (this.seenMessages.has(event.id)) {
+      this.counts.messages.duplicates++;
+      return true;
+    }
+    this.seenMessages.add(event.id);
+    const existing = this.unheld.has(event.id) ? undefined : this.storedMessage(event.id);
+    if (!existing || !leavesAsItIs(existing, event)) return false;
+    // A chat or sender the archive does not know is `apply`'s to refuse, unless this import announced it.
+    if (this.find(this.conversations, event.conversation, CONVERSATION_ID) === undefined) return false;
+    if (event.sender !== null && this.find(this.accounts, event.sender, ACCOUNT_ID) === undefined) return false;
+    this.messages.set(event.id, existing.id);
+    this.counts.messages.unchanged++;
+    return true;
   }
 
   /**
@@ -384,12 +424,19 @@ export class ImportSession {
     this.counts.reactions.added += Number(changes);
   }
 
+  private holdsReaction(event: ReactionEvent): boolean {
+    const message = this.find(this.messages, event.message, MESSAGE_ID);
+    const actor = this.find(this.accounts, event.actor, ACCOUNT_ID);
+    return message !== undefined && actor !== undefined
+      && this.db.prepare("SELECT 1 FROM reaction WHERE message_id = ? AND actor_account_id = ? AND emoji = ?").get(message, actor, event.emoji) !== undefined;
+  }
+
   private attachment(event: AttachmentEvent): void {
     const messageId = this.messageId(event.message);
     const file = event.stored ?? event.inPlace;
     if (file) this.counts.attachments.stored++;
     else this.counts.attachments.missing++;
-    const guess = file ? (event.mime ?? mediaTypeOf(event.filename ?? event.inPlace?.path ?? "").mime ?? null) : (event.mime ?? null);
+    const guess = mimeOf(event);
     // A message matched to another connector's record keeps the attachments that source gave it; the file, already
     // copied in, is listed in the warehouse so nothing there has no row (it is pointed at by nothing, and reported).
     if (this.aliased.has(event.message)) {
@@ -397,18 +444,8 @@ export class ImportSession {
       return;
     }
     if (file) this.mediaRow(event, file, guess);
-    const existing = this.db
-      .prepare(
-        `SELECT id, platform_attachment_id, type, filename, mime, size, sha256, file_rank
-         FROM attachment WHERE message_id = ? AND ordinal = ?`,
-      )
-      .get(messageId, event.ordinal) as Record<string, unknown> | undefined;
-    // An import that says no type leaves the one already known.
-    const mime = event.mime ?? (existing?.mime as string | null | undefined) ?? guess;
-    const fields = [
-      event.platformAttachmentId ?? null, event.type, event.filename ?? null, mime,
-      file?.size ?? null, file?.sha256 ?? null,
-    ];
+    const existing = this.storedAttachment(messageId, event.ordinal);
+    const fields = attachmentFields(event, existing);
     const rank = file ? this.fileRank : null;
     if (!existing) {
       this.db
@@ -420,15 +457,10 @@ export class ImportSession {
       this.counts.attachments.added++;
       return;
     }
-    // A file the source lacked before and has now fills the gap; one it has lost since keeps the file already there,
-    // and so does one from an earlier export than the file's (fileRanks.ts): the newest export holding a file wins.
-    if (existing.sha256 !== null && (!file || this.fileRank < (existing.file_rank as string))) return;
-    const current = [existing.platform_attachment_id, existing.type, existing.filename, existing.mime, existing.size, existing.sha256];
-    if (current.every((value, i) => value === fields[i])) {
-      // The same file from a newer export: the attachment now comes from there, which changes nothing anyone sees.
-      if (rank !== null && rank > (existing.file_rank as string)) {
-        this.db.prepare("UPDATE attachment SET file_rank = ?, source_id = ? WHERE id = ?").run(rank, this.sourceId, existing.id as number);
-      }
+    const change = attachmentChange(existing, fields, rank);
+    if (change === "none") return;
+    if (change === "rank") {
+      this.db.prepare("UPDATE attachment SET file_rank = ?, source_id = ? WHERE id = ?").run(rank, this.sourceId, existing.id);
       return;
     }
     this.db
@@ -436,8 +468,32 @@ export class ImportSession {
         `UPDATE attachment SET platform_attachment_id = ?, type = ?, filename = ?, mime = ?, size = ?, sha256 = ?,
            file_rank = ?, source_id = ? WHERE id = ?`,
       )
-      .run(...fields, rank, this.sourceId, existing.id as number);
+      .run(...fields, rank, this.sourceId, existing.id);
     this.counts.attachments.updated++;
+  }
+
+  private storedAttachment(messageId: number, ordinal: number): StoredAttachment | undefined {
+    return this.db
+      .prepare(
+        `SELECT id, platform_attachment_id, type, filename, mime, size, sha256, file_rank
+         FROM attachment WHERE message_id = ? AND ordinal = ?`,
+      )
+      .get(messageId, ordinal) as StoredAttachment | undefined;
+  }
+
+  private holdsAttachment(event: AttachmentEvent): boolean {
+    const file = event.stored ?? event.inPlace;
+    const message = this.find(this.messages, event.message, MESSAGE_ID);
+    const existing = message === undefined ? undefined : this.storedAttachment(message, event.ordinal);
+    if (!existing || attachmentChange(existing, attachmentFields(event, existing), file ? this.fileRank : null) !== "none") return false;
+    if (file && !this.hasMediaRow(file.sha256)) return false;
+    if (file) this.counts.attachments.stored++;
+    else this.counts.attachments.missing++;
+    return true;
+  }
+
+  private hasMediaRow(sha256: string): boolean {
+    return this.db.prepare("SELECT 1 FROM media WHERE sha256 = ?").get(sha256) !== undefined;
   }
 
   /** Whether the warehouse holds this file; with no warehouse to look in (a dry run), as far as can be told it does. */
@@ -452,7 +508,7 @@ export class ImportSession {
   private mediaRow(event: AttachmentEvent, file: { sha256: string; size: number }, mime: string | null): void {
     if (this.inWarehouse.has(file.sha256)) return;
     this.inWarehouse.add(file.sha256);
-    if (this.db.prepare("SELECT 1 FROM media WHERE sha256 = ?").get(file.sha256)) return;
+    if (this.hasMediaRow(file.sha256)) return;
     if (!this.isHeld(file)) throw new Error(`the media warehouse does not hold ${file.sha256}, which an attachment names`);
     this.db
       .prepare("INSERT INTO media (sha256, size, mime, first_source_id, origin_path, added_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -701,29 +757,90 @@ export class ImportSession {
   }
 
   private accountId(key: string): number {
-    return this.lookup(this.accounts, key, "SELECT id FROM import_person WHERE platform = ? AND key = ?", "an account");
+    return this.lookup(this.accounts, key, ACCOUNT_ID, "an account");
   }
 
   private conversationId(key: string): number {
-    return this.lookup(
-      this.conversations, key,
-      "SELECT id FROM conversation WHERE platform = ? AND platform_conversation_id = ?", "a conversation",
-    );
+    return this.lookup(this.conversations, key, CONVERSATION_ID, "a conversation");
   }
 
   private messageId(key: string): number {
-    return this.lookup(this.messages, key, "SELECT id FROM message WHERE platform = ? AND platform_message_id = ?", "a message");
+    return this.lookup(this.messages, key, MESSAGE_ID, "a message");
   }
 
   private lookup(cache: Map<string, number>, key: string, sql: string, what: string): number {
+    const id = this.find(cache, key, sql);
+    // The key can be a display name, so the error names only what kind of thing is missing.
+    if (id === undefined) throw new EventOrderError(`an event refers to ${what} that no earlier event announced`);
+    return id;
+  }
+
+  private find(cache: Map<string, number>, key: string, sql: string): number | undefined {
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
     const row = this.db.prepare(sql).get(this.platform, key) as { id: number } | undefined;
-    // The key can be a display name, so the error names only what kind of thing is missing.
-    if (!row) throw new EventOrderError(`an event refers to ${what} that no earlier event announced`);
-    cache.set(key, row.id);
-    return row.id;
+    if (row) cache.set(key, row.id);
+    return row?.id;
   }
+}
+
+/** Whether a record of a message already here changes nothing of it: `message` counts it unchanged, and `holds` it. */
+function leavesAsItIs(existing: StoredMessage, event: MessageEvent): boolean {
+  const callSeconds = event.callSeconds ?? null;
+  // A lesser record (see MessageEvent.fallback) only gives a call record the length it lacked.
+  if (event.fallback) return existing.type !== "call" || existing.call_seconds !== null || callSeconds === null;
+  // Once retracted, always retracted: an older source cannot bring the text back.
+  if (existing.unsent) return true;
+  if (event.unsent) return false;
+  // A record of the message from before its latest edit (a live source's walk sees the original) changes nothing.
+  if (existing.edited_at !== null && (event.editedAt ?? -Infinity) < existing.edited_at) return true;
+  return existing.text === (event.text ?? null) && existing.edited_at === (event.editedAt ?? existing.edited_at)
+    && existing.call_seconds === callSeconds && existing.type === typeAfter(existing, event);
+}
+
+/**
+ * A message an older import could not tell the kind of (as WhatsApp's call records once were) takes the kind a newer
+ * one gives it, and its reading of who sent it; a kind once known is never lost to a source that cannot tell.
+ */
+function typeAfter(existing: StoredMessage, event: MessageEvent): string {
+  return existing.type === "other" ? event.type : existing.type;
+}
+
+/** An attachment as the archive has it. */
+interface StoredAttachment {
+  id: number;
+  platform_attachment_id: string | null;
+  type: string;
+  filename: string | null;
+  mime: string | null;
+  size: number | null;
+  sha256: string | null;
+  file_rank: string | null;
+}
+
+/** An attachment's type as its source says it, else, when it has the file, as the file's name does. */
+function mimeOf(event: AttachmentEvent): string | null {
+  return event.mime ?? (event.stored || event.inPlace ? mediaTypeOf(event.filename ?? event.inPlace?.path ?? "").mime : undefined) ?? null;
+}
+
+/** The columns an attachment's record gives, in `attachmentChange`'s order; one that says no type leaves the one already known. */
+function attachmentFields(event: AttachmentEvent, existing: StoredAttachment | undefined): Array<string | number | null> {
+  const file = event.stored ?? event.inPlace;
+  return [
+    event.platformAttachmentId ?? null, event.type, event.filename ?? null, event.mime ?? existing?.mime ?? mimeOf(event),
+    file?.size ?? null, file?.sha256 ?? null,
+  ];
+}
+
+/** What a record giving `fields`, its file ranked `rank` (null with none), changes of an attachment already here. */
+function attachmentChange(existing: StoredAttachment, fields: Array<string | number | null>, rank: string | null): "none" | "rank" | "fields" {
+  // A file the source lacked before and has now fills the gap; one it has lost since keeps the file already there,
+  // and so does one from an earlier export than the file's (fileRanks.ts): the newest export holding a file wins.
+  if (existing.sha256 !== null && (rank === null || rank < existing.file_rank!)) return "none";
+  const current = [existing.platform_attachment_id, existing.type, existing.filename, existing.mime, existing.size, existing.sha256];
+  if (!current.every((value, i) => value === fields[i])) return "fields";
+  // The same file from a newer export: the attachment now comes from there, which changes nothing anyone sees.
+  return rank !== null && rank > existing.file_rank! ? "rank" : "none";
 }
 
 function withoutText(raw: unknown): unknown {
@@ -744,6 +861,15 @@ function isStandIn(name: string, source: string | null): boolean {
   return source === "none" || source === "number" || isPlaceholderName(name) || isNumberName(name);
 }
 
+const sessionOf = (db: Db, source: AppliedSource): ImportSession =>
+  new ImportSession(db, source.platform, source.id, source.kind, { seenAt: source.seenAt, dataDir: source.rehearsal ? undefined : source.folder });
+
+/** Which of an import's events the archive `db` already holds (sdk/server.ts's ModuleConnectors' `alreadyHeld`): ImportSession's `holds`. */
+export function chatsHeld(db: Db, source: AppliedSource): { holds: (event: ImportedEvent) => boolean; counts: ImportCounts<ChatCounts> } {
+  const session = sessionOf(db, source);
+  return { holds: (event) => session.holds(event), counts: session.counts };
+}
+
 /**
  * Friend map's connectors' imports (sdk/server.ts's ModuleConnectors' `apply`): one import's (or one live batch's)
  * checked events applied to the archive `db` through ImportSession, inside the host's transaction of it; what it
@@ -756,7 +882,7 @@ export function applyChats(
   source: AppliedSource,
   after: (touched: Touched, counts: ImportCounts<ChatCounts>, live: boolean) => void,
 ): { counts: ImportCounts<ChatCounts>; rows: never[]; afterCommit: () => void } {
-  const session = new ImportSession(db, source.platform, source.id, source.kind, { seenAt: source.seenAt, dataDir: source.rehearsal ? undefined : source.folder });
+  const session = sessionOf(db, source);
   for (const event of events) session.apply(event);
   session.finish();
   const touched = session.touched();

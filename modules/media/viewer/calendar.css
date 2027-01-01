@@ -1,6 +1,6 @@
-/* The Films and Books kinds on the Events calendar (../calendarKinds.ts): films in the text's colour, as the workouts'
+/* The Films, Books and Listening kinds on the Events calendar (../calendarKinds.ts): films in the text's colour, as the workouts'
    (the accent's green means what is chosen and today alone, and no hue is left that no other kind or judgement
-   holds), books blue. It loads with the module's page half (viewer.tsx), before the calendar's own sheets, so each rule holds by its own weight, as
+   holds), books blue, and listening with them. It loads with the module's page half (viewer.tsx), before the calendar's own sheets, so each rule holds by its own weight, as
    it did when it came after them: the pressed chip's icon outweighs the calendar's grey for a chip's (.cal
    .cal-kind__face .icon, which the unpressed chip keeps), and the icon's colour on a card and a day's line, and its
    dot's, meet no rule of the calendar's that sets them. */
@@ -10,7 +10,7 @@
 .cal-card--films .icon { color: var(--c-text); }
 .cal-mdot.cal-mdot--films { background: var(--c-text); }
 
-/* Books. */
-[aria-pressed="true"] > .cal-kind__face.cal-card--books .icon { color: var(--c-blue); }
-.cal-card--books .icon { color: var(--c-blue); }
-.cal-mdot.cal-mdot--books { background: var(--c-blue); }
+/* Books, and the sittings of an audiobook. */
+[aria-pressed="true"] > .cal-kind__face:is(.cal-card--books, .cal-card--listening) .icon { color: var(--c-blue); }
+:is(.cal-card--books, .cal-card--listening) .icon { color: var(--c-blue); }
+.cal-mdot:is(.cal-mdot--books, .cal-mdot--listening) { background: var(--c-blue); }

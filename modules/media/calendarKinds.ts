@@ -1,11 +1,12 @@
-// The Films and Books kinds on the Events calendar, the half both of the module's halves read (sdk/calendar.ts;
+// The Films, Books and Listening kinds on the Events calendar, the half both of the module's halves read (sdk/calendar.ts;
 // docs/console.md's "The calendar's kinds are a list"): its diary, each film watched and each book read or listened
 // to, a card at its time when his own entry has one, else on its day with no time. Their cards are the Films and Books tables' rows (server/tabs.ts). Eighth and
-// ninth among the kinds (`order`), where they stood while they were the core's. module.ts declares them (`calendar`,
+// ninth among the kinds (`order`), where they stood while they were the core's; then Listening, each sitting of an
+// audiobook Audiobookshelf recorded, from when it began for as long as was listened (the Listening table's rows). module.ts declares them (`calendar`,
 // what the agents' door's calendar_day lists a day's films and books by), and viewer.tsx with their look
 // (viewer/calendar.css).
 
-import { cardOf, textCell, type CalendarEvent, type CalendarKind, type Row } from "life-archive/sdk/calendar.ts";
+import { cardOf, lengthText, secondsCell, textCell, type CalendarEvent, type CalendarKind, type IconDrawing, type Row } from "life-archive/sdk/calendar.ts";
 
 /**
  * Every viewing (the Films tab, server/tabs.ts) and reading (the Books tab) as a card: at its time when the row was
@@ -47,4 +48,26 @@ export const BOOKS: CalendarKind = {
   order: 9,
   cards: { of: (rows) => mediaEvents("books", rows), dated: true, year: { measure: "readings" } },
   listedAs: "book read",
+};
+
+/** A pair of headphones: a sitting of an audiobook. */
+const HEADPHONES: IconDrawing = { path: "M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H5.5A1.5 1.5 0 0 1 4 18.5zM20 14h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5z" };
+
+/** Each sitting of an audiobook (the Listening tab, server/tabs.ts) as a card: the book, and how long was listened. */
+export const LISTENING: CalendarKind = {
+  kind: "listening",
+  label: "Listening",
+  one: "sitting",
+  many: "sittings",
+  icon: HEADPHONES,
+  order: 9.5,
+  cards: {
+    of: (rows) =>
+      rows.map((row) => {
+        const length = secondsCell(row.cells.listened);
+        return cardOf("listening", row, row.at ?? 0, length, null, textCell(row.cells.book) ?? "Audiobook", ["Listened", lengthText(length)]);
+      }),
+    year: { measure: "minutes" },
+  },
+  listedAs: "audiobook sitting",
 };

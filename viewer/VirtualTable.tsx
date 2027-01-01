@@ -19,10 +19,12 @@ import { fetchLocks, fetchRows } from "./api.ts";
 import { CellEditor, cellEditing, editingAfter } from "./CellEdit.tsx";
 import type { EditField, EditValue } from "./editWire.ts";
 import { countText, dateText, lengthText, timeText } from "./format.ts";
+import { Icon } from "./console/icons.tsx";
 import { GridRow, GridRows, useGridRows } from "./ui/grid.tsx";
 import { pointerTitle } from "./ui/pointerTitle.ts";
-import type { Cell, ColumnSpec, Filters, KindSpec, LinkCell, PeopleCell, Row, SortDirection } from "./wire.ts";
+import type { Cell, ColumnSpec, Filters, KindSpec, LinkCell, PageCell, PeopleCell, Row, SortDirection } from "./wire.ts";
 import "./tableImage.css";
+import "./tablePage.css";
 import { Button } from "./ui/button.tsx";
 
 /** Every row's height, in pixels (viewer.css draws them so), the header's too. */
@@ -392,6 +394,17 @@ export function CellView({ column, cell, people, onNarrow, person }: { column: P
         <Button className="chip chip--link" touch="rare" tabIndex={tabIndex} title={`Only ${link.label}`} onPress={(event) => (event.stopPropagation(), onNarrow(link.filter, link.value))}>
           <span className="chip__name">{link.label}</span>
         </Button>
+      );
+    }
+    case "page": {
+      const page = cell as PageCell;
+      if (!/^https?:\/\//.test(page.url)) return <>{page.label}</>;
+      // A page outside the archive: the browser's own (a home-screen app hands it to Safari), with no referrer.
+      return (
+        <a className="table__page" data-touch="common" href={page.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" tabIndex={tabIndex} onClick={(event) => event.stopPropagation()}>
+          {page.label}
+          <Icon name="out" />
+        </a>
       );
     }
     case "people": {

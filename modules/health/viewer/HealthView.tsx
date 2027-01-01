@@ -15,6 +15,7 @@
 // that are no lab result (immunisations, medicines, Medicare's claims) on theirs, Records (Records.tsx); the other tabs
 // end with a line pointing to both.
 // A result's grade opens how its range and grades were built (RangeInfo.tsx); its places open what each printed.
+// A test that has a TLDR (tldr.ts) says it under its latest result.
 // Everything comes judged from the server (../server/judge.ts); this only draws it.
 // The console (HealthSection.tsx) shows it under its Medical record aspect: it gives the tabs'
 // addresses there (`tabPath`) and draws its own blocks above the results from the one answer (`above`).
@@ -28,6 +29,7 @@ import { Records } from "./Records.tsx";
 import { categoryKeys, COLLAPSED_KEY, collapsedOf, foldedHint, GROUP_BYS, groupByOf, groupBySearch, groupTests, toggled, type GroupBy } from "./grouping.ts";
 import { HEALTH_TABS, testsOn, type HealthTab } from "./tabs.ts";
 import { dayText, decimalsOf, limitsText, monthText, placesText, screenWord, shownStatus, starsText, STATUS_WORDS, valueText } from "./format.ts";
+import { tldrOf } from "./tldr.ts";
 import "./health.tokens.css";
 import "./health.css";
 
@@ -293,6 +295,7 @@ function TestCard({
   const chart = test.kind === "number";
   const words = test.kind === "words";
   const status = screenWord(test, test.status) ?? STATUS_WORDS[test.status];
+  const tldr = tldrOf(test);
   // One row: the description in half the grid, the graph (a chart, or a screen's results over time) in the other; a
   // result with no graph is its description alone.
   return (
@@ -320,6 +323,11 @@ function TestCard({
             </span>
           )}
         </div>
+        {tldr && (
+          <p className="test__tldr">
+            <b>TLDR</b> {tldr}
+          </p>
+        )}
         <p className="test__range">
           {test.screen ? (
             <>{test.screen.line}.</>

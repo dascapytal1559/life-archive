@@ -7,6 +7,6 @@ import "life-archive/sdk/command.ts";
 const job = process.argv.slice(2).find((word) => !word.startsWith("-"));
 if (job === "eight-sleep") await import("./jobs/eight-sleep/command.ts");
 else {
-  console.error("usage: npm run module -- sleep eight-sleep [run | status | resume | install | uninstall] [--dry-run]");
+  console.error("usage: npm run module -- sleep eight-sleep [run [--dry-run] | status | resume | install [--dry-run] | uninstall]");
   process.exitCode = 2;
 }

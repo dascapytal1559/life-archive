@@ -16,7 +16,10 @@ import { parseArgs } from "node:util";
 import { archiveFolder, archiveVolume, jobNode, namedArchiveFolder, REPO } from "./dataHome.ts";
 import { installLaunchAgent, launcherPath, removeLaunchAgent, requireLaunchd, SERVER_LAUNCHD_LABEL } from "./jobs.ts";
 import { SERVER_LOG_FILE, serverPlist } from "./keepRunning.ts";
+import { onlyFor, refuseKeptByNpm } from "./trialFlags.ts";
 import { isOpen } from "./volume/volume.ts";
+
+refuseKeptByNpm("keep-running");
 
 // The one command that runs on a locked archive: the agent it installs is what serves the page that unlocks it, the
 // first time too. Its settings are on the volume then, and it needs none of them.
@@ -26,6 +29,7 @@ if (!locked) await import("./onSettings.ts");
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { "dry-run": { type: "boolean" } } });
 const command = positionals[0];
+onlyFor(["install"], "--dry-run", values["dry-run"], command);
 const plistFile = join(homedir(), "Library", "LaunchAgents", `${SERVER_LAUNCHD_LABEL}.plist`);
 
 try {

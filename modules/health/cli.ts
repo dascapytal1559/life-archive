@@ -23,7 +23,7 @@
 // The archive's folder is found as every entry point finds it (the core's dataHome.ts, through the SDK). It never opens
 // archive.sqlite. A module's command: sdk/command.ts first (the pinned Node, the settings), then the SDK for the rest.
 
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { mkdir } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { archiveFolder } from "life-archive/sdk/server.ts";
@@ -37,6 +37,7 @@ import { byHandReadings, fileOf, healthDir, healthFileText, onlyTranscribed, pri
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { ...DATA_OPTION, "dry-run": { type: "boolean" } } });
 const command = positionals[0] ?? "help";
+onlyFor(["import"], "--dry-run", values["dry-run"], positionals[0]);
 
 try {
   if (command === "import") await runImport(values["dry-run"] ?? false);

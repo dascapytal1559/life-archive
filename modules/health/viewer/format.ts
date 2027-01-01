@@ -134,11 +134,14 @@ export function starsText(stars: Stars): string {
   return "★".repeat(stars) + "☆".repeat(3 - stars);
 }
 
-/** A screen's word for a result of its status: its expected word ("Clear", "Immune") in range, "Positive" out; null
- * for a test of numbers, or a result no rule reads. */
+/** What a screen found when its result is not the expected one, by its expected word: for an immunity test, no antibodies. */
+const UNEXPECTED_WORDS: Record<NonNullable<HealthTest["screen"]>["shown"], string> = { Clear: "Positive", Immune: "None found" };
+
+/** A screen's word for a result of its status: its expected word ("Clear", "Immune") in range, what it found instead
+ * ("Positive", "None found") out; null for a test of numbers, or a result no rule reads. */
 export function screenWord(test: Pick<HealthTest, "screen">, status: Status): string | null {
   if (!test.screen) return null;
   if (status === "in") return test.screen.shown;
-  if (status === "out" || status === "far") return "Positive";
+  if (shownStatus(status) === "out") return UNEXPECTED_WORDS[test.screen.shown];
   return null;
 }

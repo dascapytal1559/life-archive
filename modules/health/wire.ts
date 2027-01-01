@@ -154,7 +154,7 @@ export interface HealthTest {
   /** Why there is no authority, when there is none. */
   noAuthority: string | null;
   /** A screen read by its words: the word an expected result is shown as ("Clear", "Immune"; an unexpected one is
-   * "Positive"), and how the screen is read, in a plain line. Null for a test of numbers. */
+   * "Positive", or "None found" for an immunity test), and how the screen is read, in a plain line. Null for a test of numbers. */
   screen: { shown: "Clear" | "Immune"; line: string } | null;
   /** The treatment that answers it, with the month it began ("<treatment>, since <month>"), when one does. */
   treatment: string | null;

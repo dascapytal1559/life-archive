@@ -25,7 +25,7 @@
 // Each line is logged with its time; a run that fails logs an ERROR line and exits 1, and the captain hears once when
 // the runs start failing and once when they work again (cuaExports/outage.ts).
 
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { appendFile, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -64,6 +64,8 @@ const { values, positionals } = parseArgs({
 });
 const command = positionals[0] ?? "run";
 const dryRun = values["dry-run"] ?? false;
+onlyFor(["run", "setup", "install"], "--dry-run", values["dry-run"], command);
+onlyFor(["setup"], "--rehearse", values.rehearse, command);
 
 function log(line: string): void {
   console.log(`${localTime(new Date())} ${line}`);

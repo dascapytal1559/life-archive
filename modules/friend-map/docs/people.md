@@ -20,7 +20,7 @@ Clicking someone gathers everything from all the import people that point at the
 **Links are stored, and the rules only fill in what nobody chose.** The rules run after every import, when the code's rules change (the first open after an upgrade), and on `npm run archive -- rules`; never on a page load or a server start otherwise. They:
 
 - give every new import person a person of its own (your own accounts go to you), and anyone without an identicon seed theirs (see "Identicons");
-- count what each import person did, from the messages (the one scan of every message, read through the index `message_tally`; the rules hold the archive's write lock for about 1.5 s in all on an archive of 1.4 million messages, and a live link's write gives up after waiting 10 s for it);
+- count what each import person did, from the messages (the one scan of every message, read through the index `message_tally` before the rules take the archive's write lock, and again under it only when something else wrote meanwhile; they hold it for about 0.3 s on an archive of 1.4 million messages, and a live link's write gives up after waiting 10 s for it);
 - join people with exactly the same name, and store which rule archives each person and why (see archive.md's "Who is archived");
 - propose people who may be the same.
 

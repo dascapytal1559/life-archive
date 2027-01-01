@@ -19,7 +19,11 @@
 //                  (origin audible, from Amazon's export), its format (print, ebook or audio), the edition (ASIN) for
 //                  an audiobook, and the days it was begun and finished
 //                  (each of his own entries also keeps its time of day and how it is known, when it has one, and a
-//                  Jellyfin copy the time of day its play began)
+//                  Jellyfin copy the time of day its play began). An Audiobookshelf copy (origin audiobookshelf, keyed
+//                  on its item there) keeps the time of day it was finished or begun too
+//   book_sitting   one row for each listen of a book Audiobookshelf recorded (keyed on its session's id): the copy it is
+//                  a listen of, when it began and how many minutes were listened
+//   shelf_book     every audiobook the owner's Audiobookshelf holds, as it last said: what a Listen link opens
 //   lookup         each answer a lookup source gave for a query, kept so a title is asked of the web once
 //   source, connector_state   the host's record of the module's connectors' runs (sdk/server.ts's CONNECTOR_TABLES)
 //
@@ -34,12 +38,16 @@ export const MEDIA = "media";
 /** The origin of the owner's own entries, logged by hand (by a command or an agent): the module's own. */
 export const OWN = MEDIA;
 
-/** The origin of Jellyfin's copies (connectors/jellyfin), its platform's: the one source whose copies keep a time of day. */
+/** The origin of Jellyfin's copies (connectors/jellyfin), its platform's: the one source of viewings whose copies keep a time of day. */
 export const JELLYFIN = "jellyfin";
 
-/** The calendar's kinds: a viewing, and a reading or a listening. */
+/** The origin of Audiobookshelf's copies and sittings (connectors/audiobookshelf), its platform's. */
+export const AUDIOBOOKSHELF = "audiobookshelf";
+
+/** The calendar's kinds: a viewing, a reading or a listening, and one sitting of a listening. */
 export const FILM_KIND = "film_watch";
 export const BOOK_KIND = "book_read";
+export const SITTING_KIND = "book_sitting";
 
 /** The folder in modules/media/ of the archive's folder that keeps the posters and covers (art.ts). */
 export const ART_FOLDER = "art";
@@ -179,6 +187,32 @@ const MIGRATIONS: readonly string[] = [
     native_id TEXT NOT NULL CHECK (native_id <> ''),
     removed_at INTEGER NOT NULL,
     PRIMARY KEY (origin, native_id)
+  );
+  `,
+  // Audiobookshelf's listens and the books it holds (the connector of 1 January 2027).
+  `
+  CREATE TABLE book_sitting (
+    id INTEGER PRIMARY KEY,
+    origin TEXT NOT NULL CHECK (origin <> ''),
+    native_id TEXT NOT NULL CHECK (native_id <> ''),
+    book TEXT NOT NULL CHECK (book <> ''),      -- its book_read copy's native_id, of the same origin
+    title TEXT NOT NULL CHECK (title <> ''),
+    day TEXT NOT NULL CHECK (${DAY("day")}),
+    time TEXT NOT NULL CHECK (time GLOB '[0-2][0-9]:[0-5][0-9]'),
+    minutes INTEGER NOT NULL CHECK (minutes >= 0),
+    logged_at INTEGER NOT NULL,
+    first_source_id INTEGER REFERENCES source (id),
+    last_source_id INTEGER REFERENCES source (id),
+    UNIQUE (origin, native_id)
+  );
+  CREATE INDEX book_sitting_book ON book_sitting (origin, book);
+  CREATE TABLE shelf_book (
+    item TEXT PRIMARY KEY CHECK (item <> ''),   -- its id on the server, which its page is opened by
+    title TEXT NOT NULL CHECK (title <> ''),
+    title_key TEXT NOT NULL,                    -- the title as titles are compared (catalogue.ts's titleKey)
+    authors TEXT NOT NULL DEFAULT '[]' CHECK (${NAMES("authors")}),
+    asin TEXT,
+    minutes INTEGER
   );
   `,
 ];

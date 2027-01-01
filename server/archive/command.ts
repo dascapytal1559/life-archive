@@ -266,6 +266,11 @@ async function commandOf(argv: readonly string[]): Promise<number> {
     console.error(`unknown command ${command}\n\n${HELP}`);
     return 1;
   }
+  // Every command's options are parsed together, so one that never reads --dry-run would write for real under it.
+  if (values["dry-run"] && command !== "import" && command !== "backup") {
+    console.error(`${command} takes no --dry-run, so nothing was done: only import and backup do. A command that takes --apply only says what it would do without it`);
+    return 1;
+  }
   // The modules the settings leave on are loaded with the archive, their databases open (server/modules/store.ts), so
   // their connectors run, their rows are in the calendar's rebuild and their commands have what they are given.
   const dataDir = archiveNamed ?? (await mkdtemp(join(tmpdir(), "life-archive-testing-")));

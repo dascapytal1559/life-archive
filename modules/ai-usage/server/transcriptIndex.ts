@@ -25,6 +25,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import { atomicWrite, schemaVersion, transaction } from "life-archive/sdk/server.ts";
 import { transcriptsFolder } from "./folders.ts";
+import { DROP_STAGED, StagedIndex, stagedSchema } from "./stagedIndex.ts";
 
 /** What is kept of one file. */
 export interface StoredFile {
@@ -70,8 +71,9 @@ export interface SourceRecords {
 }
 
 const INDEX_DB = "index.sqlite";
-const VERSION = 1;
-const SCHEMA = `
+/** 2 added the staged files' tables (stagedIndex.ts), which code that knows only 1 stops at; unstaged() is the way back. */
+const VERSION = 2;
+const FILES_SCHEMA = `
   CREATE TABLE source (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -132,11 +134,14 @@ export const transcriptIndexFile = (dataDir: string): string => join(transcripts
 export class TranscriptIndex {
   /** Whether they were read from the JSON files of an archive no pass has moved yet, which takes seconds. */
   readonly inMemory: boolean;
+  /** The files Infinitary stages for its sessions, which are not among `files`. */
+  readonly staged: StagedIndex;
   readonly #db: DatabaseSync;
   readonly #prepared = new Map<string, StatementSync>();
   constructor(db: DatabaseSync, inMemory = false) {
     this.#db = db;
     this.inMemory = inMemory;
+    this.staged = new StagedIndex(db);
   }
 
   close(): void {
@@ -220,6 +225,25 @@ export class TranscriptIndex {
     });
   }
 
+  /** `work`'s writes, all or none. */
+  together(work: () => void): void {
+    transaction(this.#db, work);
+  }
+
+  /** Takes files' entries out, all or none: their contents are kept another way (stagedFiles.ts). */
+  remove(source: string, paths: Iterable<string>): void {
+    transaction(this.#db, () => {
+      const gone = this.#one(`DELETE FROM file WHERE source = ${SOURCE_ID} AND path = ?`);
+      for (const path of paths) gone.run(source, path);
+    });
+  }
+
+  /** The database as the code from before the staged files' tables knows it, once no reference is left in them. */
+  unstaged(): void {
+    if (this.staged.references().length > 0) throw new Error(`${INDEX_DB} still has references to staged files, which the code from before them cannot read`);
+    transaction(this.#db, () => this.#db.exec(`${DROP_STAGED} PRAGMA user_version = ${VERSION - 1}`));
+  }
+
   /** Everything recorded of a source, whole in memory: for the way back alone. */
   records(source: string): SourceRecords {
     const { root, takenOnceAt } = this.sources().find(({ name }) => name === source)!;
@@ -271,7 +295,7 @@ function fill(db: DatabaseSync, dataDir: string): void {
     if (schemaVersion(db) !== 0) return;
     const { sources, pointers } = jsonSources(dataDir);
     if (pointers.length > 0) throw new Error(`${join(transcriptsFolder(dataDir), `${pointers[0]}.json`)} says its records are in ${transcriptIndexFile(dataDir)}, which is not there or is empty: bring it back from a backup, as without it every transcript would be taken anew over what is stored`);
-    db.exec(SCHEMA);
+    db.exec(FILES_SCHEMA + stagedSchema());
     const index = new TranscriptIndex(db);
     for (const name of sources) {
       const records = readJson(dataDir, name);
@@ -296,11 +320,21 @@ function openFile(file: string): { db: DatabaseSync; version: number } {
   }
 }
 
+/** Adds the staged files' tables to a database from before them. */
+function addStaged(db: DatabaseSync): void {
+  transaction(db, () => {
+    // Read again under the write lock, as another process may have added them while this one waited for it.
+    if (schemaVersion(db) === 1) db.exec(`${stagedSchema()} PRAGMA user_version = ${VERSION}`);
+  });
+}
+
 /** The records, to be read only: from the database, or, in an archive no pass has moved yet, from the JSON files. */
 export function openForReading(dataDir: string): TranscriptIndex {
   const file = transcriptIndexFile(dataDir);
   if (existsSync(file)) {
     const { db, version } = openFile(file);
+    // Empty, in this connection alone: what reads the staged files finds none in a database no pass has added them to.
+    if (version === 1) db.exec(stagedSchema(true));
     // Not opened read-only: such a connection cannot undo what a killed pass left half written, and fails instead.
     db.exec("PRAGMA query_only = ON");
     if (version > 0) return new TranscriptIndex(db);
@@ -340,6 +374,7 @@ export async function openForWriting(dataDir: string): Promise<TranscriptIndex> 
     // A record is written before the file it is of is removed, so it must outlast the power going.
     db.exec("PRAGMA synchronous = FULL; PRAGMA fullfsync = ON");
     if (version === 0) fill(db, dataDir);
+    else if (version < VERSION) addStaged(db);
     const index = new TranscriptIndex(db);
     // There still after a pass killed as it moved them, or a way back that did not finish.
     for (const name of jsonSources(dataDir).sources) {
@@ -365,6 +400,7 @@ export async function asJsonFiles(dataDir: string): Promise<Array<{ source: stri
   const written: Array<{ source: string; files: number; left: number }> = [];
   try {
     if (index.inMemory) throw new Error(`${transcriptIndexFile(dataDir)} holds nothing yet: the JSON files are still the records`);
+    if (index.staged.references().length > 0) throw new Error("the staged files are kept once each, which the JSON files cannot say: run `npm run module -- ai-usage transcripts to-copies` first");
     for (const { name: source } of index.sources()) {
       const at = join(transcriptsFolder(dataDir), source);
       const records = index.records(source);

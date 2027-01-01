@@ -27,7 +27,7 @@
 // as long as it takes (server/post.ts).
 
 import { parseArgs } from "node:util";
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { addDays, archiveUrl, isDay } from "life-archive/sdk/server.ts";
 import { post } from "./server/post.ts";
 import { daysPath, gonePath, nightlyPath, runPath, type DayPlan, type DayRunShown, type GoneAnswer, type NightlyAnswer, type PlansDayRun, type ReconcileDays } from "./wire.ts";
@@ -42,6 +42,7 @@ const { values, positionals } = parseArgs({
   options: { ...DATA_OPTION, to: { type: "string" }, "dry-run": { type: "boolean" }, json: { type: "boolean" }, force: { type: "boolean" } },
 });
 const [command = "status", what] = positionals;
+onlyFor(["day"], "--dry-run", values["dry-run"], command);
 
 /** POSTs `body` to the server's `path`; the answer, or throws its error. */
 async function ask<T>(path: string, body: unknown): Promise<T> {

@@ -163,7 +163,7 @@ export { MCP_PATH } from "../server/mcp/http.ts";
 export { installAlone } from "../server/fixtures/alone.ts";
 // The core's other commands by their files, for a test that runs one as its owner does, a process of its own on a
 // made-up folder: check-data, the archive's server, the testing data's builder and the stand-in for `codex` (the
-// archive's own command is sdk/server.ts's ARCHIVE_COMMAND, which a module's job starts too). From 1.21.0.
+// archive's own command is sdk/server.ts's ARCHIVE_COMMAND). From 1.21.0.
 export { CHECK_DATA_COMMAND, FAKE_CODEX, SERVER_COMMAND, TESTING_DATA_COMMAND } from "../server/commandFiles.ts";
 // The archive's own command in the test's process, for a test that runs many: what it printed and its exit status, as a
 // process of its own gives them, without starting a Node for each (keep one test of a family that starts it as a process,

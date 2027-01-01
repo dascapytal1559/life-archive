@@ -32,7 +32,7 @@
 
 import { DATA_OPTION } from "life-archive/sdk/command.ts";
 import { archivePath } from "../../server/storage.ts";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -44,7 +44,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { Data, Effect, Schedule } from "effect";
 import { archiveFolder, expandHome, installLaunchAgent, jobNode, jobPath, launchdPlist, REPO, runPromise, takeLock } from "life-archive/sdk/connector.ts";
-import { ARCHIVE_COMMAND, buildJobLauncher, LAUNCHER_ENV, launcherPath, LOG_FOLDER } from "life-archive/sdk/server.ts";
+import { ArchiveCommands, archiveCommandsLayer, buildJobLauncher, LAUNCHER_ENV, launcherPath, LOG_FOLDER } from "life-archive/sdk/server.ts";
 import { WHATSAPP } from "../matrix-bridge/rig.ts";
 import { manifest as bridgeManifest } from "../matrix-whatsapp/manifest.ts";
 import { LAUNCHD_LABEL, STATE_FOLDER } from "./macCallsJob.ts";
@@ -199,11 +199,19 @@ async function saveState(archiveDir: string, state: State): Promise<void> {
 /** Runs the calls-only import of `folder`: its exit code. */
 export type CallsImport = (folder: string, settings: Record<string, unknown>, dryRun: boolean) => Promise<number>;
 
-const archiveImport = (archiveDir: string): CallsImport => (folder, settings, dryRun) => {
-  const args = [ARCHIVE_COMMAND, "import", "whatsapp-db", folder, "--settings", JSON.stringify(settings), "--data", archiveDir, ...(dryRun ? ["--dry-run"] : [])];
-  const child = spawn(process.execPath, ["--no-warnings", ...args], { stdio: "inherit" });
-  return new Promise<number>((done) => child.on("close", (code) => done(code ?? 1)));
-};
+/** As every job imports (ArchiveCommands): in the foreground, which a program this Background job starts itself is not. */
+const archiveImport = (archiveDir: string): CallsImport => (folder, settings, dryRun) =>
+  runPromise(Effect.gen(function* () {
+    const { archive } = yield* ArchiveCommands;
+    console.log((yield* archive(["import", "whatsapp-db", folder, "--settings", JSON.stringify(settings), ...(dryRun ? ["--dry-run"] : [])])).trimEnd());
+    return 0;
+  }).pipe(
+    Effect.catchTag("RunFailed", ({ message, code }) => Effect.sync(() => {
+      console.error(message);
+      return code ?? 1;
+    })),
+    Effect.provide(archiveCommandsLayer(archiveDir)),
+  ));
 
 /**
  * One run: the safe copy, and the import when the calls changed since the last import that went well. "busy" when

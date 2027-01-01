@@ -2,25 +2,27 @@
 // listened to. Its database (server/db.ts: the catalogue, the diary and the lookups), which the core opens and keeps;
 // its connectors (connectors/letterboxd-rss, the profile's feed every 3 hours once his username is set;
 // connectors/jellyfin, his Jellyfin server's plays every 15 minutes once it is named and the archive has its API key;
+// connectors/audiobookshelf, his Audiobookshelf server's listens as it says them, once it is named and has its own;
 // connectors/letterboxd-export and connectors/audible-export, the platforms' account exports), which the core's host runs,
-// with their kinds of event, film-watch and book-read, and their checks (events.ts), their copies applied to its database
+// with their kinds of event and their checks (events.ts), their copies applied to its database
 // (server/apply.ts) and their rows pushed into the core's calendar; its answers for its calendar rows and every row for
 // the rebuild (server/calendar.ts); its route (server/http.ts: the posters and covers, the Letterboxd import file, a
-// note, and the lookups and writes its command asks: server/writeRoutes.ts); the Films and Books tables
+// note, and the lookups and writes its command asks: server/writeRoutes.ts); the Films, Books and Listening tables
 // (server/tabs.ts), which the Events page's Tables lists; its tools at the archive's MCP door
-// (server/agents.ts: media_log, media_remove, media_lookup, media_list); the Films and Books kinds on the Events
-// calendar (calendarKinds.ts, `calendar`: what the agents' door's calendar_day lists a day's films and books by, eighth
-// and ninth among the kinds); its made-up films and books (fixtures/media.ts); and its lines of the privacy policy
+// (server/agents.ts: media_log, media_remove, media_lookup, media_list); the Films, Books and Listening kinds on the Events
+// calendar (calendarKinds.ts, `calendar`: what the agents' door's calendar_day lists a day's films, books and sittings by);
+// its work while the server runs, looking up the editions of what he listened to (server/editions.ts); its made-up films and books (fixtures/media.ts); and its lines of the privacy policy
 // (server/privacy.ts). Its command is cli.ts (`npm run module -- media`). It has no page of its own: the Events pages show it, its page half (viewer.tsx)
-// bringing only the two kinds' chips and look.
+// bringing only the three kinds' chips and look.
 
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { artUrl } from "./wire.ts";
 import { defineModule, type ModuleConnectors } from "life-archive/sdk/server.ts";
-import { BOOKS, FILMS } from "./calendarKinds.ts";
+import { BOOKS, FILMS, LISTENING } from "./calendarKinds.ts";
 import { manifest as audibleExport } from "./connectors/audible-export/manifest.ts";
+import { manifest as audiobookshelf } from "./connectors/audiobookshelf/manifest.ts";
 import { manifest as jellyfin } from "./connectors/jellyfin/manifest.ts";
 import { manifest as letterboxdExport } from "./connectors/letterboxd-export/manifest.ts";
 import { manifest as letterboxdRss } from "./connectors/letterboxd-rss/manifest.ts";
@@ -30,10 +32,12 @@ import { mediaAgents } from "./server/agents.ts";
 import { applyMedia, broughtMedia } from "./server/apply.ts";
 import { mediaEvents } from "./server/calendar.ts";
 import { MEDIA, MEDIA_DATABASE } from "./server/db.ts";
+import { editionsWatch } from "./server/editions.ts";
 import { mediaRoute } from "./server/http.ts";
 import { jellyfinLines } from "./server/jellyfin.ts";
+import { lookingFor } from "./server/log.ts";
 import { MEDIA_PRIVACY } from "./server/privacy.ts";
-import { BOOKS_TAB, FILMS_TAB } from "./server/tabs.ts";
+import { BOOKS_TAB, FILMS_TAB, LISTENING_TAB } from "./server/tabs.ts";
 
 /** A connector's main.ts, which the host runs in a process of its own. */
 const main = (connector: string) => fileURLToPath(new URL(`./connectors/${connector}/main.ts`, import.meta.url));
@@ -45,6 +49,7 @@ const connectors: ModuleConnectors<MediaEvent> = {
     { manifest: letterboxdExport, main: main("letterboxd-export") },
     { manifest: audibleExport, main: main("audible-export") },
     { manifest: jellyfin, main: main("jellyfin") },
+    { manifest: audiobookshelf, main: main("audiobookshelf") },
   ],
   kinds: MEDIA_KINDS,
   apply: applyMedia,
@@ -64,8 +69,9 @@ export default defineModule({
   routes: ({ db, folder, contentLog, calendar }) => mediaRoute(db, folder, contentLog, calendar),
   events: ({ db }) => mediaEvents(db),
   agents: (context) => mediaAgents(context),
-  calendar: [FILMS, BOOKS],
-  tabs: [FILMS_TAB, BOOKS_TAB],
+  calendar: [FILMS, BOOKS, LISTENING],
+  tabs: [FILMS_TAB, BOOKS_TAB, LISTENING_TAB],
+  work: ({ db, folder, calendar }) => editionsWatch(db, lookingFor(folder), calendar),
   fixtures: {
     what: "made-up films and books over the last weeks, with made-up posters and covers",
     write: (dataDir, { db }) => writeMadeUpMedia(db, dataDir),

@@ -28,15 +28,17 @@ describe("a screen's chart", () => {
     expect(screenBands(screen("Immune", "in"))).toEqual(["in"]);
   });
 
-  it("adds red above it for a positive result", () => {
+  it("adds red above it for an unexpected result, whether something was found or nothing was", () => {
     expect(screenBands(screen("Clear", "in", "out"))).toEqual(["out", "in"]);
+    expect(screenBands(screen("Immune", "in", "out"))).toEqual(["out", "in"]);
   });
 
-  it("names each result by the screen's words", () => {
-    const test = screen("Immune");
-    expect(screenWord(test, "in")).toBe("Immune");
-    expect(screenWord(test, "out")).toBe("Positive");
-    expect(screenWord(test, "unjudged")).toBeNull();
+  it("names each result by what the screen found: an immunity test's unexpected one is no antibodies, never positive", () => {
+    expect(screenWord(screen("Clear"), "in")).toBe("Clear");
+    expect(screenWord(screen("Clear"), "out")).toBe("Positive");
+    expect(screenWord(screen("Immune"), "in")).toBe("Immune");
+    expect(screenWord(screen("Immune"), "out")).toBe("None found");
+    expect(screenWord(screen("Immune"), "unjudged")).toBeNull();
     expect(screenWord({ screen: null }, "in")).toBeNull();
   });
 });

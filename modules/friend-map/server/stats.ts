@@ -48,19 +48,36 @@ import type { Db } from "life-archive/sdk/server.ts";
  */
 export const SMALL_GROUP_MAX = 12;
 
-/** Holds every column of message refreshStats reads, in the order it groups them, so it never reads the messages' own rows. */
+/** Holds every column of message tallyMessages reads, in the order it groups them, so it never reads the messages' own rows. */
 export const MESSAGE_TALLY_MIGRATION = "CREATE INDEX message_tally ON message(conversation_id, sender_account_id, is_from_self, type, sent_at)";
 
+/** Moves each time another connection commits to the database (never for this one's own writes). */
+const commitsByOthers = (db: Db): number => (db.prepare("PRAGMA data_version").get() as { data_version: number }).data_version;
+
 /**
- * Counts everyone's messages afresh. It runs inside the rules' write transaction, and a live link's write gives up after
- * waiting 10 s for that lock, so the messages are read once, into a tally the counts are added up from.
+ * Reads every message once, into the tally refreshStats adds the counts up from (a temporary table of this
+ * connection's), and answers what refreshStats knows it by. Called ahead of the write transaction that counts, it reads
+ * the messages while the live links can still write: they give up after waiting 10 s for that lock.
  */
-export function refreshStats(db: Db): void {
+export function tallyMessages(db: Db): number {
+  const before = commitsByOthers(db);
   db.exec(`
     DROP TABLE IF EXISTS temp.tally;
     CREATE TEMP TABLE tally AS
       SELECT conversation_id, sender_account_id, is_from_self, count(*) AS n, max(sent_at) AS last
       FROM message WHERE type != 'system' GROUP BY conversation_id, sender_account_id, is_from_self;
+  `);
+  return before;
+}
+
+/**
+ * Counts everyone's messages afresh, in a write transaction. `tallied` is what tallyMessages answered just before it
+ * began, this connection having written no message since: the messages are read again only when another connection has
+ * committed meanwhile, as that may have brought some.
+ */
+export function refreshStats(db: Db, tallied?: number): void {
+  if (tallied === undefined || tallied !== commitsByOthers(db)) tallyMessages(db);
+  db.exec(`
     DELETE FROM import_person_stats;
     WITH self_account AS (
       SELECT ip.id FROM import_person ip JOIN person p ON p.id = ip.person_id WHERE ip.is_self = 1 OR p.is_self = 1

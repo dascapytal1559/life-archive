@@ -1,7 +1,8 @@
 // The media module's made-up films and books, for the tests and `npm run testing-data`: a few films watched over the
 // last weeks (one a rewatch, one with Letterboxd's copy beside it, one only Letterboxd keeps, one still pending; two
 // with Jellyfin's play beside them, one at Jellyfin's time and one at the time he stated, and one Jellyfin alone), a
-// print book finished, an audiobook with its edition and one being read, each with a made-up poster or cover drawn
+// print book finished, an audiobook with its edition and one being read (Audiobookshelf's copy of the audiobook with its
+// sittings, and one it alone keeps, with the server's shelf), each with a made-up poster or cover drawn
 // here as a small PNG. Every title, name and id is made up; none is anyone's.
 
 import { mkdir, writeFile } from "node:fs/promises";
@@ -12,6 +13,7 @@ import { deflateSync, crc32 } from "node:zlib";
 import { addDays, dayKey, wallClock } from "life-archive/sdk/server.ts";
 import { artFolder } from "../server/art.ts";
 import { Diary } from "../server/diary.ts";
+import { keepShelf } from "../server/shelf.ts";
 
 /** A PNG of `width` by `height`, a gradient from `top` to `bottom` with a band of `band` a third of the way down. */
 export function posterPng(width: number, height: number, top: [number, number, number], bottom: [number, number, number], band: [number, number, number]): Uint8Array {
@@ -102,4 +104,23 @@ export async function writeMadeUpMedia(db: DatabaseSync, folder: string, now = D
   diary.addRead({ ...book, bookId: Number(print.lastInsertRowid), asin: null, title: "A field guide to small weathers", authors: ["Ruth Fixture"], format: "print", started: addDays(today, -40), finished: addDays(today, -18), rating: 4 });
   diary.addRead({ ...book, bookId: Number(listened.lastInsertRowid), asin: "B0MADEUP01", title: "The long way to the lighthouse", authors: ["Selma Hand"], format: "audio", started: addDays(today, -12), finished: addDays(today, -3), rating: 4.5 });
   diary.addRead({ ...book, bookId: null, asin: null, title: "Notes from a quiet street", authors: ["Lew Moxie"], format: "ebook", started: addDays(today, -4), finished: null });
+
+  // Audiobookshelf's: the same audiobook, finished at a time and listened to over its days; one begun, which no diary has.
+  const LIGHTHOUSE = { id: "made-up-item-1", title: "The long way to the lighthouse", authors: ["Selma Hand"], asin: "B0MADEUP01", minutes: 812 };
+  const COMPASS = { id: "made-up-item-2", title: "The compass in the kitchen drawer", authors: ["Opal Grey"], asin: "B0MADEUP03", minutes: 405 };
+  keepShelf(db, [LIGHTHOUSE, COMPASS]);
+  db.prepare("INSERT INTO audiobook (asin, title, authors, narrators, length_minutes, version, publisher, language, released, cover_file, looked_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+    COMPASS.asin, COMPASS.title, JSON.stringify(COMPASS.authors), JSON.stringify(["Kim Near"]), COMPASS.minutes, "unabridged", "Audiohouse", "english", "2024-08-13",
+    await cover([[120, 60, 40], [230, 180, 120], [60, 30, 30]]), now,
+  );
+  // Each sitting's days ago, time and minutes.
+  const heard = (of: typeof LIGHTHOUSE, sittings: ReadonlyArray<readonly [number, string, number]>, done: { finished: string; time: string } | null) => {
+    diary.copyRead("audiobookshelf", {
+      kind: "book-read", id: of.id, title: of.title, authors: of.authors, format: "audio", asin: of.asin, started: addDays(today, -sittings[0]![0]),
+      ...(done ?? { time: sittings[0]![1] }), listenedMinutes: sittings.reduce((sum, [, , minutes]) => sum + minutes, 0),
+    }, null, null, now);
+    sittings.forEach(([ago, time, minutes], i) => diary.copySitting("audiobookshelf", { kind: "book-sitting", id: `${of.id}-${i}`, book: of.id, title: of.title, day: addDays(today, -ago), time, minutes }, null, now));
+  };
+  heard(LIGHTHOUSE, [[12, "07:40", 48], [10, "18:05", 95], [9, "07:35", 52], [7, "14:10", 160], [5, "18:20", 74], [4, "10:00", 180], [3, "16:30", 203]], { finished: addDays(today, -3), time: "19:53" });
+  heard(COMPASS, [[2, "07:42", 41], [1, "18:10", 66]], null);
 }

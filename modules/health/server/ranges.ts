@@ -180,7 +180,7 @@ export const PRIMARY_SOURCES: Record<PrimarySource, Source> = {
   },
   words: {
     name: "The screen's own result",
-    citation: "A screen or culture is read by its result in words: not detected (negative, non-reactive, no pathogens) is the expected result.",
+    citation: "A screen or culture is read by its result in words: not detected (negative, non-reactive, no pathogens) is the expected result, except for the hepatitis B surface antibody, where detected is.",
     url: null,
     stars: 3,
     starsWhy: "The lab reports the finding itself in words; no range is involved.",

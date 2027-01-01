@@ -14,7 +14,7 @@ import { dayKey, type Db, runPromise, setMeta } from "life-archive/sdk/server.ts
 import { compressConversation } from "../fixtures/compressedConversation.ts";
 import { INFINITARY_FILED_KEY, openAiUsage } from "./db.ts";
 import { stagingFolder, transcriptsFolder } from "./folders.ts";
-import { INFINITARY_TAKE } from "./infinitary.ts";
+import { INFINITARY_TAKE, stagedFolder } from "./infinitary.ts";
 import { takeFromComputer } from "./nightlyComputers.ts";
 import { recordsOf } from "../testing/transcriptRecords.ts";
 import { captureTranscripts, storedBytes } from "./transcripts.ts";
@@ -260,4 +260,15 @@ it("takes a conversation compressed there as the plain file it was: none the arc
   said = [];
   expect(await night()).toBe(0);
   expect(said.find((line) => line.startsWith(`${file}: 4 files there`))).toContain("0 to bring");
+});
+
+// What is asked: a file the archive has from another source is not brought, also once the staged files are kept as sets.
+it("does not bring the files staged for a session that the archive keeps as a set", async () => {
+  const staged = `crewmates/3a4b5c6d/sessions/staged/${WHOLE}`;
+  const here = join(root, "here", "infinitary");
+  for (const home of [here, data]) put(home, `${staged}/runbook-files/sowing/SKILL.md`, "# Sowing\n");
+  put(data, `${staged}/runbook-files/sowing/beans.md`, "Broad beans in autumn.\n");
+  await runPromise(captureTranscripts({ dataDir, sources: [{ name: "infinitary", about: "Infinitary", root: here, take: INFINITARY_TAKE, staged: stagedFolder }], minFreeBytes: 0 }));
+  await night();
+  expect(Object.keys(index("infinitary"))).toEqual([`${staged}/runbook-files/sowing/beans.md`]);
 });

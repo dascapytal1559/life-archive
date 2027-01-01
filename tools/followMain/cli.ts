@@ -13,6 +13,9 @@ import { archiveUrl, checkoutsOf, jobNode, jobPath, pathSetting } from "../../se
 import { FOLLOW_MAIN_LAUNCHD_LABEL as LABEL, installLaunchAgent, launchdPlist, LOG_FOLDER, removeLaunchAgent, requireLaunchd, SERVER_LAUNCHD_LABEL } from "../../server/jobs.ts";
 import { SERVER_LOG_FILE } from "../../server/keepRunning.ts";
 import { infinitaryCommand } from "../../server/notifier/infinitary.ts";
+import { onlyFor, refuseKeptByNpm } from "../../server/trialFlags.ts";
+
+refuseKeptByNpm("follow-main");
 
 const NAME = LABEL.replace(/^local\./, "");
 const CODE = join(homedir(), ".local", "share", NAME);
@@ -23,6 +26,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { from: { type: "string", multiple: true }, "dry-run": { type: "boolean" } },
 });
+onlyFor(["install"], "--dry-run", values["dry-run"], positionals[0]);
 
 try {
   requireLaunchd(LABEL);

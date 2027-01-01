@@ -55,10 +55,12 @@ export { archiveFolder, envSetting, jobNode, jobPath, pathSetting, REPO, ARCHIVE
 export { admittedHosts } from "../server/allowedHosts.ts";
 export { CORE_FILE } from "../server/archive/coreDb.ts";
 export { moduleSettingsOf as moduleSettings, settings, settingsPath, SettingsProblem, type Settings } from "../server/settings.ts";
+// Changing settings.json from a module's own command, whole or not at all (server/manager/archiveFiles.ts). From 5.62.0.
+export { changeSettings } from "../server/manager/archiveFiles.ts";
 export { buildJobLauncher, installLaunchAgent, launchdPlist, launcherPath, LAUNCHER_ENV, localTime, LOG_FOLDER, noticeOnceADay, removeLaunchAgent, runArchiveFolder, takeLock, ArchiveCommands, archiveCommandsLayer, type ScheduledRun } from "../server/jobs.ts";
-// The archive's own command by its file, for a module's job that starts it as a process of its own (friend map's Mac
-// calls, whose import's words go to the job's log as they come): what ArchiveCommands runs, by its full path, so a
-// module names it the same wherever its own folder is. From 1.21.0.
+// The archive's own command by its file, for a module's test that starts it as a process of its own: what ArchiveCommands
+// runs, by its full path, so a module names it the same wherever its own folder is. A job runs it through ArchiveCommands,
+// which starts an import in the foreground. From 1.21.0.
 export { ARCHIVE_COMMAND } from "../server/commandFiles.ts";
 export { Notifier, notifierLayer, notify } from "../server/notifier/notifier.ts";
 export { type Ai, AiService, type Question } from "../server/ai.ts";
@@ -144,7 +146,7 @@ export { expandHome, jsonLines } from "../server/connectors/lines.ts";
 export { agentGivenPath } from "../server/privacy/agentPaths.ts";
 export { settled, type Change as FolderChange, type Changes as FolderChanges } from "../server/connectors/settled.ts";
 export { NotConnectedError } from "../server/connectors/sync.ts";
-export { moduleApi, CONTENT_API, CONVERSATION_PAGE, type Cell, type ContentLink, type ContentText, type DetailField, type FacetValue, type FacetsAnswer, type Filters, type Grain, type KindSpec, type KindsAnswer, type LinkCell, type Row, type RowDetail, type RowsAnswer, type ViewLink, type VolumeAnswer } from "../viewer/wire.ts";
+export { moduleApi, CONTENT_API, CONVERSATION_PAGE, type Cell, type ContentLink, type ContentText, type DetailField, type FacetValue, type FacetsAnswer, type Filters, type Grain, type KindSpec, type KindsAnswer, type LinkCell, type PageCell, type Row, type RowDetail, type RowsAnswer, type ViewLink, type VolumeAnswer } from "../viewer/wire.ts";
 export { viewerReads } from "../server/viewer/connection.ts";
 export { type BucketEdge } from "../server/viewer/buckets.ts";
 export { Memo } from "../server/viewer/memo.ts";
@@ -448,6 +450,15 @@ export interface ModuleConnectors<Own extends OwnEvent = never, Counts extends o
    * leaving the database as it was. Not run for a dry run or a live batch (whose connector stores as it reads).
    */
   readonly keepFiles?: (events: Iterable<HandedEvent<Own>>, db: DatabaseSync, source: AppliedSource) => Promise<void>;
+  /**
+   * After `keepFiles` and before a history import's transaction, holding no lock on the database: what tells which of
+   * the import's events the database already holds whole, for a module whose connector reads its source whole each time
+   * (friend map's Messages), so its `apply` holds the lock only for what is new (5.61.0). `holds` is asked of each
+   * event in order, writing nothing; one it says true of is never handed to `apply`, so it says true only when applying
+   * it would change nothing, whatever the import's events before it do. `counts` is what it counted of those, read
+   * after the last and added to what `apply` answers. Asked for a dry run too; not for a live batch.
+   */
+  readonly alreadyHeld?: (db: DatabaseSync, source: AppliedSource) => { holds(event: HandedEvent<Own>): boolean; readonly counts: ImportCounts<Counts> };
 }
 
 /**

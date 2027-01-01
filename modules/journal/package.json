@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The life archive's journal module: the captain's journals in his Obsidian vault, and the voice journals transcribed into it on this Mac as they arrive at night and the day's at 06:00, by a launchd job of its own.",
   "lifeArchive": {
-    "sdk": ">=5.52.0",
+    "sdk": ">=5.60.0",
     "mark": "unfinished",
     "name": "Journal",
     "tracks": "Their journals, notes and drafts in an Obsidian vault, and their voice memos transcribed into it overnight.",

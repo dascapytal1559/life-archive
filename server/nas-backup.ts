@@ -36,12 +36,16 @@ import { installLaunchAgent, localTime, LOG_FOLDER, requireLaunchd, runArchiveFo
 import { nightlyModules } from "./modules/loader.ts";
 import { notify } from "./notifier/notifier.ts";
 import { settings } from "./settings.ts";
+import { onlyFor, refuseKeptByNpm } from "./trialFlags.ts";
+
+refuseKeptByNpm("nas-backup");
 
 const LOG_FILE = join(LOG_FOLDER, "nas-backup.log");
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { "dry-run": { type: "boolean" }, host: { type: "string" } } });
 const command = positionals[0] ?? "run";
 const dryRun = values["dry-run"] ?? false;
+onlyFor(["run", "install"], "--dry-run", values["dry-run"], command);
 // launchd's nightly run with no archive's folder named says so as its failures do, not in launchd's log alone.
 const dataDir = command === "run" && !dryRun ? runArchiveFolder({ job: "nas-backup", title: "The life archive's NAS backup failed", log }) : archiveFolder();
 

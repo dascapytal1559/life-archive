@@ -1,17 +1,20 @@
-// The module's own checks of a film-watch and a book-read (events.ts), as the core's host runs them on what one of its
+// The module's own checks of a film-watch, a book-read, a book-sitting and a book-shelf (events.ts), as the core's host runs them on what one of its
 // connectors writes (validateEvent, given the module's kinds): each good one taken, each bad one refused in its words,
 // the first problem of several the one said. The words reach an import's log; they are those the core's contract said
-// of the two kinds before they moved here. Made-up events alone.
+// of the first two before they moved here. Made-up events alone.
 
 import { describe, expect, it } from "vitest";
 import { validateEvent } from "life-archive/sdk/testing.ts";
-import { BOOK_READ, FILM_WATCH, MEDIA_KINDS } from "./events.ts";
+import { BOOK_READ, BOOK_SHELF, BOOK_SITTING, FILM_WATCH, MEDIA_KINDS } from "./events.ts";
 
 const WATCH = { kind: FILM_WATCH, id: "letterboxd-watch-9101", title: "Quiet harbour", day: "2026-11-10", rewatch: false };
 const FULL_WATCH = { ...WATCH, year: 2023, tmdb: "900001", letterboxd: "quiet-harbour", time: "21:05", rating: 4.5, liked: true, reviewChars: 120 };
 
 const READ = { kind: BOOK_READ, id: "audible/B0MADEUP09", title: "The long way to the lighthouse", format: "audio", started: "2026-10-01" };
 const FULL_READ = { ...READ, authors: ["Ada Lovelace"], asin: "B0MADEUP09", finished: "2026-10-20", listenedMinutes: 600 };
+
+const SITTING = { kind: BOOK_SITTING, id: "play-1", book: "item-1", title: "The long way to the lighthouse", day: "2026-11-10", time: "07:40", minutes: 48 };
+const ON_SHELF = { id: "item-1", title: "The long way to the lighthouse", authors: ["Selma Hand"], asin: "B0MADEUP01", minutes: 812 };
 
 const GOOD: Array<Record<string, unknown>> = [
   WATCH,
@@ -26,6 +29,9 @@ const GOOD: Array<Record<string, unknown>> = [
   { ...READ, finished: "2026-10-01" },
   { ...READ, format: "print", authors: [] },
   { ...READ, format: "ebook", listenedMinutes: 0 },
+  { ...FULL_READ, time: "19:53" },
+  SITTING,
+  { kind: BOOK_SHELF, books: [ON_SHELF, { id: "item-2", title: "Quiet harbour", authors: [] }] },
 ];
 
 const BAD: Array<[Record<string, unknown>, string]> = [
@@ -98,13 +104,21 @@ const BAD: Array<[Record<string, unknown>, string]> = [
   [{ ...FULL_READ, finished: "yesterday", started: "2026-12-01" }, "(book-read) finished must be a day, YYYY-MM-DD"],
   [{ ...FULL_READ, started: undefined, finished: undefined, listenedMinutes: -1 }, "(book-read) started or finished is missing"],
   [{ ...FULL_READ, started: "2026-11-02", finished: "2026-11-01", listenedMinutes: -1 }, "(book-read) started must not be after finished"],
+  [{ ...READ, time: "7:40" }, "(book-read) time must be a time of day, HH:MM"],
+  // A sitting and a shelf.
+  [{ ...SITTING, text: "made-up words" }, "(book-sitting) must carry no text or raw record, only where the content is"],
+  [{ ...SITTING, book: undefined }, "(book-sitting) book must be a non-empty string"],
+  [{ ...SITTING, time: undefined }, "(book-sitting) time must be a time of day, HH:MM"],
+  [{ ...SITTING, minutes: 0.5 }, "(book-sitting) minutes must be a whole number"],
+  [{ kind: BOOK_SHELF }, "(book-shelf) books must be a list of books"],
+  [{ kind: BOOK_SHELF, books: [ON_SHELF, { ...ON_SHELF, id: "" }] }, "(book-shelf) a book's id must be a non-empty string"],
 ];
 
 /** As the connector's process writes it: a JSON line, so a field left undefined above is not there at all. */
 const written = (event: Record<string, unknown>) => JSON.parse(JSON.stringify(event)) as Record<string, unknown>;
 
 describe("the module's checks of its kinds of event", () => {
-  it("take each good film-watch and book-read", () => {
+  it("take each good one", () => {
     for (const event of GOOD.map(written)) expect(validateEvent(event, MEDIA_KINDS), JSON.stringify(event)).toEqual({ event });
   });
 
@@ -112,7 +126,7 @@ describe("the module's checks of its kinds of event", () => {
     for (const [event, words] of BAD) expect(validateEvent(written(event), MEDIA_KINDS), JSON.stringify(event)).toEqual({ error: words });
   });
 
-  it("are the two kinds the module's connectors write, and no other", () => {
-    expect(Object.keys(MEDIA_KINDS).sort()).toEqual([BOOK_READ, FILM_WATCH]);
+  it("are the kinds the module's connectors write, and no other", () => {
+    expect(Object.keys(MEDIA_KINDS).sort()).toEqual([BOOK_READ, BOOK_SHELF, BOOK_SITTING, FILM_WATCH]);
   });
 });

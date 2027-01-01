@@ -139,7 +139,7 @@ export const audiobookFacts = (edition: Audiobook) => ({
 
 /**
  * An entry's time of day as the tools answer it, when it has one: the time, and how it is known (time told when none was
- * said; one read from his recorded data with where, `timeSource`); for a source's copy that recorded it (Jellyfin's),
+ * said; one read from his recorded data with where, `timeSource`); for a source's copy that recorded it (Jellyfin's, Audiobookshelf's),
  * which source, `timeFrom`.
  */
 const timeFacts = (entry: Watch | Read | null) =>
@@ -161,15 +161,15 @@ export const watchFacts = (watch: Watch, timed: Watch | null = watch) => ({
 export const watchDay = (watch: Watch, timed: Watch | null = watch): string => (timed !== null && timed.time !== null ? calendarDayAt(timed.day, timed.time) : watch.day);
 
 /**
- * A reading as the tools answer it: the day it was finished, else begun, the archive's at its time as media_log takes
- * one (the other, never timed, as kept); never his note, only whether there is one.
+ * A reading as the tools answer it, at the time of `timed` (its own, unless said: diary.ts's timedCopy): the day it was
+ * finished, else begun, the archive's at that time as media_log takes one (the other, never timed, as kept); never his note, only whether there is one.
  */
-export const readFacts = (read: Read) => ({
+export const readFacts = (read: Read, timed: Read = read) => ({
   entry: read.id, kind: "book" as const, title: read.title, authors: read.authors, format: read.format, asin: read.asin,
-  started: read.finished === null && read.started !== null ? calendarDayAt(read.started, read.time) : read.started,
-  finished: read.finished === null ? null : calendarDayAt(read.finished, read.time),
-  ...timeFacts(read), rating: read.rating, note: read.note !== "",
+  started: read.finished === null && read.started !== null ? calendarDayAt(read.started, timed.time) : read.started,
+  finished: read.finished === null ? null : calendarDayAt(read.finished, timed.time),
+  ...timeFacts(timed), rating: read.rating, note: read.note !== "",
 });
 
-/** A reading's day as media_list picks and orders it by: finished, else begun, the archive's at its time. */
-export const readDay = (read: Read): string => calendarDayAt((read.finished ?? read.started)!, read.time);
+/** A reading's day as media_list picks and orders it by: finished, else begun, the archive's at the time of `timed`. */
+export const readDay = (read: Read, timed: Read = read): string => calendarDayAt((read.finished ?? read.started)!, timed.time);

@@ -6,6 +6,8 @@
 import "../onPinnedNode.ts";
 import "../onDataFlag.ts";
 import "../onSettings.ts";
+import { refuseKeptByNpm } from "../trialFlags.ts";
 import { archiveCommand } from "./command.ts";
 
+refuseKeptByNpm("archive");
 process.exitCode = await archiveCommand(process.argv.slice(2));

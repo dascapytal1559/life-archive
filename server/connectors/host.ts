@@ -12,7 +12,10 @@
 //   them to its ledger in one transaction only if the whole run succeeded.
 //   Checked events wait in a spool file on disk (data/archive/.spool/, named by
 //   the ledger and its source's number), not in memory, so an export of any
-//   size imports in bounded memory.
+//   size imports in bounded memory. Those the ledger already holds whole (its
+//   `alreadyHeld`) are left out before the transaction, which every other
+//   writer of the database waits on: a source read whole each time (the Mac's
+//   Messages, every 15 minutes) then holds the lock only for what is new.
 //   A crash, hang or malformed event fails that import alone: the ledger is
 //   left as it was and the connector is marked with the error and a backoff,
 //   while every other connector carries on. An event of the envelope's is
@@ -35,7 +38,8 @@ import { once } from "node:events";
 import { closeSync, createReadStream, createWriteStream, openSync, readSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { finished } from "node:stream/promises";
+import { Readable } from "node:stream";
+import { finished, pipeline } from "node:stream/promises";
 import { StringDecoder } from "node:string_decoder";
 import { pathToFileURL } from "node:url";
 import { Data, Effect, Fiber, Stream } from "effect";
@@ -43,7 +47,7 @@ import type { AppliedSource } from "../../sdk/server.ts";
 import type { ConnectorStatus } from "../../src/connectorStatus.ts";
 import { transaction, type Db } from "../archive/db.ts";
 import { EXPORTS_FOLDER } from "../archive/mediaPaths.ts";
-import type { ImportCounts } from "./counts.ts";
+import { addCounts, type ImportCounts } from "./counts.ts";
 import { spawnScoped } from "../childProcess.ts";
 import { runBackground, runPromise } from "../effectRuntime.ts";
 import { atomicWrite, isMissingFile } from "../files.ts";
@@ -107,6 +111,8 @@ export interface ConnectorLedger<Counts extends object = Record<never, never>> {
   readonly kinds?: OwnKinds;
   /** Before a history import's transaction, with no lock held: what the module keeps of the files its events name (sdk/server.ts's `keepFiles`). */
   keepFiles?(events: Iterable<HandedEvent<OwnEvent>>, source: LedgerSource): Promise<void>;
+  /** Before a history import's transaction, with no lock held: which of its events `apply` need not be handed (sdk/server.ts's `alreadyHeld`). */
+  alreadyHeld?(source: LedgerSource): { holds(event: HandedEvent<OwnEvent>): boolean; readonly counts: ImportCounts<Counts> };
   apply(events: Iterable<HandedEvent<OwnEvent>>, source: LedgerSource): { counts: ImportCounts<Counts>; afterCommit?: () => void };
   readonly settings?: () => Record<string, unknown>;
   /** Why a connector's history import cannot run now, or null (a module's `before`, sdk/server.ts's ModuleConnectors). */
@@ -404,6 +410,7 @@ export class ConnectorHost<Counts extends object = Record<never, never>> {
     this.setState(db, entry.id, { status: "running", last_run_at: startedAt });
     // A spool is named by its ledger: each ledger numbers its sources on its own.
     const spool = join(this.spoolDir, `${entry.ledger}-${sourceId}.jsonl`);
+    const unheld = join(this.spoolDir, `${entry.ledger}-${sourceId}.unheld.jsonl`);
 
     try {
       const media = this.mediaOf(ledger);
@@ -413,13 +420,16 @@ export class ConnectorHost<Counts extends object = Record<never, never>> {
       const applying: LedgerSource = { id: sourceId, platform: manifest.platform, kind: manifest.sourceKind, seenAt: startedAt, folder: this.dataDir };
       // The files first, holding no lock on the database: so a row never names a file that is not there.
       await ledger.keepFiles?.(spooledEvents(spool), applying);
+      const look = ledger.alreadyHeld?.(applying);
+      if (look) await pipeline(Readable.from(linesUnheld(spool, (event) => look.holds(event))), createWriteStream(unheld));
       let afterCommit: (() => void) | undefined;
       const counts = transaction(db, () => {
-        const applied = ledger.apply(spooledEvents(spool), applying);
+        const applied = ledger.apply(spooledEvents(look ? unheld : spool), applying);
+        const all = look ? addCounts(applied.counts, look.counts) : applied.counts;
         if ("cursor" in ran) this.setState(db, entry.id, { cursor_json: JSON.stringify(ran.cursor) });
-        db.prepare("UPDATE source SET status = 'ok', finished_at = ?, counts_json = ? WHERE id = ?").run(Date.now(), JSON.stringify(applied.counts), sourceId);
+        db.prepare("UPDATE source SET status = 'ok', finished_at = ?, counts_json = ? WHERE id = ?").run(Date.now(), JSON.stringify(all), sourceId);
         afterCommit = applied.afterCommit;
-        return applied.counts;
+        return all;
       });
       // Once the ledger has committed: the calendar's push, in its own file (server/calendar/push.ts).
       afterCommit?.();
@@ -435,7 +445,7 @@ export class ConnectorHost<Counts extends object = Record<never, never>> {
       });
       throw new ImportFailedError(`${entry.id}: ${message}`);
     } finally {
-      await rm(spool, { force: true });
+      for (const file of [spool, unheld]) await rm(file, { force: true });
     }
   }
 
@@ -530,7 +540,7 @@ export class ConnectorHost<Counts extends object = Record<never, never>> {
       ledger.db.prepare("SELECT 1 FROM source WHERE id = ? AND status = 'running' AND started_at > ?").get(id, now - SPOOL_KEPT_MS) !== undefined;
     for (const file of await readdir(this.spoolDir)) {
       const path = join(this.spoolDir, file);
-      const match = /^([a-z0-9-]+)-(\d+)\.jsonl$/.exec(file);
+      const match = /^([a-z0-9-]+)-(\d+)(?:\.unheld)?\.jsonl$/.exec(file);
       const ledger = match ? this.ledgers.get(match[1]!) : undefined;
       if (match && ledger) {
         if (!running(ledger, Number(match[2]))) await rm(path, { force: true });
@@ -637,6 +647,11 @@ export class ConnectorHost<Counts extends object = Record<never, never>> {
 /** The events of a spool file, one a line, read as they are applied (see spooledLines): each checked as it was spooled. */
 function* spooledEvents(spool: string): Generator<HandedEvent<OwnEvent>> {
   for (const line of spooledLines(spool)) yield JSON.parse(line) as HandedEvent<OwnEvent>;
+}
+
+/** The lines of a spool file whose events are not already held, each as it is there, its event asked about in order. */
+function* linesUnheld(spool: string, holds: (event: HandedEvent<OwnEvent>) => boolean): Generator<string> {
+  for (const line of spooledLines(spool)) if (!holds(JSON.parse(line) as HandedEvent<OwnEvent>)) yield `${line}\n`;
 }
 
 /** How long to wait before running a connector again after `failures` failed runs in a row: 1 min, 5 min, 30 min, then hourly. */

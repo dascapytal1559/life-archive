@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The life archive's health module: every result judged by one authority on range, the records that are no result, and the physical assessment.",
   "lifeArchive": {
-    "sdk": ">=5.43.0",
+    "sdk": ">=5.60.0",
     "mark": "unfinished",
     "name": "Medical record",
     "tracks": "Blood tests, screens, scans and physical assessments, each result judged against one stated reference range, with immunisations and medicines.",

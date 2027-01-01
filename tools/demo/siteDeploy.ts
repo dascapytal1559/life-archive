@@ -30,6 +30,7 @@ import { run, RunFailed } from "../../server/childProcess.ts";
 import { REPO } from "../../server/dataHome.ts";
 import { firstPartyModules, MODULES_DIR } from "../../server/modules/installed.ts";
 import { namesRefusal, privacyOfArchives } from "../../server/privacyScan/names.ts";
+import { keptByNpm } from "../../server/trialFlags.ts";
 import type { PagesDev } from "./oneAddress.ts";
 
 /**
@@ -65,17 +66,6 @@ export type Step = "checkout" | "build" | "check" | "deploy";
 
 /** The exit code for each way it ends: 0 deployed (or, with --dry-run, built and checked), 2 asked wrongly, else the step that failed. */
 export const EXIT = { done: 0, usage: 2, checkout: 3, build: 4, check: 5, deploy: 6 } as const satisfies Record<Step | "done" | "usage", number>;
-
-/**
- * Why a run of `npm run <command>` is asked wrongly when npm kept any of `flags` to itself, or null. npm takes a flag
- * written before its own `--` and hands it on in the environment alone (`npm run deploy:demo --dry-run` is
- * npm_config_dry_run), so one there is refused: passed over, it would deploy where only a rehearsal was asked for. The
- * line names every flag kept, so that writing one of them its way never drops another.
- */
-export function keptByNpm(flags: readonly string[], env: NodeJS.ProcessEnv, command: string): string | null {
-  const kept = flags.filter((flag) => env[`npm_config_${flag.replaceAll("-", "_")}`]).map((flag) => `--${flag}`);
-  return kept.length === 0 ? null : `npm kept ${kept.join(" and ")} to itself: write npm run -s ${command} -- ${kept.join(" ")}`;
-}
 
 /** What a site's deploy command, `npm run <command>`, is asked for by `args`, of the flags `options`; throws when it is asked wrongly, a flag npm kept to itself among them. */
 export function askedFlags<const T extends ParseArgsOptionsConfig>(options: T, { args, env, command }: { args: readonly string[]; env: NodeJS.ProcessEnv; command: string }) {

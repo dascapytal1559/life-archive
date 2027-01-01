@@ -1,0 +1,21 @@
+/* A page outside the archive a row opens (a `page` column: an audiobook on its owner's own server): its words and the
+   arrow that says it leaves. Its touch area (ui/touch.css) stays in its own row. */
+.table__page {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--c-accent);
+  text-decoration: none;
+  white-space: nowrap;
+  --touch-block: 6px;
+  --touch-inline: 12px;
+}
+
+.table__page:hover {
+  text-decoration: underline;
+}
+
+.table__page .icon {
+  width: 14px;
+  height: 14px;
+}

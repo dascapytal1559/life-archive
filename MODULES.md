@@ -112,8 +112,8 @@ Off, and not ready for anyone yet.
 
 ### Media (`media`)
 
-- **Tracks:** Films they watched and books they read or listened to, each looked up with its poster or cover, with a Letterboxd diary and Audible's listening as copies.
-- **Suggest it when they want to:** log the films they watch; keep track of the books they read or listen to; bring in their Letterboxd diary or Audible history
+- **Tracks:** Films they watched and books they read or listened to, each looked up with its poster or cover, with a Letterboxd diary, Audible's listening and what an Audiobookshelf server played as copies.
+- **Suggest it when they want to:** log the films they watch; keep track of the books they read or listen to; bring in their Letterboxd diary or Audible history; record what they listen to on their Audiobookshelf server
 - **Needs:** nothing more
 - **Code:** this repository, [`modules/media/`](modules/media/) (its README says how to set it up)
 

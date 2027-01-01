@@ -12,7 +12,7 @@
 //   install [--dry-run]       writes the launchd agent (local.life-archive-gift-card-balance, every 15 minutes) with its launcher
 //   uninstall                 unloads and deletes them; the state stays
 
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -37,6 +37,7 @@ const JOB = "the gift card balance check";
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { ...DATA_OPTION, card: { type: "string" }, look: { type: "string" }, "dry-run": { type: "boolean" } } });
 const command = positionals[0] ?? "check";
 const dryRun = values["dry-run"] ?? false;
+onlyFor(["install"], "--dry-run", values["dry-run"], command);
 
 const log = (line: string): void => console.log(`${localTime(new Date())} ${line}`);
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));

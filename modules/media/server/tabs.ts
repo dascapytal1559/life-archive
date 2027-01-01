@@ -1,4 +1,4 @@
-// The Films and Books tables, the module's (sdk/server.ts's `tabs`), which the Events page's Tables lists and opens as
+// The Films, Books and Listening tables, the module's (sdk/server.ts's `tabs`), which the Events page's Tables lists and opens as
 // it keeps them, over the calendar's rows (calendar.ts): one row for each viewing and each reading, however many sources
 // have a copy of it, with the poster or cover the archive keeps.
 //
@@ -8,11 +8,14 @@
 // the same edition (or title) finished (or begun) on the same day (sameReading). A row is its first copy, his own
 // diary's before a source's, and says which sources keep it: "Your diary, Letterboxd", or his diary alone while Letterboxd has
 // no copy yet (the Letterboxd filter's Pending: what the import file holds). A viewing is at the best time any of its
-// copies has (TIME_RANK): a time he stated, else the time Jellyfin's play began, else the time he told it, else none.
+// copies has (TIME_RANK): a time he stated, else the time Jellyfin's play began, else the time he told it, else none; a reading likewise,
+// Audiobookshelf's the time a source recorded. An audiobook his server holds has a Listen link that opens it there
+// (shelf.ts). The Listening table is the sittings Audiobookshelf recorded, one row each.
 
 import { dateText, sourceTab, timeText, type SourceRow } from "life-archive/sdk/server.ts";
 import { FORMAT_NAMES, ORIGIN_NAMES } from "./calendar.ts";
-import { BOOK_KIND, FILM_KIND, JELLYFIN, MEDIA, OWN } from "./db.ts";
+import { BOOK_KIND, FILM_KIND, JELLYFIN, MEDIA, OWN, SITTING_KIND } from "./db.ts";
+import { listenCell } from "./shelf.ts";
 
 const fact = (row: string, key: string) => `${row}.facts ->> '$.${key}'`;
 
@@ -49,7 +52,7 @@ const BEFORE = `((o.origin <> '${OWN}') < (e.origin <> '${OWN}') OR ((o.origin <
 /**
  * Which copy's time a viewing is at, best first (diary.ts's timeRank): a time he gave (his own entry's, user_stated, or
  * read from his recorded data at his word, data_recorded), then the time a source recorded its play beginning
- * (Jellyfin's), then the time he told it (message_received), then none. So a time he gave is never put aside for
+ * (Jellyfin's; for a reading, Audiobookshelf's finish), then the time he told it (message_received), then none. So a time he gave is never put aside for
  * Jellyfin's, and Jellyfin's is put before the moment he happened to tell the archive.
  */
 const TIME_RANK = `CASE WHEN o.origin = '${OWN}' AND o.time_basis IN ('user_stated', 'data_recorded') THEN 0 WHEN o.origin <> '${OWN}' AND ${fact("o", "timed")} = 1 THEN 1
@@ -148,6 +151,9 @@ export const FILMS_TAB = sourceTab({
   }),
 });
 
+/** The reading's book on his audiobook server: whichever copy's is known (calendar.ts's `shelf_item`). */
+const SHELF_ITEM = `(SELECT ${fact("o", "shelf_item")} FROM event o WHERE o.kind = '${BOOK_KIND}' AND (o.id = e.id OR (${SAME_READING})) AND ${fact("o", "shelf_item")} IS NOT NULL ORDER BY o.id <> e.id, o.id LIMIT 1)`;
+
 export const BOOKS_TAB = sourceTab({
   kind: "books",
   label: "Books",
@@ -155,11 +161,12 @@ export const BOOKS_TAB = sourceTab({
   module: MEDIA,
   columns: [
     { key: "cover", label: "Cover", kind: "image", width: 64 },
-    { key: "when", label: "Finished", kind: "time", width: 150, sortable: true },
+    { key: "when", label: "Finished", kind: "time", width: 215, sortable: true },
     { key: "book", label: "Book", kind: "text", width: 220 },
-    { key: "authors", label: "Author", kind: "text", width: 170 },
+    { key: "listen", label: "Listen", kind: "page", width: 90 },
+    { key: "authors", label: "Author", kind: "text", width: 140 },
     { key: "format", label: "Format", kind: "text", width: 100 },
-    { key: "narrators", label: "Narrator", kind: "text", width: 160 },
+    { key: "narrators", label: "Narrator", kind: "text", width: 130 },
     { key: "length", label: "Length", kind: "duration", width: 100, numeric: true, sortable: true },
     { key: "rating", label: "Rating", kind: "text", width: 100, sortable: true },
     { key: "kept", label: "Kept in", kind: "text", width: 150 },
@@ -172,7 +179,8 @@ export const BOOKS_TAB = sourceTab({
     SAME_READING,
     `${fact("e", "title")} AS title, ${fact("e", "authors")} AS authors, ${fact("e", "narrators")} AS narrators, ${fact("e", "length_minutes")} AS length_minutes,
      ${fact("e", "rating")} AS rating, ${fact("e", "cover")} AS cover, ${fact("e", "finished")} AS finished, ${fact("e", "started")} AS started,
-     ${fact("e", "timed")} AS timed`,
+     ${bestTimed(BOOK_KIND, SAME_READING, fact("o", "timed"))} AS timed, ${SHELF_ITEM} AS shelf_item`,
+    bestTimed(BOOK_KIND, SAME_READING, "o.at"),
   ),
   undated: { when: UNTIMED, day: "day" },
   filters: [{ key: "format", label: "Format", kind: "choice", expr: "subkind", name: (value) => FORMAT_NAMES[value] ?? value, order: Object.keys(FORMAT_NAMES) }],
@@ -188,6 +196,7 @@ export const BOOKS_TAB = sourceTab({
       when: raw.finished === null ? begunOf(raw) : whenOf(raw),
       timed: timedOf(raw),
       book: String(raw.title),
+      listen: listenCell(raw.shelf_item),
       authors: raw.authors,
       format: FORMAT_NAMES[String(raw.subkind)] ?? String(raw.subkind),
       narrators: raw.narrators,
@@ -195,5 +204,35 @@ export const BOOKS_TAB = sourceTab({
       rating: stars(number(raw.rating)),
       kept: keptIn(raw.origins),
     },
+  }),
+});
+
+export const LISTENING_TAB = sourceTab({
+  kind: "listening",
+  label: "Listening",
+  noun: ["sitting", "sittings"],
+  module: MEDIA,
+  columns: [
+    { key: "cover", label: "Cover", kind: "image", width: 64 },
+    { key: "when", label: "Began", kind: "time", width: 180, sortable: true },
+    { key: "book", label: "Book", kind: "text", width: 260 },
+    { key: "listened", label: "Listened", kind: "duration", width: 110, numeric: true, sortable: true },
+    { key: "listen", label: "Listen", kind: "page", width: 90 },
+    { key: "authors", label: "Author", kind: "text", width: 200 },
+  ],
+  sort: "when",
+  splits: [],
+  sorts: { when: "at", listened: "minutes" },
+  source: `SELECT e.id, e.origin, e.native_id, e.kind, e.at, e.day, e.has_content, ${fact("e", "title")} AS title, ${fact("e", "authors")} AS authors,
+    ${fact("e", "cover")} AS cover, ${fact("e", "minutes")} AS minutes, ${fact("e", "shelf_item")} AS shelf_item FROM event e WHERE e.kind = '${SITTING_KIND}'`,
+  filters: [],
+  measures: [
+    { key: "minutes", label: "Hours listened", unit: "minutes", noun: ["audiobook", "audiobooks"], expr: "coalesce(sum(r.minutes), 0)" },
+    { key: "sittings", label: "Sittings", unit: "count", expr: "count(r.id)" },
+  ],
+  row: (raw: SourceRow) => ({
+    id: String(raw.id),
+    at: Number(raw.at),
+    cells: { cover: raw.cover, when: Number(raw.at), book: String(raw.title), listened: Number(raw.minutes) * 60, listen: listenCell(raw.shelf_item), authors: raw.authors },
   }),
 });

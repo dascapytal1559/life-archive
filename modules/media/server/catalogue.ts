@@ -116,6 +116,12 @@ export class Catalogue {
     return row ? audiobookOf(row) : null;
   }
 
+  /** The id on the owner's audiobook server of the book of `asin` or `title`, or null when it holds none (shelf.ts). */
+  shelfItem(asin: string | null, title: string): string | null {
+    const row = this.db.prepare("SELECT item FROM shelf_book WHERE asin = ? OR title_key = ? ORDER BY asin IS ? DESC, item LIMIT 1").get(asin, titleKey(title), asin) as { item: string } | undefined;
+    return row?.item ?? null;
+  }
+
   /** The film of `title` (and `year`): the catalogue's, else looked up and kept with its poster. */
   async findFilm(title: string, year: number | null): Promise<Found<Film>> {
     const known = (this.db.prepare("SELECT * FROM film WHERE source <> 'copy' ORDER BY id").all() as Row[])

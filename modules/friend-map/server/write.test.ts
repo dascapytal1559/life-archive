@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ImportedEvent } from "../events.ts";
 import { openArchive } from "./db.ts";
 import { ImportSession } from "./write.ts";
 
@@ -88,6 +89,66 @@ describe("a message's kind", () => {
     unsure.apply({ ...call, sender: "me", isFromSelf: true, type: "other", callSeconds: 2460 });
     expect(unsure.counts.messages).toMatchObject({ unchanged: 1 });
     expect(row()).toEqual({ type: "call", seconds: 2460, sender: "61491571266@s.whatsapp.net", fromSelf: 0 });
+    db.close();
+  });
+});
+
+// A source read whole at each import (the Mac's Messages, every 15 minutes) is applied under the lock the live bridges
+// write with, so only what the archive does not hold is to reach `apply` (31 December 2026's import held it for minutes).
+describe("what an import already holds", () => {
+  it("is every message, reaction and attachment applying would leave as it is, and nothing that would change or follows a change", () => {
+    const db = openArchive(":memory:");
+    const session = (connector: string) => new ImportSession(db, "imessage", Number(
+      db.prepare("INSERT INTO source (platform, connector, kind, label, started_at, status) VALUES ('imessage', ?, 'app-db', 'mac', 1, 'ok')").run(connector).lastInsertRowid,
+    ), "app-db");
+    const message = (id: string, sentAt: number, more: Partial<Extract<ImportedEvent, { kind: "message" }>> = {}): ImportedEvent =>
+      ({ kind: "message", id, idKind: "platform", conversation: "+61491570006", sender: "+61491570006", isFromSelf: false, sentAt, type: "text", text: "see you there", raw: {}, ...more });
+    const photo = (id: string, filename: string): ImportedEvent => ({ kind: "attachment", message: id, ordinal: 0, type: "image", filename, mime: "image/jpeg" });
+    const heart = (id: string): ImportedEvent => ({ kind: "reaction", message: id, actor: "+61491570006", emoji: "❤️" });
+    const chat: ImportedEvent[] = [
+      { kind: "account", key: "+61491570006", keyKind: "id", displayName: "Ada Sample" },
+      { kind: "conversation", id: "+61491570006", type: "direct", members: ["+61491570006"] },
+    ];
+    const before = session("imessage-db");
+    for (const event of [
+      ...chat, message("same", 10), photo("same", "IMG_0001.jpg"), heart("same"), message("edited", 20, { text: "see you at 7", editedAt: 25 }),
+      message("unsent", 30, { text: undefined, unsent: true }), message("to-edit", 40), photo("to-edit", "IMG_0002.jpg"), heart("to-edit"),
+      message("renamed-photo", 50), photo("renamed-photo", "IMG_0003.jpg"),
+    ]) before.apply(event);
+    session("other-copy").apply(message("under-another-id", 60));
+    const matched = session("imessage-db");
+    matched.apply(message("own-id", 60));
+    expect(matched.counts.messages.matched).toBe(1);
+
+    const read: ImportedEvent[] = [
+      ...chat,
+      message("same", 10), photo("same", "IMG_0001.jpg"), heart("same"), message("same", 10),
+      // As each was before it was edited or retracted.
+      message("edited", 20, { text: "see you at 6" }), message("unsent", 30),
+      // Edited since, so what follows about it waits for that too.
+      message("to-edit", 40, { text: "see you soon", editedAt: 45 }), photo("to-edit", "IMG_0002.jpg"), heart("to-edit"),
+      // The photo renamed, then as it was: the later one is the last word.
+      message("renamed-photo", 50), photo("renamed-photo", "IMG_0009.jpg"), photo("renamed-photo", "IMG_0003.jpg"),
+      // Kept under another connector's record, which what follows about it must find through the message.
+      message("own-id", 60), heart("own-id"),
+      message("new", 70), heart("new"),
+      { kind: "coverage", from: 10, to: 70 },
+    ];
+    const look = session("imessage-db");
+    const rest = read.filter((event) => !look.holds(event));
+    const about = (event: ImportedEvent) => `${event.kind}${event.kind === "message" ? ` ${event.id}` : "message" in event ? ` ${event.message}` : ""}`;
+    expect(rest.map(about)).toEqual([
+      "account", "conversation", "message to-edit", "attachment to-edit", "reaction to-edit", "attachment renamed-photo", "attachment renamed-photo",
+      "message own-id", "reaction own-id", "message new", "reaction new", "coverage",
+    ]);
+    expect(look.counts.messages).toEqual({ added: 0, updated: 0, unchanged: 4, duplicates: 1, unsentAdded: 0, matched: 0, edited: 0 });
+    expect(look.counts.attachments).toEqual({ added: 0, updated: 0, stored: 0, missing: 1 });
+
+    const after = session("imessage-db");
+    for (const event of rest) after.apply(event);
+    expect(after.counts.messages).toEqual({ added: 1, updated: 1, unchanged: 1, duplicates: 0, unsentAdded: 0, matched: 0, edited: 0 });
+    expect(after.counts.reactions).toEqual({ added: 2 });
+    expect(db.prepare("SELECT filename FROM attachment ORDER BY id").all().map((row) => row.filename)).toEqual(["IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"]);
     db.close();
   });
 });

@@ -11,18 +11,22 @@
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dryRunImport, testingLifeArchive, type TestingLifeArchive } from "../../sdk/testing.ts";
 import { GARDEN, gardenInheritedEnv, installGarden, RAIN, RAIN_READING, RAIN_UNREAD } from "../fixtures/garden.ts";
 import garden from "../fixtures/garden/module.ts";
+import type { RainReading } from "../fixtures/garden/rain.ts";
+import { GARDEN_CONNECTORS } from "../fixtures/garden/readings.ts";
+import type { ModuleConnectors } from "../../sdk/server.ts";
 import { TESTING_MARK } from "../dataHome.ts";
 import type { LoadedModule } from "../modules/loader.ts";
-import type { ImportCounts } from "./counts.ts";
+import { emptyCounts, type ImportCounts } from "./counts.ts";
 
 /** The gauge's file: two made-up readings at two beds, and a line that is none. */
 const RAIN_FILE = "2026-11-11T07:00+11:00 2.5 mm herb bed\n2026-11-11T07:00+11:00 3 mm fern bed\nthe gauge was cleaned\n";
@@ -86,13 +90,56 @@ describe("the connectors' host", () => {
     // module's (an older server's import under way as this one starts), and one of a module off in this process.
     const elsewhere = ["7.jsonl", "notebook-3.jsonl"];
     const old = ["8.jsonl", "notebook-4.jsonl"];
-    for (const name of ["garden-99.jsonl", `garden-${running}.jsonl`, ...elsewhere, ...old]) await writeFile(join(spool, name), "");
+    const gone = ["garden-99.jsonl", "garden-99.unheld.jsonl", ...old];
+    const kept = [`garden-${running}.jsonl`, `garden-${running}.unheld.jsonl`, ...elsewhere];
+    for (const name of [...gone, ...kept]) await writeFile(join(spool, name), "");
     // Not written for over a day: no import is under way that long.
     const dayAgo = new Date(Date.now() - 25 * 60 * 60_000);
     for (const name of old) await utimes(join(spool, name), dayAgo, dayAgo);
     await life.archive.importHistory(RAIN, [source]);
-    for (const name of [`garden-${running}.jsonl`, ...elsewhere]) expect(existsSync(join(spool, name)), name).toBe(true);
-    for (const name of ["garden-99.jsonl", ...old]) expect(existsSync(join(spool, name)), name).toBe(false);
+    // Its own files went with it.
+    expect((await readdir(spool)).sort()).toEqual(kept.sort());
+  });
+
+  // A Messages import that read its whole history under the lock kept the live bridges from writing for minutes (31 December 2026).
+  it("hands a module's apply only the events its database does not hold, asked while others can still write, and counts the rest", async () => {
+    const handed: string[][] = [];
+    let other: DatabaseSync | null = null;
+    const connectors: ModuleConnectors<RainReading> = {
+      ...GARDEN_CONNECTORS,
+      alreadyHeld: (db) => {
+        const counts = emptyCounts();
+        const same = db.prepare("SELECT 1 FROM rain_reading WHERE bed = ? AND at = ? AND mm = ?");
+        return {
+          counts,
+          holds: (event) => {
+            // Another connection's write, which waits for no lock: refused at once if the import held it.
+            other?.exec("BEGIN IMMEDIATE; COMMIT");
+            if (event.kind !== RAIN_READING || !same.get(event.bed, event.at, event.mm)) return false;
+            (counts.events[RAIN_READING] ??= { added: 0, updated: 0, unchanged: 0 }).unchanged++;
+            return true;
+          },
+        };
+      },
+      apply: (events, db, source) => {
+        const all = [...events];
+        handed.push(all.map((event) => (event.kind === RAIN_READING ? event.bed : event.kind)));
+        return GARDEN_CONNECTORS.apply(all, db, source);
+      },
+    };
+    life = await testingLifeArchive(data, { ...garden, connectors });
+    await life.archive.importHistory(RAIN, [source]);
+    const { file } = life.module.db!.prepare("PRAGMA database_list").get() as { file: string };
+    other = new DatabaseSync(file, { timeout: 0 });
+    try {
+      await writeFile(source, RAIN_FILE.replace("3 mm", "3.5 mm"));
+      const { counts } = await life.archive.importHistory(RAIN, [source]);
+      expect(handed).toEqual([["herb bed", "fern bed", "tally"], ["fern bed", "tally"]]);
+      expect(counts).toEqual({ events: { [RAIN_READING]: { added: 0, updated: 1, unchanged: 1 } }, tallies: { [RAIN_UNREAD]: 1 } });
+      expect(readings(life.module.db as never)).toEqual([{ bed: "fern bed", at: AT, mm: 3.5 }, { bed: "herb bed", at: AT, mm: 2.5 }]);
+    } finally {
+      other.close();
+    }
   });
 
   it("refuses every import into a testing folder, writing nothing, while a dry run there still reads", async () => {

@@ -12,7 +12,7 @@ import { keepAttachedFiles } from "../server/mediaIntake.ts";
 import type { ChatCounts } from "../server/counts.ts";
 import type { Db } from "../server/db.ts";
 import { beforeImport } from "../server/beforeImport.ts";
-import { applyChats } from "../server/write.ts";
+import { applyChats, chatsHeld } from "../server/write.ts";
 
 /**
  * The host over `db`, the archive in `dataDir`: friend map's connectors, or, given `registry` (a test's made-up
@@ -26,6 +26,7 @@ export async function chatHost(db: Db, dataDir: string, registry?: Awaited<Retur
     kinds: FRIEND_MAP_KINDS,
     mediaFolder: () => mediaFolder(dataDir),
     keepFiles: async (events: Iterable<unknown>, source: { platform: string; folder: string }) => void (await keepAttachedFiles(events as Iterable<ImportedEvent>, db, source)),
+    alreadyHeld: (source: Parameters<typeof chatsHeld>[1]) => chatsHeld(db, source),
     apply: (events: Parameters<typeof applyChats>[0], source: Parameters<typeof applyChats>[2]) => applyChats(events, db, source, () => {}),
     before: (connector: string) => beforeImport(connector, db),
   };

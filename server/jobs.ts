@@ -50,9 +50,14 @@ export class ArchiveCommands extends Context.Service<ArchiveCommands, {
   readonly checkData: Effect.Effect<{ ok: boolean; problems: number }, RunFailed>;
 }>()("life-archive/ArchiveCommands") {}
 
-/** The archive's commands on `dataDir`, run with this Node as `npm run archive` and `npm run check-data` run them. */
+/**
+ * The archive's commands on `dataDir`, run with this Node as `npm run archive` and `npm run check-data` run them. An
+ * import runs in the foreground whatever its job is: it takes the write lock the server's live connectors wait 10 s at
+ * most for, and at a Background job's priority on a busy Mac it held that lock for minutes.
+ */
 export const archiveCommandsLayer = (dataDir: string) => {
-  const archive = (args: string[]) => run(process.execPath, ["--no-warnings", ARCHIVE_COMMAND, ...args, "--data", dataDir]).pipe(Effect.map(({ stdout }) => stdout));
+  const archive = (args: string[]) =>
+    run(process.execPath, ["--no-warnings", ARCHIVE_COMMAND, ...args, "--data", dataDir], { foreground: args[0] === "import" }).pipe(Effect.map(({ stdout }) => stdout));
   return Layer.succeed(ArchiveCommands, {
     archive,
     coversTo: archive(["import-status", "--json"]).pipe(

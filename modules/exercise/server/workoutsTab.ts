@@ -16,8 +16,12 @@
 // A walk or ride of his location history's (tripWorkouts.ts) is a copy like a recorded one, from the location history, its
 // stops counted beside it. What it is there is his word's to change (COUNTS_AS): a walk, a ride, or neither, which takes
 // it away.
+//
+// The calendar reads its cards through the On the calendar filter (../calendarKind.ts's ON_CALENDAR), which leaves off
+// each ride of eBike Flow's of 15 minutes or less, as its Length says it (SHORT_FLOW_RIDE); the table still lists it.
 
 import { dateText, sourceTab, type EditField, type SourceRow } from "life-archive/sdk/server.ts";
+import { ON_CALENDAR, SHOWN } from "../calendarKind.ts";
 import { FAMILIES, SAME_ACTIVITY } from "./calendar.ts";
 import { EXERCISE } from "./db.ts";
 import { LOGGED_ORIGIN } from "./loggedActivities.ts";
@@ -44,6 +48,18 @@ const SOURCE = `
 const SOURCES: Record<string, string> = { polar: "Polar", strava: "Strava", garmin: "Garmin", [LOGGED_ORIGIN]: "Rituals", [TRIP_ORIGIN]: "Location history", [HEALTH_ORIGIN]: "Apple Health" };
 
 const name = (names: Record<string, string>) => (value: string) => names[value] ?? value;
+
+/** What Apple Health names Bosch's eBike Flow app, the "Recorded by" of each ride it writes there (healthWorkouts.ts). */
+const EBIKE_FLOW = "Flow";
+
+/** The longest an eBike Flow ride is and stays off the calendar, in whole minutes as its Length says them (src/time.ts's durationText). */
+const LONGEST_FLOW_RIDE_LEFT_OFF = 15;
+
+/** Over the source's columns: a ride of eBike Flow's of LONGEST_FLOW_RIDE_LEFT_OFF minutes or less. */
+const SHORT_FLOW_RIDE = `family = 'ride' AND recorder = '${EBIKE_FLOW}' AND round(round(seconds) / 60.0) <= ${LONGEST_FLOW_RIDE_LEFT_OFF}`;
+
+/** The values of the On the calendar filter. */
+const ON_CALENDAR_NAMES: Record<string, string> = { [SHOWN]: "Shown", hidden: `Left off: eBike, ${LONGEST_FLOW_RIDE_LEFT_OFF} min or less` };
 
 /** The sports a workout can be corrected to, in Polar's words (each one's family is the connector's, corrections.ts's familyOf). */
 export const SPORTS: readonly string[] = [
@@ -100,6 +116,7 @@ export const WORKOUTS = sourceTab({
   filters: [
     { key: "family", label: "Sport", kind: "choice", expr: "family", name: name(FAMILIES), order: Object.keys(FAMILIES) },
     { key: "recorder", label: "Recorded by", kind: "choice", expr: "coalesce(recorder, '')", name: (value) => value || "Not known" },
+    { key: ON_CALENDAR, label: "On the calendar", kind: "choice", expr: `CASE WHEN ${SHORT_FLOW_RIDE} THEN 'hidden' ELSE '${SHOWN}' END`, name: name(ON_CALENDAR_NAMES), order: Object.keys(ON_CALENDAR_NAMES) },
   ],
   measures: [
     { key: "workouts", label: "Workouts", unit: "count", expr: "count(r.id)" },

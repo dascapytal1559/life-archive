@@ -188,7 +188,7 @@ export const SOURCE_ACCOUNTS: Record<TableSource, SourceAccount> = {
     kind: "words",
     publishes: "No outside source: a screen or a culture reports its result in words, not a number.",
     taken:
-      "Each screen's expected words, as catalogue.ts lists them: negative, not detected, non-reactive, no pathogens isolated, culturally negative; for the hepatitis B surface antibody, detected. Positive, detected or reactive is out of range; words neither list knows are not judged.",
+      "Each screen's expected words, as catalogue.ts lists them: negative, not detected, non-reactive, no pathogens isolated, culturally negative. Positive, detected or reactive is out of range. For the hepatitis B surface antibody it is the other way round: detected is expected, and not detected is out of range. Words neither list knows are not judged.",
     uncovered: "There are no bounds to show, and no grades.",
     wordingFrom: "catalogue.ts's expected and unexpected words, and ranges.ts's citation for the screens.",
   },

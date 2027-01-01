@@ -65,6 +65,9 @@ export const INFINITARY_DATABASES = ["firstmate.db", "knowledge/knowledge.db"];
  */
 export const INFINITARY_ELSEWHERE_TAKE = ["firstmate/sessions", "firstmate/claude", "crewmates/*/sessions", "calls"];
 
+/** The folder `rel` (in the data folder) is in, when it is a file Infinitary staged for a session: crewmates/<task>/sessions/staged/<session>. */
+export const stagedFolder = (rel: string): string | null => /^crewmates\/[^/]+\/sessions\/staged\/[^/]+(?=\/)/.exec(rel)?.[0] ?? null;
+
 /** How each Claude account's own folder is named, in the home folder (Infinitary's OWN_FOLDER_PREFIX). */
 export const INFINITARY_CLAUDE_PREFIX = ".claude-infinitary-";
 

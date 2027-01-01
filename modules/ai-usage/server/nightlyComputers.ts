@@ -36,6 +36,7 @@ import { holdLock, moduleSettings, run, type RunFailed, spawnScoped } from "life
 import { AiUsageSettingsSchema } from "../connectors/llm-sessions/read.ts";
 import { conversationName, plainSize, SIZE_BYTES } from "./compressedConversations.ts";
 import { stagingFolder } from "./folders.ts";
+import { stagedFolder } from "./infinitary.ts";
 import { otherComputer } from "./otherComputers.ts";
 import { type StoredFile, withTranscriptIndex } from "./transcriptIndex.ts";
 import { bytes, captureTranscripts, isSecretName, type TranscriptsError } from "./transcripts.ts";
@@ -172,6 +173,11 @@ function heldIn(dataDir: string, names: readonly string[], files: readonly Found
       for (const [rel, { size }] of index.files(name)) {
         const same = sameAs(rel);
         if (asked.has(same)) held.set(same, Math.max(size, held.get(same) ?? 0));
+      }
+      for (const { rel } of files) {
+        const folder = stagedFolder(rel);
+        const size = folder === null ? undefined : index.staged.sizeIn(name, folder, rel.slice(folder.length + 1));
+        if (size !== undefined) held.set(rel, Math.max(size, held.get(rel) ?? 0));
       }
     }
   });

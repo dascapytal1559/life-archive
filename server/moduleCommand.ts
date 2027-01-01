@@ -19,7 +19,9 @@ import { pathToFileURL } from "node:url";
 import { isManagerVerb } from "./manager/verbs.ts";
 import { installedModules } from "./modules/installed.ts";
 import { sdkRefusal } from "./modules/judged.ts";
+import { refuseKeptByNpm } from "./trialFlags.ts";
 
+refuseKeptByNpm("module");
 const id = process.argv[2];
 const installed = installedModules();
 const found = installed.find((m) => m.id === id);

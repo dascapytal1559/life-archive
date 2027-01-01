@@ -32,11 +32,14 @@ import { archiveFolder, jobNode, REPO } from "../dataHome.ts";
 import { runMain } from "../effectRuntime.ts";
 import { installEventAgent, installLaunchAgent, launcherPath, localTime, LOG_FOLDER, removeLaunchAgent, runArchiveFolder } from "../jobs.ts";
 import { settings } from "../settings.ts";
+import { onlyFor, refuseKeptByNpm } from "../trialFlags.ts";
 import { LAUNCHD_LABEL, looksIn, looksOf, lookText, onCableRun, plist } from "./onCable.ts";
 import { PLUGGED_LABEL, PLUGGED_SOURCE, pluggedPlist } from "./plugged.ts";
 import { AgentDevice, agentDeviceLayer, signing } from "./agentDevice.ts";
 import { phoneState } from "./device.ts";
 import { look, openApp, type Phone, scroll, tap } from "./phone.ts";
+
+refuseKeptByNpm("iphone");
 
 const USAGE = `usage: npm run iphone -- check | home | on-cable [--looks <HH:MM,...>] | install [--dry-run] | uninstall
        npm run iphone -- open <bundle id> --expect <words> | look --app <bundle id>
@@ -44,6 +47,7 @@ const USAGE = `usage: npm run iphone -- check | home | on-cable [--looks <HH:MM,
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { expect: { type: "string" }, app: { type: "string" }, looks: { type: "string" }, "dry-run": { type: "boolean" } } });
 const [command, argument] = positionals;
+onlyFor(["install"], "--dry-run", values["dry-run"], command);
 
 function usage(): never {
   console.error(USAGE);

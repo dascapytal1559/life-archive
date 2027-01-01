@@ -34,12 +34,16 @@
 //   transcripts check        reads back every transcript kept, against its index and its tool's file
 //   transcripts restore <stored file> <to>  writes the file a stored version (.zst or .pages.zst) was taken from to <to>,
 //                            from this Mac's transcripts/ or a folder restored from the NAS (server/databaseVersions.ts)
+//   transcripts staged <session> <folder> [<which>]  writes the files Infinitary staged for a session into <folder>, by
+//                            their paths (server/stagedFiles.ts): the last set it had, or the first, second, ... by <which>
 //   transcripts leave [--dry-run]  the earlier versions of the databases kept leave this Mac for the NAS, all but each
 //                            newest and what it is read from, and the files a source lets leave whole once unchanged
 //                            for a month (every tool's sessions, OpenSuperWhisper's recordings) (server/transcriptVersions.ts),
 //                            as each night does after its other work; --dry-run says how many and how big, without
 //                            reaching the NAS
 //   transcripts status       the transcripts' last pass
+//   transcripts to-copies    the way back to the code from before the staged files were kept once each: a copy of each
+//                            written out under its session again, and the shared contents removed (server/stagedFiles.ts)
 //   transcripts to-json      the way back to the code from before 31 December 2026: what is recorded of the transcripts
 //                            written out of transcripts/index.sqlite to the JSON files that code reads, and the database
 //                            removed (server/transcriptIndex.ts); that code is then put back before the next pass
@@ -48,10 +52,11 @@
 //                            status: how many turns it holds
 // Options: --data <dir> the archive's folder (as npm run archive's); --core <file> another database of the module's to
 // write, for a trial (the archive's folder is then only read, for its copies of transcripts deleted by their tools, but
-// that one on the NAS alone is there while it is read).
+// that one on the NAS alone is there while it is read); transcripts and save-records take none, being about folders of
+// the archive's own.
 // Every pass opens the module's database as the server's core does (server/db.ts's openForPass); never core.sqlite.
 
-import { DATA_OPTION } from "life-archive/sdk/command.ts";
+import { DATA_OPTION, onlyFor } from "life-archive/sdk/command.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -65,7 +70,9 @@ import { keptSources, takeComputers, takeTranscripts } from "./server/nightly.ts
 import { restoreVersion } from "./server/databaseVersions.ts";
 import { leaveVersions } from "./server/transcriptVersions.ts";
 import { holdsSessions, isComputerName, isOtherTool, OTHER_TOOLS, otherComputer, type OtherComputer } from "./server/otherComputers.ts";
-import { captureTranscripts, checkTranscripts, readCaptureStatus, recordsToJson, recountTranscripts } from "./server/transcripts.ts";
+import { stagedOf, writeStaged } from "./server/stagedFiles.ts";
+import { openForReading } from "./server/transcriptIndex.ts";
+import { bytes, captureTranscripts, checkTranscripts, readCaptureStatus, recordsToJson, recountTranscripts, stagedToCopies } from "./server/transcripts.ts";
 import { partition } from "./server/warehouse/attribution.ts";
 import { readContext } from "./server/warehouse/context.ts";
 import { warehousePass } from "./server/warehouse/pass.ts";
@@ -93,6 +100,14 @@ const HELP = readFileSync(new URL(import.meta.url), "utf8").split("\n// Options:
 if (!command || values.help) {
   console.log(HELP);
   process.exit(command || values.help ? 0 : 1);
+}
+
+const word = command === "transcripts" && args[0] !== undefined ? `transcripts ${args[0]}` : command;
+const ownFolder = command === "transcripts" ? "transcripts/" : command === "save-records" ? "records/" : null;
+onlyFor(["t3", "infinitary", "transcripts", "transcripts leave"], "--dry-run", values["dry-run"], word, `Try it on ${ownFolder ? "" : "another database (--core) or "}a throwaway archive's folder (--data)`);
+if (values.core !== undefined && ownFolder) {
+  console.error(`${word} takes no --core, so nothing was done: it is about the archive's own ${ownFolder}. Try it on a throwaway archive's folder (--data)`);
+  process.exit(1);
 }
 
 const dataDir = archiveFolder();
@@ -198,7 +213,6 @@ if (command === "t3") {
 
 if (command === "save-records") {
   try {
-    if (values.core !== undefined || values["dry-run"]) throw new Error("save-records writes the archive's own records/, so it takes neither --core nor --dry-run: try it on a throwaway archive's folder (--data)");
     const saved = saveRecords({
       dataDir, t3File: pathSetting("T3_CODE_STATE") ?? null, firstmateHome: pathSetting("FIRSTMATE_HOME") ?? null, briefs: values.briefs === undefined ? null : resolve(values.briefs),
     });
@@ -250,6 +264,28 @@ if (command === "transcripts") {
     } else if (what === "leave") {
       const { problems } = yield* leaveVersions({ dataDir, sources: keptSources(dataDir), restic: openNasRestic, log, dryRun: values["dry-run"] ?? false });
       if (problems.length > 0) return yield* Effect.fail(new Error(`${problems.length} stored ${problems.length === 1 ? "version" : "versions"} of transcripts could not be checked: see the PROBLEM lines`));
+    } else if (what === "staged") {
+      const [, session, to, which] = args;
+      if (!session || !to || args.length > 4) return yield* Effect.fail(new Error("transcripts staged takes a session, a folder to write its staged files into and, when it had several sets, which"));
+      yield* Effect.tryPromise({
+        try: async () => {
+          const index = openForReading(dataDir);
+          try {
+            const references = stagedOf(index, session);
+            const nth = which === undefined ? references.length : Number(which);
+            const reference = references[nth - 1];
+            if (!reference) throw new Error(`${session} had ${references.length} sets, so no set ${which}`);
+            const { files, size } = await writeStaged(dataDir, index, reference, resolve(to));
+            log(`${to}: ${files} files (${bytes(size)}) staged in ${reference.source}/${reference.folder}, set ${nth} of ${references.length}, first written ${localTime(new Date(reference.firstWriteMs))}`);
+          } finally {
+            index.close();
+          }
+        },
+        catch: (error) => error as Error,
+      });
+    } else if (what === "to-copies") {
+      const { folders, files } = yield* stagedToCopies(dataDir);
+      log(`${files} staged files of ${folders} sessions written out as copies, each read back: put the code from before back before the next pass, as this code's brings them together again`);
     } else if (what === "to-json") {
       for (const { source, files, left } of yield* recordsToJson(dataDir)) log(`${source}: ${files} files and ${left} versions that left written out as JSON, and read back the same`);
       log("the transcripts' records are JSON files again: put the code from before 31 December 2026 back before the next pass, as this code's moves them to the database again");
@@ -258,7 +294,7 @@ if (command === "transcripts") {
       yield* takeTranscripts(dataDir, { log, dryRun });
       if ((yield* takeComputers(dataDir, { log, dryRun })) > 0) process.exitCode = 1;
       if (!dryRun) yield* recountTranscripts(dataDir);
-    } else return yield* Effect.fail(new Error(`transcripts takes nothing, check, restore, leave, status or to-json, not ${JSON.stringify(what)}`));
+    } else return yield* Effect.fail(new Error(`transcripts takes nothing, check, restore, staged, leave, status, to-copies or to-json, not ${JSON.stringify(what)}`));
   }).pipe(
     Effect.catch((error: Error) =>
       Effect.sync(() => {

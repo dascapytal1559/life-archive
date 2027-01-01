@@ -1,7 +1,7 @@
 // The diary: each viewing and each reading, as copies (db.ts's film_watch and book_read). The owner's own entries
 // (origin media, logged by `npm run module -- media` or an agent's media_log) are one copy; Letterboxd's diary is
-// another of a viewing, Jellyfin's plays another (with when it began), Audible's export another of a listening. Each
-// copy is kept as its source gave it, and which copies are one viewing is worked out when it is read (sameViewing), and
+// another of a viewing, Jellyfin's plays another (with when it began), Audible's export another of a listening, Audiobookshelf's
+// record another (with when it was finished, and each listen of it a sitting). Each copy is kept as its source gave it, and which copies are one viewing is worked out when it is read (sameViewing), and
 // which copy's time it is at (timedCopy), never stored, as the exercise module's workouts are.
 //
 // Unlike Polar and Strava, where the archive reads both after the fact, here the archive is the original and Letterboxd
@@ -10,7 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { TimeBasis } from "life-archive/sdk/server.ts";
-import type { BookReadEvent, FilmWatchEvent } from "../events.ts";
+import type { BookReadEvent, BookSittingEvent, FilmWatchEvent } from "../events.ts";
 import { titleKey } from "./catalogue.ts";
 import { JELLYFIN, OWN } from "./db.ts";
 
@@ -64,13 +64,34 @@ export interface Read {
   loggedBy: string | null;
   why: string | null;
   loggedAt: number;
-  /** His own entry's time of day on the day it is on (finished, else begun), how it is known and where it was read; null for none. */
+  /**
+   * Its time of day on the day it is on (finished, else begun): his own entry's, with how it is known and where it was
+   * read; a copy's when its source records it (Audiobookshelf), with no basis; null for none.
+   */
   time: string | null;
   timeBasis: TimeBasis | null;
   timeSource: string | null;
 }
 
+/** One listen of a book, as its source recorded it. */
+export interface Sitting {
+  id: number;
+  origin: string;
+  nativeId: string;
+  /** The copy it is a listen of (a Read of the same origin), by its native id. */
+  book: string;
+  title: string;
+  day: string;
+  time: string;
+  minutes: number;
+}
+
 type Row = Record<string, string | number | null>;
+
+const sittingOf = (row: Row): Sitting => ({
+  id: Number(row.id), origin: String(row.origin), nativeId: String(row.native_id), book: String(row.book),
+  title: String(row.title), day: String(row.day), time: String(row.time), minutes: Number(row.minutes),
+});
 
 const watchOf = (row: Row): Watch => ({
   id: Number(row.id), origin: String(row.origin), nativeId: String(row.native_id), filmId: row.film_id === null ? null : Number(row.film_id),
@@ -154,26 +175,26 @@ export function firstCopies<T extends { id: number; origin: string }>(copies: re
 
 /**
  * Which copy's time a viewing is at, best first (tabs.ts's TIME_RANK says it in SQL): a time he gave (stated, or read
- * from his recorded data at his word), then the time a source recorded its play beginning (Jellyfin's), then the time
+ * from his recorded data at his word), then the time a source recorded (Jellyfin's play beginning, Audiobookshelf's finish), then the time
  * he told it, then none.
  */
-export function timeRank(copy: Pick<Watch, "origin" | "time" | "timeBasis">): number {
+export function timeRank(copy: Pick<Watch | Read, "origin" | "time" | "timeBasis">): number {
   if (copy.time === null) return 3;
   if (copy.origin === OWN) return gaveTime(copy) ? 0 : 2;
   return 1;
 }
 
 /** Whether his own entry's time is one he gave: stated, or read from his recorded data at his word (not the moment he told it). */
-export const gaveTime = (copy: Pick<Watch, "origin" | "timeBasis">): boolean =>
+export const gaveTime = (copy: Pick<Watch | Read, "origin" | "timeBasis">): boolean =>
   copy.origin === OWN && (copy.timeBasis === "user_stated" || copy.timeBasis === "data_recorded");
 
-/** The copy of a viewing (`copies`, all of it) whose time it is at, or null when none has a time. */
-export function timedCopy(copies: readonly Watch[]): Watch | null {
+/** The copy of a viewing or a reading (`copies`, all of it) whose time it is at, or null when none has a time. */
+export function timedCopy<T extends Watch | Read>(copies: readonly T[]): T | null {
   const timed = copies.filter((copy) => copy.time !== null).sort((a, b) => timeRank(a) - timeRank(b) || wallTime(a).localeCompare(wallTime(b)) || a.id - b.id);
   return timed[0] ?? null;
 }
 
-const wallTime = (copy: Watch) => `${copy.day} ${copy.time}`;
+const wallTime = (copy: Watch | Read) => `${"day" in copy ? copy.day : (copy.finished ?? copy.started)} ${copy.time}`;
 
 /** The key an own entry is inserted under, in the transaction that keys it by its id (Diary's `inserted`). */
 const STAND_IN = "new";
@@ -307,22 +328,50 @@ export class Diary {
     return { watch: this.watch(Number(lastInsertRowid))!, written: "added" };
   }
 
-  /** A source's copy of a reading, kept as it gave it. */
+  /** A source's copy of a reading, kept as it gave it; its edition, when it names none, the one looked up for it (editions.ts). */
   copyRead(origin: string, event: BookReadEvent, bookId: number | null, sourceId: number | null, now: number): { read: Read; written: Written } {
     const before = this.readByKey(origin, event.id);
-    const values = [bookId ?? before?.bookId ?? null, event.asin ?? null, event.title, JSON.stringify(event.authors ?? []), event.format, event.started ?? null, event.finished ?? null, event.listenedMinutes ?? null];
+    const values = [bookId ?? before?.bookId ?? null, event.asin ?? before?.asin ?? null, event.title, JSON.stringify(event.authors ?? []), event.format, event.started ?? null, event.finished ?? null, event.time ?? null, event.listenedMinutes ?? null];
     if (before) {
-      const same = [before.bookId, before.asin, before.title, JSON.stringify(before.authors), before.format, before.started, before.finished, before.listenedMinutes].every((v, i) => v === values[i]);
+      const same = [before.bookId, before.asin, before.title, JSON.stringify(before.authors), before.format, before.started, before.finished, before.time, before.listenedMinutes].every((v, i) => v === values[i]);
       if (same) return { read: before, written: "unchanged" };
       this.db
-        .prepare("UPDATE book_read SET book_id = ?, asin = ?, title = ?, authors = ?, format = ?, started = ?, finished = ?, listened_minutes = ?, last_source_id = ? WHERE id = ?")
+        .prepare("UPDATE book_read SET book_id = ?, asin = ?, title = ?, authors = ?, format = ?, started = ?, finished = ?, time = ?, listened_minutes = ?, last_source_id = ? WHERE id = ?")
         .run(...values, sourceId, before.id);
       return { read: this.read(before.id)!, written: "updated" };
     }
     const { lastInsertRowid } = this.db
-      .prepare("INSERT INTO book_read (origin, native_id, book_id, asin, title, authors, format, started, finished, listened_minutes, logged_at, first_source_id, last_source_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .prepare("INSERT INTO book_read (origin, native_id, book_id, asin, title, authors, format, started, finished, time, listened_minutes, logged_at, first_source_id, last_source_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(origin, event.id, ...values, now, sourceId, sourceId);
     return { read: this.read(Number(lastInsertRowid))!, written: "added" };
+  }
+
+  sittings(): Sitting[] {
+    return (this.db.prepare("SELECT * FROM book_sitting ORDER BY day, time, id").all() as Row[]).map(sittingOf);
+  }
+
+  /** The sittings of one source's copy of a reading, the earliest first. */
+  sittingsOf(read: Pick<Read, "origin" | "nativeId">): Sitting[] {
+    return (this.db.prepare("SELECT * FROM book_sitting WHERE origin = ? AND book = ? ORDER BY day, time, id").all(read.origin, read.nativeId) as Row[]).map(sittingOf);
+  }
+
+  sittingByKey(origin: string, nativeId: string): Sitting | null {
+    const row = this.db.prepare("SELECT * FROM book_sitting WHERE origin = ? AND native_id = ?").get(origin, nativeId) as Row | undefined;
+    return row ? sittingOf(row) : null;
+  }
+
+  /** One listen, kept as its source gave it. */
+  copySitting(origin: string, event: BookSittingEvent, sourceId: number | null, now: number): { sitting: Sitting; written: Written } {
+    const before = this.sittingByKey(origin, event.id);
+    const values = [event.book, event.title, event.day, event.time, event.minutes];
+    if (before && [before.book, before.title, before.day, before.time, before.minutes].every((v, i) => v === values[i])) return { sitting: before, written: "unchanged" };
+    if (before) this.db.prepare("UPDATE book_sitting SET book = ?, title = ?, day = ?, time = ?, minutes = ?, last_source_id = ? WHERE id = ?").run(...values, sourceId, before.id);
+    else {
+      this.db
+        .prepare("INSERT INTO book_sitting (origin, native_id, book, title, day, time, minutes, logged_at, first_source_id, last_source_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(origin, event.id, ...values, now, sourceId, sourceId);
+    }
+    return { sitting: this.sittingByKey(origin, event.id)!, written: before ? "updated" : "added" };
   }
 
   /** The other copies of the viewing `watch` is a copy of. */

@@ -17,7 +17,7 @@ import { addDays, isDay, isoAt } from "../../src/time.ts";
 import { countedOn, kindFilters, readFrom } from "../../viewer/console/calendar/calendar.ts";
 import type { CalendarKind } from "../../viewer/console/calendar/kind.ts";
 import { lengthText } from "../../viewer/format.ts";
-import type { Cell, Filters, Row } from "../../viewer/wire.ts";
+import type { Cell, Filters, LinkCell, PageCell, Row } from "../../viewer/wire.ts";
 import { UnavailableError } from "../errors.ts";
 import { WhereCopy, type EntryWhere } from "../calendar/where.ts";
 import { calendarDays } from "../viewer/calendarDays.ts";
@@ -37,9 +37,9 @@ const MOST_ROWS = 200;
 const MOST_READ = 500;
 
 const isPeople = (cell: Cell): cell is { ids: number[]; others: number } => typeof cell === "object" && cell !== null && "ids" in cell;
-const isLink = (cell: Cell): cell is { filter: string; value: string; label: string } => typeof cell === "object" && cell !== null && "label" in cell;
+const isLink = (cell: Cell): cell is LinkCell | PageCell => typeof cell === "object" && cell !== null && "label" in cell;
 
-/** A cell as an agent reads it: a time in the archive's zone, a length in words, the people by name, a link by its label. */
+/** A cell as an agent reads it: a time in the archive's zone, a length in words, the people by name, a link or a page by its label. */
 function cellText(cell: Cell, kind: string, people: Record<number, string>): unknown {
   if (cell === null) return null;
   if (isPeople(cell)) return { names: cell.ids.map((id) => people[id] ?? `Person ${id}`), others: cell.others };

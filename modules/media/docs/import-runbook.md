@@ -24,6 +24,15 @@ The films the owner played on his Jellyfin server, read from its activity log (e
 - **Not set up**: `live: logged-out (no Jellyfin API key yet ...)` or `(no Jellyfin server or user yet ...)`: do the step above. `logged-out (Jellyfin refused the archive's API key ...)`: the key was revoked or mistyped; make another. An `error` saying Jellyfin did not answer means the server is down or out of reach (it is asked over the network: the tailnet's address reaches it from away).
 - `npm run archive -- import jellyfin` runs the same read by hand, `--dry-run` first to see what it would add: its lines say how many viewings join a film already logged, how many are new, and whose time each is shown at. Its tallies: `jellyfin-plays-of-others` (another user's plays, left), `jellyfin-sittings-too-short` (a film sampled or dropped), `jellyfin-items-not-films` (items played that Jellyfin knows neither by id nor among its films by title: episodes, and films removed since).
 
+### `audiobookshelf`
+
+The audiobooks the owner listened to on his Audiobookshelf server, read through its API as its socket says he listens, for the media module: each listen of a minute or more a `book-sitting` at the time it began, each book a `book-read` copy (begun on its first listen's day, finished when Audiobookshelf says so, its minutes summed), and the audiobooks the server holds (`book-shelf`), which the Listen links open (modules/media/README.md's "Audiobookshelf"). Nothing is asked on a clock but one read an hour, for a listen synced late.
+
+- **Once, to connect** **[captain]**: in Audiobookshelf, signed in as an administrator, Settings > API Keys > Add, name `Life Archive`, acting as his own user; put the key in the archive's `.env.local` as `AUDIOBOOKSHELF_API_KEY=<key>`. Then `npm run module -- media audiobookshelf https://<server>:13378 <his Audiobookshelf user>`, which names the server and the user in `settings.json` (`media.audiobookshelf`; `/audiobookshelf` is added to an address with no path) and switches the connector on. The server connects at its next start.
+- **Healthy**: `connectors` says `live: connected (last read <day> <time>, N books in M sittings)`; `npm run module -- media status` counts the copies, the sittings and the shelf. A listen shows in the Listening table within a minute or so of playing.
+- **Not set up**: `live: logged-out (no Audiobookshelf API key yet ...)` or `(no Audiobookshelf server or user yet ...)`: do the step above. `logged-out` saying Audiobookshelf refused the key: it was revoked, switched off or mistyped; make another, which is taken up within ten minutes of a restart. An `error` ending `connecting again` means the server is down or out of reach: it is tried again, at most five minutes apart, and the record read whole once it answers. An `error` saying the key is another user's: make one for the user named.
+- `npm run archive -- import audiobookshelf` runs the same read by hand, `--dry-run` first to see what it would add. Its tallies: `audiobookshelf-listens-too-short` (under a minute), `audiobookshelf-listens-not-of-books` (podcasts).
+
 ## From the platform
 
 ### `letterboxd-export`

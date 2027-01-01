@@ -1,7 +1,7 @@
 // calendar_day at the archive's MCP door with the media module on, on its made-up films and books, through the core's
-// door as the server builds it (sdk/testing.ts's testingDoor) and the official MCP client: the Films and Books kinds
-// the module declares (../calendarKinds.ts, module.ts's `calendar`) list a day's Films and Books tables, in that order,
-// which they did while the kinds were the core's, and say nothing of their own beside them.
+// door as the server builds it (sdk/testing.ts's testingDoor) and the official MCP client: the kinds the module
+// declares (../calendarKinds.ts, module.ts's `calendar`) list a day's Films, Books and Listening tables, in that
+// order, and say nothing of their own beside them.
 
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MCP_PATH, testingDoor, testingLifeArchive, type TestingLifeArchive } from "life-archive/sdk/testing.ts";
-import { BOOKS, FILMS } from "../calendarKinds.ts";
+import { BOOKS, FILMS, LISTENING } from "../calendarKinds.ts";
 import media from "../module.ts";
 import { BOOK_KIND, FILM_KIND, MEDIA } from "./db.ts";
 
@@ -60,14 +60,14 @@ async function dayOf(asked: string): Promise<Record<string, unknown> & { tables:
 const tablesOf = async (asked: string) => (await dayOf(asked)).tables.map((table) => [table.table, table.count] as const);
 
 describe("calendar_day with the media module on", () => {
-  it("is declared by the module, as its page declares it: Films and Books, 8th and 9th", () => {
-    expect(media.calendar).toEqual([FILMS, BOOKS]);
+  it("is declared by the module, as its page declares it: Films, Books and Listening, 8th, 9th and after", () => {
+    expect(media.calendar).toEqual([FILMS, BOOKS, LISTENING]);
   });
 
-  it("lists a day's Films and Books tables, in that order, and says nothing of its own beside them", async () => {
+  it("lists a day's Films, Books and Listening tables, in that order, and says nothing of its own beside them", async () => {
     expect(Object.keys(await dayOf(filmDay))).toEqual(["day", "runs", "tables"]);
     expect((await tablesOf(filmDay)).find(([table]) => table === "Films")![1]).toBeGreaterThan(0);
     expect((await tablesOf(bookDay)).find(([table]) => table === "Books")![1]).toBeGreaterThan(0);
-    expect(await tablesOf("2001-01-01")).toEqual([["Films", 0], ["Books", 0]]);
+    expect(await tablesOf("2001-01-01")).toEqual([["Films", 0], ["Books", 0], ["Listening", 0]]);
   });
 });

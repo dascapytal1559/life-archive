@@ -34,7 +34,7 @@
 import { isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { MODULE_PAGES, MODULES_API, VIEWER_BASE, type MenuPage } from "../../viewer/wire.ts";
-import { type AnyModuleDefinition, type ModuleConnectors, type ModulePrivacy, type OutsideThing } from "../../sdk/server.ts";
+import { type AnyModuleDefinition, type AppliedSource, type ModuleConnectors, type ModulePrivacy, type OutsideThing } from "../../sdk/server.ts";
 import { isEnvelopeKind, type OwnEvent } from "../connectors/contract.ts";
 import type { CalendarRow } from "../calendar/rows.ts";
 import type { ConnectorLedger, RegisteredConnector } from "../connectors/host.ts";
@@ -373,6 +373,7 @@ export function moduleLedgers(
       const connectors = store.definition.connectors as ModuleConnectors<OwnEvent> | undefined;
       if (!connectors || !store.db) return [];
       const db = store.db;
+      const told = (source: AppliedSource): AppliedSource => (quiet ? { ...source, rehearsal: true } : source);
       const ledger: ConnectorLedger = {
         db,
         kinds: connectors.kinds ?? {},
@@ -381,8 +382,9 @@ export function moduleLedgers(
         ...(connectors.mediaFolder ? { mediaFolder: () => connectors.mediaFolder!(folder) } : {}),
         // A dry run keeps no file, and its rows name none that is there.
         ...(connectors.keepFiles && !quiet ? { keepFiles: (events, source) => connectors.keepFiles!(events, db, source) } : {}),
+        ...(connectors.alreadyHeld ? { alreadyHeld: (source) => connectors.alreadyHeld!(db, told(source)) } : {}),
         apply: (events, source) => {
-          const { counts, rows, replace, afterCommit } = connectors.apply(events, db, quiet ? { ...source, rehearsal: true } : source);
+          const { counts, rows, replace, afterCommit } = connectors.apply(events, db, told(source));
           return {
             counts,
             afterCommit: () => {

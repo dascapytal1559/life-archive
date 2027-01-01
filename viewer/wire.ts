@@ -118,9 +118,10 @@ export type Grain = (typeof GRAINS)[number];
  * How a column's cells are written: the page draws each kind its own way (viewer/format.ts). A `count` is a whole
  * number (none or 0 is a dash); a `link` is a value that narrows the view to the rows with it (a message's chat); an
  * `image` is the address of a picture the archive keeps itself (a film's poster, a book's cover), drawn small in the row
- * and larger in its drawer, never one on another site.
+ * and larger in its drawer, never one on another site; a `page` opens a page outside the archive (an audiobook on its
+ * owner's own server) in a tab of its own.
  */
-export type ColumnKind = "time" | "people" | "text" | "duration" | "count" | "link" | "image";
+export type ColumnKind = "time" | "people" | "text" | "duration" | "count" | "link" | "image" | "page";
 
 export interface ColumnSpec {
   key: string;
@@ -204,8 +205,14 @@ export interface LinkCell {
   label: string;
 }
 
-/** A cell: a value, the people a row names (or, in a people column, words for who it is: "You"), or a link. */
-export type Cell = string | number | null | PeopleCell | LinkCell;
+/** A page outside the archive (a `page` column's cell): its address, http or https, and the words that open it ("Listen"). */
+export interface PageCell {
+  url: string;
+  label: string;
+}
+
+/** A cell: a value, the people a row names (or, in a people column, words for who it is: "You"), a link, or a page. */
+export type Cell = string | number | null | PeopleCell | LinkCell | PageCell;
 
 export interface Row {
   /** Stable for the life of the row (a call's own key), for React and the open row. */
